@@ -1,5 +1,6 @@
 import React from 'react';
 import { SynergiProvider, useSynergi } from './context/SynergiContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Sidebar } from './components/Sidebar';
 import { ToastHost } from './components/ToastHost';
 import { AppCastModal } from './components/AppCastModal';
@@ -62,22 +63,22 @@ const WorkspaceShell: React.FC = () => {
       <Sidebar />
       <main className="flex-1 h-full overflow-y-auto p-gutter-xl min-w-0 flex flex-col gap-gutter-md">
         {availableUpdate && (
-          <div className="glass-panel border border-primary/40 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap shadow-sm">
+          <div className="glass-panel border border-outline-variant/60 rounded-lg px-4 py-3 flex items-center justify-between gap-3 flex-wrap screen-enter">
             <div className="flex flex-col">
               <span className="font-headline text-title-md text-on-surface">
                 Update available: SYNERGi Shift v{availableUpdate.version}
               </span>
               <span className="font-body text-body-sm text-on-surface-variant">
-                A newer release is ready on GitHub Releases.
+                A newer version is ready to download.
               </span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => navigate('versions')}
-                className="px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface"
+                className="px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant/70 font-label text-label-sm text-on-surface"
               >
-                Release Notes
+                What&apos;s New
               </button>
               <a
                 href={availableUpdate.downloadUrl}
@@ -91,7 +92,7 @@ const WorkspaceShell: React.FC = () => {
                 }}
                 className="px-4 py-1.5 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm"
               >
-                Download v{availableUpdate.version}
+                Download
               </a>
               <button
                 type="button"
@@ -103,7 +104,9 @@ const WorkspaceShell: React.FC = () => {
             </div>
           </div>
         )}
-        {renderScreen()}
+        <div key={route} className="screen-enter flex-1 min-h-0 flex flex-col">
+          {renderScreen()}
+        </div>
       </main>
       <AppCastModal />
       <MediaCapturePopup />
@@ -114,9 +117,11 @@ const WorkspaceShell: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <SynergiProvider>
-      <WorkspaceShell />
-    </SynergiProvider>
+    <ThemeProvider>
+      <SynergiProvider>
+        <WorkspaceShell />
+      </SynergiProvider>
+    </ThemeProvider>
   );
 };
 

@@ -124,6 +124,7 @@ export interface AppSettings {
   highRefreshMirror: boolean;
   launchOnStartup: boolean;
   minimizeToTray: boolean;
+  themeMode?: 'light' | 'dark' | 'system';
   downloadFolder: string;
   mirrorAudioOutput: 'laptop' | 'phone' | 'both';
   pinMirrorOnTop: boolean;

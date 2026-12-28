@@ -2,6 +2,98 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+   SYNERGi Shift — Stitch "Mist Pearl & Deep Teal" Design Tokens
+   Supports instant Light & Dark modes with glossy chrome & spring motion
+   ============================================================================ */
+:root {
+  color-scheme: light;
+  --c-surface: 241 251 255;              /* #F1FBFF Mist Pearl */
+  --c-on-surface: 31 54 61;              /* #1F363D */
+  --c-surface-container-low: 230 246 252;/* #E6F6FC */
+  --c-surface-container: 255 255 255;    /* #FFFFFF elevated card */
+  --c-surface-container-high: 222 241 248;/* #DEF1F8 subtle tint */
+  --c-on-surface-variant: 76 99 106;     /* #4C636A */
+  --c-outline: 103 126 134;              /* #677E86 */
+  --c-outline-variant: 179 203 211;      /* soft hairline #B3CBD3 */
+
+  --c-primary: 20 82 90;                 /* #14525A Deep Teal hover */
+  --c-on-primary: 234 252 255;           /* #EAFCFF */
+  --c-primary-container: 27 104 113;     /* #1B6871 Deep Teal action */
+  --c-on-primary-container: 255 255 255;
+
+  --c-secondary: 0 109 48;               /* #006D30 Success/Connected */
+  --c-on-secondary: 255 255 255;
+  --c-secondary-container: 210 245 220;  /* soft mint status pill */
+  --c-on-secondary-container: 0 68 29;
+
+  --c-tertiary: 173 53 0;                /* #AD3500 Terracotta accent */
+  --c-on-tertiary: 255 247 245;
+
+  --c-success: 0 109 48;
+  --c-on-success: 255 255 255;
+  --c-warning: 161 98 7;
+  --c-on-warning: 255 255 255;
+  --c-error: 168 56 54;                  /* #A83836 */
+  --c-on-error: 255 247 246;
+  --c-error-container: 253 226 225;
+  --c-on-error-container: 110 10 18;
+
+  --glass-bg: rgba(255, 255, 255, 0.80);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 12px 32px rgba(27, 104, 113, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sidebar-bg: rgba(235, 248, 252, 0.82);
+  --body-bg:
+    radial-gradient(ellipse 85% 60% at 12% 0%, rgba(169, 238, 247, 0.45), transparent 60%),
+    radial-gradient(ellipse 75% 55% at 92% 100%, rgba(149, 248, 167, 0.22), transparent 58%),
+    #f1fbff;
+  --scrollbar-thumb: rgba(103, 126, 134, 0.35);
+}
+
+html.dark {
+  color-scheme: dark;
+  --c-surface: 6 16 19;                  /* #061013 Oceanic Slate */
+  --c-on-surface: 209 234 242;           /* #D1EAF2 */
+  --c-surface-container-low: 7 21 26;    /* #07151A */
+  --c-surface-container: 11 29 34;       /* #0B1D22 elevated card */
+  --c-surface-container-high: 16 37 44;  /* #10252C */
+  --c-on-surface-variant: 151 175 183;   /* #97AFB7 */
+  --c-outline: 98 121 129;               /* #627981 */
+  --c-outline-variant: 47 70 78;         /* #2F464E hairline */
+
+  --c-primary: 174 224 232;              /* bright soft teal hover */
+  --c-on-primary: 13 71 77;              /* #0D474D */
+  --c-primary-container: 38 90 96;       /* #265A60 Deep Teal pill */
+  --c-on-primary-container: 224 249 252; /* crisp white-teal label */
+
+  --c-secondary: 121 219 141;            /* #79DB8D */
+  --c-on-secondary: 0 57 22;
+  --c-secondary-container: 14 68 38;     /* deep emerald pill */
+  --c-on-secondary-container: 165 245 184;
+
+  --c-tertiary: 255 116 67;              /* #FF7443 */
+  --c-on-tertiary: 65 14 0;
+
+  --c-success: 121 219 141;
+  --c-on-success: 0 57 22;
+  --c-warning: 245 158 11;
+  --c-on-warning: 30 20 0;
+  --c-error: 250 116 111;                /* #FA746F */
+  --c-on-error: 73 0 6;
+  --c-error-container: 102 27 28;
+  --c-on-error-container: 255 190 186;
+
+  --glass-bg: rgba(11, 29, 34, 0.78);
+  --glass-border: rgba(156, 207, 214, 0.14);
+  --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sidebar-bg: rgba(7, 21, 26, 0.86);
+  --body-bg:
+    radial-gradient(ellipse 85% 60% at 15% 0%, rgba(27, 104, 113, 0.28), transparent 60%),
+    radial-gradient(ellipse 75% 50% at 92% 100%, rgba(0, 109, 48, 0.16), transparent 60%),
+    #061013;
+  --scrollbar-thumb: rgba(151, 175, 183, 0.28);
+}
+
 @layer base {
   html,
   body,
@@ -11,34 +103,33 @@
 
   body {
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    background:
-      radial-gradient(ellipse 80% 60% at 15% 0%, rgba(0, 102, 204, 0.06), transparent 60%),
-      radial-gradient(ellipse 70% 50% at 90% 100%, rgba(130, 245, 193, 0.16), transparent 60%),
-      #e8eef7;
+    background: var(--body-bg);
     background-attachment: fixed;
+    color: rgb(var(--c-on-surface));
+    transition: background-color 260ms ease, color 220ms ease;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #c1c6d5 transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #c1c6d5;
+    background-color: var(--scrollbar-thumb);
     border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #9aa3b6;
+    background-color: rgba(103, 126, 134, 0.55);
   }
 }
 
-/* Electron drag regions for custom frosted window bar */
+/* Electron drag regions for native titlebar */
 .app-drag {
   -webkit-app-region: drag;
 }
@@ -46,46 +137,109 @@
   -webkit-app-region: no-drag;
 }
 
-/* Liquid Glass surface helpers matching Stitch DESIGN.md */
+/* Glossy Native Desktop Surfaces (Stitch Mist Pearl / Oceanic Slate) */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: var(--glass-shadow);
+  transition:
+    background-color 220ms ease,
+    border-color 180ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .glass-sidebar {
-  background: rgba(242, 245, 251, 0.92);
-  backdrop-filter: blur(20px) saturate(130%);
-  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  background: var(--sidebar-bg);
+  backdrop-filter: blur(26px) saturate(140%);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  transition: background-color 220ms ease, border-color 180ms ease;
+}
+
+/* Flawless Spring Animations */
+@keyframes screenSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.screen-enter {
+  animation: screenSpringIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes pulseDot {
-  0%,
-  100% {
+  0%, 100% {
     opacity: 1;
     transform: scale(1);
   }
   50% {
-    opacity: 0.65;
-    transform: scale(0.92);
+    opacity: 0.62;
+    transform: scale(0.88);
   }
 }
 
 .live-dot {
-  animation: pulseDot 2.2s ease-in-out infinite;
+  animation: pulseDot 2.4s ease-in-out infinite;
 }
 
-@keyframes toastIn {
-  from {
+@keyframes toastSpringIn {
+  0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(14px) scale(0.95);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
 .toast-enter {
-  animation: toastIn 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: toastSpringIn 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Tactile spring hover/press polish for buttons and cards */
+.spring-btn,
+button {
+  transition:
+    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 200ms ease,
+    opacity 140ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
+.spring-card {
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 220ms ease,
+    border-color 180ms ease;
+}
+
+.spring-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Ensure crisp glossy Dark Mode overrides on Tailwind arbitrary light accents */
+html.dark .bg-white {
+  background-color: rgb(var(--c-surface-container));
+}
+html.dark .text-amber-700 {
+  color: rgb(252 211 77);
+}
+html.dark .bg-amber-50 {
+  background-color: rgba(146, 64, 14, 0.25);
+}
+html.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35);
 }

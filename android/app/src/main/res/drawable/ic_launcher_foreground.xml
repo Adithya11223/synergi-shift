@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Crisp white HORIZONTAL left-right arrows matching the desktop SYNERGi Shift logo -->
+    <group
+        android:scaleX="0.52"
+        android:scaleY="0.52"
+        android:pivotX="12"
+        android:pivotY="12">
+        <!-- Top arrow pointing right -->
+        <path
+            android:pathData="M16,4L20,8L16,12"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M4,8H20"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Bottom arrow pointing left -->
+        <path
+            android:pathData="M8,20L4,16L8,12"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M20,16H4"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

@@ -574,12 +574,12 @@ export const MirrorScreen: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-primary" />
-              <h2 className="font-headline text-title-md text-on-surface">Quality</h2>
+              <h2 className="font-headline text-title-md text-on-surface">Picture Quality</h2>
             </div>
-            <span className="font-mono text-[11px] text-secondary">
+            <span className="font-body text-[11px] text-on-surface-variant">
               {mirrorStatus && mirrorStatus.width > 0
-                ? `${mirrorStatus.width}×${mirrorStatus.height} • ${mirrorStatus.targetFps} FPS`
-                : 'TCP Direct'}
+                ? `${mirrorStatus.quality.toUpperCase()} • ${mirrorStatus.targetFps} FPS`
+                : 'Ready'}
             </span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
@@ -601,7 +601,7 @@ export const MirrorScreen: React.FC = () => {
 
           <div className="flex items-center gap-2 pt-1">
             <Gauge className="w-4 h-4 text-primary" />
-            <span className="font-headline text-[13.5px] font-semibold text-on-surface">Refresh Rate</span>
+            <span className="font-headline text-[13.5px] font-semibold text-on-surface">Smoothness</span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-4 gap-1">
             {FPS_OPTIONS.map((fps) => (
@@ -626,7 +626,7 @@ export const MirrorScreen: React.FC = () => {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Speaker className="w-4 h-4 text-primary shrink-0" />
-              <h2 className="font-headline text-title-md text-on-surface truncate">Mirror Sound Output</h2>
+              <h2 className="font-headline text-title-md text-on-surface truncate">Sound Output</h2>
             </div>
             <span className={`font-mono text-[11px] whitespace-nowrap shrink-0 ${mirrorStatus?.audioError ? 'text-amber-600' : 'text-secondary'}`}>
               {mirrorStatus?.audioError
@@ -675,7 +675,7 @@ export const MirrorScreen: React.FC = () => {
         {/* Live Phone Notifications */}
         <div className="bg-surface-container-high border border-outline-variant rounded-xl p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-headline text-title-md text-on-surface truncate">Live Phone Notifications</h2>
+            <h2 className="font-headline text-title-md text-on-surface truncate">Messages</h2>
             <button
               type="button"
               onClick={() => navigate('notifications')}

@@ -41,7 +41,7 @@ export const TransfersScreen: React.FC = () => {
           <div className="flex flex-col">
             <h1 className="font-headline text-headline-lg text-on-surface">Transfer Queue &amp; History</h1>
             <p className="font-body text-body-md text-on-surface-variant">
-              Local Wi-Fi 6 direct channel • Peak 124 MB/s
+              Direct phone-to-laptop transfers
             </p>
           </div>
         </div>

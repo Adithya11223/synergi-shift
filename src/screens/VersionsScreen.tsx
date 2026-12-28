@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.5.0',
+    date: 'Dec 29, 2026',
+    tag: 'v2.5.0',
+    latest: true,
+    highlights: [
+      'Complete traditional desktop redesign (Mist Pearl Light & Oceanic Slate Dark themes) with glossy surfaces and smooth spring animations',
+      'Added Light / Dark / System appearance selector in Settings and quick Light / Dark pill in the sidebar',
+      'Removed technical clutter (IP addresses, ports, protocol jargon, and raw pairing URLs) for a calm, everyday user experience',
+      'Preserved the horizontal-arrows SYNERGi Shift logo on desktop and added matching horizontal-arrows adaptive launcher icon for the Android APK',
+    ],
+  },
+  {
     version: '2.4.11',
     date: 'Dec 29, 2026',
     tag: 'v2.4.11',
-    latest: true,
     highlights: [
       'FIXED Screen Mirror Quality (SD / HD / FHD) & Refresh Rate (30 / 60 / 90 / 120 FPS): thread-safe VirtualDisplay resize (detach surface → resize → re-attach) with live mirror-status acknowledgement pill showing actual phone resolution, quality & FPS!',
       'FIXED Mirror Sound Output (Laptop / Phone / Both): added MODIFY_AUDIO_SETTINGS permission, automatic AudioPlaybackCapture restart when switching back from Phone mode, clean phone volume save/mute/restore, and clear permission status hint',
@@ -293,7 +304,7 @@ export const VersionsScreen: React.FC = () => {
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
-                Auto-adds Windows Firewall rule for TCP port {systemInfo.serverPort}
+                Works on Windows 10 &amp; 11 with easy setup wizard
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
