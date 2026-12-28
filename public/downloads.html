@@ -1,200 +1,359 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SYNERGi Shift — Download for Windows, macOS &amp; Android</title>
-  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Fast direct file sharing, clipboard sync, screen mirror, and instant screenshot pop-ups." />
+  <title>SYNERGi Shift — Phone &amp; Laptop. One Smooth Flow.</title>
+  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Fast direct file transfer, screen mirroring, live 5G/battery sync, and instant screenshot Copy & Save pop-ups." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=DM+Sans:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=DM+Sans:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
+      color-scheme: dark;
+      --bg: #050D10;
+      --bg-2: #08151A;
+      --surface: rgba(11, 29, 35, 0.72);
+      --surface-solid: #0C2027;
+      --line: rgba(156, 207, 214, 0.14);
+      --ink: #E6F6FA;
+      --muted: #8FAAB3;
+      --teal: #2DD4BF;
+      --cyan: #38BDF8;
+      --mint: #79DB8D;
+      --btn-bg: #1B6871;
+      --btn-hover: #227C87;
+      --shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    }
+    html.light {
       color-scheme: light;
       --bg: #F1FBFF;
-      --surface: rgba(255, 255, 255, 0.86);
+      --bg-2: #E4F5FB;
+      --surface: rgba(255, 255, 255, 0.80);
       --surface-solid: #FFFFFF;
-      --surface-low: #E6F6FC;
-      --line: rgba(158, 182, 190, 0.55);
-      --ink: #1F363D;
+      --line: rgba(27, 104, 113, 0.16);
+      --ink: #13282E;
       --muted: #4C636A;
-      --pri: #1B6871;
-      --pri-d: #14525A;
-      --sec: #006D30;
-      --sec-bg: #D2F5DC;
-      --sec-ink: #00441D;
-      --shadow: 0 20px 50px rgba(27, 104, 113, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-      --ambient-1: rgba(169, 238, 247, 0.65);
-      --ambient-2: rgba(149, 248, 167, 0.36);
-      --ambient-3: rgba(56, 189, 248, 0.22);
-    }
-    html.dark {
-      color-scheme: dark;
-      --bg: #061013;
-      --surface: rgba(11, 29, 34, 0.82);
-      --surface-solid: #0B1D22;
-      --surface-low: #0F242B;
-      --line: rgba(156, 207, 214, 0.16);
-      --ink: #D1EAF2;
-      --muted: #97AFB7;
-      --pri: #265A60;
-      --pri-d: #1B6871;
-      --sec: #79DB8D;
-      --sec-bg: #0E4426;
-      --sec-ink: #A5F5B8;
-      --shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      --ambient-1: rgba(27, 104, 113, 0.36);
-      --ambient-2: rgba(0, 109, 48, 0.22);
-      --ambient-3: rgba(56, 189, 248, 0.12);
+      --teal: #0F766E;
+      --cyan: #0284C7;
+      --mint: #006D30;
+      --btn-bg: #1B6871;
+      --btn-hover: #14525A;
+      --shadow: 0 24px 60px rgba(27, 104, 113, 0.14);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
       font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
       color: var(--ink);
-      min-height: 100vh;
       overflow-x: hidden;
-      background:
-        radial-gradient(ellipse 75% 50% at 10% 0%, var(--ambient-1), transparent 60%),
-        radial-gradient(ellipse 65% 50% at 92% 18%, var(--ambient-3), transparent 58%),
-        radial-gradient(ellipse 70% 45% at 85% 96%, var(--ambient-2), transparent 60%),
-        var(--bg);
-      transition: background-color 240ms ease, color 220ms ease;
+      transition: background-color 280ms ease, color 240ms ease;
     }
 
-    /* Decorative subtle grid aura */
-    body::before {
-      content: "";
+    /* Scroll progress beam */
+    #scrollBeam {
       position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background-image:
-        linear-gradient(to right, rgba(27, 104, 113, 0.04) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(27, 104, 113, 0.04) 1px, transparent 1px);
-      background-size: 48px 48px;
-      mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 78%);
-      -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 78%);
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, #2DD4BF, #38BDF8, #79DB8D);
+      z-index: 60;
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.7);
     }
 
+    /* Sticky Glass Nav */
     .nav-wrap {
-      position: sticky;
-      top: 0;
-      z-index: 30;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 50;
       backdrop-filter: blur(22px) saturate(145%);
       -webkit-backdrop-filter: blur(22px) saturate(145%);
-      background: var(--surface);
+      background: color-mix(in srgb, var(--bg) 74%, transparent);
       border-bottom: 1px solid var(--line);
     }
     .nav {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
-      padding: 14px 22px;
+      padding: 13px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; }
     .logo {
-      width: 40px; height: 40px; border-radius: 12px;
+      width: 38px; height: 38px; border-radius: 11px;
       background: linear-gradient(135deg, #1B6871, #0066CC);
       color: #fff; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 10px 22px rgba(27, 104, 113, 0.30);
+      box-shadow: 0 10px 24px rgba(27, 104, 113, 0.40);
     }
-    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: -0.3px; }
-    .brand-sub { font-size: 11.5px; color: var(--muted); }
-    .nav-right { display: flex; align-items: center; gap: 20px; }
+    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 16.5px; letter-spacing: -0.3px; }
+    .nav-right { display: flex; align-items: center; gap: 18px; }
     .nav-links { display: flex; align-items: center; gap: 20px; }
     .nav-links a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; transition: color 150ms ease; }
     .nav-links a:hover { color: var(--ink); }
     .theme-btn {
-      height: 36px; padding: 0 13px; border-radius: 999px;
-      background: var(--surface-low); border: 1px solid var(--line);
-      color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600;
+      height: 34px; padding: 0 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--line);
+      color: var(--ink); font: inherit; font-size: 12px; font-weight: 600;
       display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 150ms ease;
-    }
-    .theme-btn:hover { border-color: var(--pri); transform: translateY(-1px); }
-
-    .wrap {
-      position: relative;
-      z-index: 1;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 64px 22px 72px;
-      display: flex;
-      flex-direction: column;
-      gap: 64px;
     }
 
-    /* Hero */
-    .hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; max-width: 760px; margin: 0 auto; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 6px 15px;
-      border-radius: 999px; background: var(--sec-bg); color: var(--sec-ink);
-      font-family: "DM Mono", monospace; font-size: 12px; font-weight: 500;
-      border: 1px solid rgba(0, 109, 48, 0.22);
-      box-shadow: 0 8px 20px rgba(0, 109, 48, 0.08);
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sec); animation: pulse 2.2s ease-in-out infinite; }
-    @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.85); opacity: 0.6; } }
-    h1 {
-      font-family: "DM Sans", sans-serif;
-      font-size: clamp(38px, 5.6vw, 60px);
-      line-height: 1.04;
-      letter-spacing: -1.8px;
-      margin: 0;
-      font-weight: 800;
-    }
-    h1 span {
-      background: linear-gradient(120deg, #1B6871, #0077B6, #009B72);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    html.dark h1 span {
-      background: linear-gradient(120deg, #9CCFD6, #58C7F3, #79DB8D);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    .hero p { font-size: 17.5px; line-height: 1.58; color: var(--muted); margin: 0; max-width: 600px; }
-    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+    /* Buttons */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-      padding: 13px 24px; border-radius: 999px; text-decoration: none;
+      padding: 13px 26px; border-radius: 999px; text-decoration: none;
       font: inherit; font-weight: 600; font-size: 14.5px; cursor: pointer;
       border: 1px solid transparent;
-      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease;
+      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 220ms ease;
     }
     .btn:hover { transform: translateY(-2px); }
     .btn:active { transform: scale(0.97); }
-    .btn-pri { background: var(--pri); color: #fff; box-shadow: 0 14px 28px rgba(27, 104, 113, 0.28); }
-    .btn-pri:hover { background: var(--pri-d); }
-    .btn-sec { background: var(--surface-solid); color: var(--ink); border-color: var(--line); }
-    .btn-sec:hover { border-color: var(--pri); }
-    .btn-mint { background: #006D30; color: #fff; box-shadow: 0 14px 28px rgba(0, 109, 48, 0.24); }
-    .btn-mint:hover { background: #005826; }
-    .mono { font-family: "DM Mono", monospace; font-size: 12px; color: var(--muted); }
-
-    /* Showcase Strip */
-    .showcase-row {
-      display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 8px;
+    .btn-pri {
+      background: linear-gradient(135deg, var(--btn-bg), #0284C7);
+      color: #fff;
+      box-shadow: 0 14px 36px rgba(45, 212, 191, 0.28);
     }
-    .island-demo {
-      background: #0B1D22; color: #fff; border-radius: 999px;
-      padding: 10px 20px; display: inline-flex; align-items: center; gap: 18px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22); border: 1px solid rgba(255,255,255,0.14);
+    .btn-pri:hover { filter: brightness(1.08); }
+    .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); backdrop-filter: blur(12px); }
+    .btn-ghost:hover { border-color: var(--teal); }
+    .btn-mint { background: #006D30; color: #fff; box-shadow: 0 14px 32px rgba(0, 109, 48, 0.30); }
+
+    /* HERO — Cinematic Full-Bleed Parallax */
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      padding: 120px 22px 72px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      text-align: center;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      width: 900px; height: 900px;
+      top: -260px; left: 50%; transform: translateX(-50%);
+      background: radial-gradient(circle, rgba(45, 212, 191, 0.20) 0%, rgba(56, 189, 248, 0.08) 40%, transparent 72%);
+      filter: blur(40px);
+      pointer-events: none;
+    }
+    .eyebrow {
+      position: relative;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 15px; border-radius: 999px;
+      background: rgba(121, 219, 141, 0.12);
+      border: 1px solid rgba(121, 219, 141, 0.30);
+      color: var(--mint);
+      font-family: "DM Mono", monospace; font-size: 12px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: pulse 2.1s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.8); opacity: 0.5; } }
+    .hero h1 {
+      position: relative;
+      font-family: "DM Sans", sans-serif;
+      font-size: clamp(42px, 7vw, 84px);
+      font-weight: 800;
+      letter-spacing: -2.8px;
+      line-height: 0.98;
+      margin: 0;
+      max-width: 980px;
+    }
+    .grad {
+      background: linear-gradient(115deg, #2DD4BF 0%, #38BDF8 50%, #79DB8D 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero p {
+      position: relative;
+      margin: 0;
+      font-size: clamp(16px, 1.8vw, 20px);
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 620px;
+    }
+    .hero-cta { position: relative; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+    /* Hero parallax device frame */
+    .hero-stage {
+      position: relative;
+      width: min(1060px, 100%);
+      margin-top: 12px;
+      perspective: 1400px;
+    }
+    .hero-visual {
+      position: relative;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(156, 207, 214, 0.22);
+      box-shadow: var(--shadow), 0 0 80px rgba(45, 212, 191, 0.14);
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      background: #061013;
+    }
+    .hero-visual img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
+
+    /* Floating live pill overlaid on hero */
+    .island-float {
+      position: absolute;
+      bottom: 22px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 16, 19, 0.86);
+      backdrop-filter: blur(18px);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      padding: 10px 20px;
+      display: inline-flex; align-items: center; gap: 18px;
       font-family: "DM Mono", monospace; font-size: 12.5px;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.45);
+      will-change: transform;
     }
-    .island-hole { width: 12px; height: 12px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px rgba(255,255,255,0.15); }
-    .island-pct { color: #79DB8D; font-weight: 500; }
+    .island-hole { width: 11px; height: 11px; border-radius: 50%; background: #000; ring: 1px solid rgba(255,255,255,0.2); box-shadow: 0 0 0 2px rgba(255,255,255,0.16); }
 
-    /* Section Header */
-    .section-head { text-align: center; display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
-    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(26px, 3.2vw, 34px); letter-spacing: -0.8px; margin: 0; }
-    .section-head p { margin: 0; color: var(--muted); font-size: 15px; }
+    /* SCROLL-SCRUBBED PINNED STORY (Sonic Lamb style!) */
+    .story-track {
+      position: relative;
+      height: 360vh;
+    }
+    .story-sticky {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 76px 22px 24px;
+      overflow: hidden;
+    }
+    .story-inner {
+      width: min(1180px, 100%);
+      display: grid;
+      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.32fr);
+      gap: 44px;
+      align-items: center;
+    }
+    .story-copy { display: flex; flex-direction: column; gap: 22px; }
+    .chapter-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ch-pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-family: "DM Mono", monospace;
+      font-size: 11.5px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .ch-pill.active {
+      background: linear-gradient(135deg, #1B6871, #0284C7);
+      border-color: transparent;
+      color: #fff;
+      transform: scale(1.05);
+      box-shadow: 0 10px 24px rgba(45, 212, 191, 0.28);
+    }
+    .chapter-text { position: relative; min-height: 180px; }
+    .ch-panel {
+      position: absolute; inset: 0;
+      opacity: 0;
+      transform: translateY(28px);
+      pointer-events: none;
+      transition: opacity 380ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .ch-panel.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .ch-panel h2 {
+      font-family: "DM Sans", sans-serif;
+      font-size: clamp(30px, 3.8vw, 48px);
+      line-height: 1.04;
+      letter-spacing: -1.4px;
+      margin: 0;
+    }
+    .ch-panel p { margin: 0; font-size: 16px; line-height: 1.58; color: var(--muted); }
+    .ch-stat {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: "DM Mono", monospace; font-size: 12.5px; color: var(--teal);
+      margin-top: 6px;
+    }
+
+    /* Pinned 3D Scroll Media Stage */
+    .story-stage {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(156, 207, 214, 0.22);
+      background: #061013;
+      box-shadow: var(--shadow), 0 0 90px rgba(45, 212, 191, 0.14);
+      perspective: 1200px;
+      will-change: transform;
+    }
+    .stage-slide {
+      position: absolute; inset: 0;
+      opacity: 0;
+      transform: scale(1.09);
+      transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .stage-slide.active { opacity: 1; transform: scale(1); }
+    .stage-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Animated Demo Slide 4: Top-Right Copy/Save Screenshot Pop-up! */
+    .popup-demo-bg {
+      width: 100%; height: 100%;
+      background:
+        radial-gradient(ellipse 80% 60% at 25% 25%, rgba(45, 212, 191, 0.35), transparent 60%),
+        radial-gradient(ellipse 70% 55% at 80% 80%, rgba(56, 189, 248, 0.30), transparent 60%),
+        #07151A;
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .mock-popup {
+      position: absolute;
+      top: 24px; right: 24px;
+      width: min(300px, calc(100% - 48px));
+      border-radius: 18px;
+      background: rgba(11, 29, 34, 0.90);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(156, 207, 214, 0.25);
+      box-shadow: 0 24px 56px rgba(0,0,0,0.55);
+      overflow: hidden;
+      transform: translateY(-20px) scale(0.95);
+      transition: transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .stage-slide.active .mock-popup { transform: translateY(0) scale(1); }
+    .mp-head { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #97AFB7; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .mp-badge { background: rgba(121, 219, 141, 0.16); color: #79DB8D; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .mp-thumb { margin: 10px; height: 116px; border-radius: 11px; background: linear-gradient(135deg, #0D474D, #0284C7, #79DB8D); display: flex; align-items: center; justify-content: center; font-family: "DM Sans", sans-serif; font-weight: 700; color: rgba(255,255,255,0.92); letter-spacing: -0.3px; }
+    .mp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 12px; }
+    .mp-btn { text-align: center; padding: 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: #1B6871; color: #fff; }
+    .mp-btn.alt { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); }
+    .popup-caption { font-family: "DM Sans", sans-serif; font-size: clamp(18px, 2vw, 24px); color: rgba(255,255,255,0.75); max-width: 280px; text-align: left; position: absolute; left: 28px; bottom: 28px; }
+
+    /* Regular Sections + Scroll Reveal */
+    .section { max-width: 1180px; margin: 0 auto; padding: 88px 22px; }
+    .section-head { text-align: center; display: flex; flex-direction: column; gap: 10px; margin-bottom: 42px; }
+    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(30px, 4vw, 48px); letter-spacing: -1.4px; margin: 0; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 16px; max-width: 580px; align-self: center; }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(34px) scale(0.975);
+      transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .reveal.in { opacity: 1; transform: translateY(0) scale(1); }
 
     /* Download Cards */
     .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
@@ -203,301 +362,270 @@
       backdrop-filter: blur(24px) saturate(145%);
       -webkit-backdrop-filter: blur(24px) saturate(145%);
       border: 1px solid var(--line);
-      border-radius: 24px;
-      padding: 28px;
+      border-radius: 26px;
+      padding: 30px;
       display: flex;
       flex-direction: column;
       gap: 16px;
       box-shadow: var(--shadow);
-      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 180ms ease;
     }
-    .card:hover { transform: translateY(-4px); }
-    .card.rec {
-      border-color: var(--pri);
-      box-shadow: 0 0 0 2px rgba(27, 104, 113, 0.22), var(--shadow);
-    }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .os-icon {
-      width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 10px 22px rgba(0,0,0,0.08);
-    }
-    .os-icon.win { background: linear-gradient(145deg, #EFF8FF, #D6ECFF); color: #0078D4; border: 1px solid rgba(0, 120, 212, 0.18); }
-    html.dark .os-icon.win { background: linear-gradient(145deg, rgba(0,120,212,0.22), rgba(0,120,212,0.10)); color: #60B8FF; border-color: rgba(96,184,255,0.25); }
-    .os-icon.mac { background: linear-gradient(145deg, #1E2A32, #090F12); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.14); }
-    .os-icon.and { background: linear-gradient(145deg, #E2FBE9, #BFF5D0); color: #0B7A3B; border: 1px solid rgba(11, 122, 59, 0.20); }
-    html.dark .os-icon.and { background: linear-gradient(145deg, rgba(61,220,132,0.24), rgba(0,109,48,0.16)); color: #3DDC84; border-color: rgba(61,220,132,0.28); }
-    .rec-tag { font-size: 11.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--sec-bg); color: var(--sec-ink); display: none; }
-    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 22px; letter-spacing: -0.4px; }
-    .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
-    .checklist li { display: flex; gap: 9px; align-items: flex-start; }
-    .checklist li::before { content: "✓"; color: var(--sec); font-weight: 700; flex-shrink: 0; }
+    .card.rec { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), var(--shadow); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; }
+    .os-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+    .os-icon.win { background: rgba(0, 120, 212, 0.16); color: #60B8FF; border: 1px solid rgba(96, 184, 255, 0.28); }
+    html.light .os-icon.win { color: #0078D4; }
+    .os-icon.mac { background: #101A20; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.18); }
+    .os-icon.and { background: rgba(61, 220, 132, 0.16); color: #3DDC84; border: 1px solid rgba(61, 220, 132, 0.30); }
+    html.light .os-icon.and { color: #0B7A3B; }
+    .rec-tag { font-size: 11.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: rgba(121, 219, 141, 0.18); color: var(--mint); display: none; }
+    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 24px; letter-spacing: -0.5px; }
+    .mono { font-family: "DM Mono", monospace; font-size: 12px; color: var(--muted); }
+    .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--muted); }
+    .checklist li { display: flex; gap: 9px; }
+    .checklist li::before { content: "✓"; color: var(--mint); font-weight: 700; flex-shrink: 0; }
     .card-btns { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding-top: 8px; }
     .card-btns .btn { width: 100%; padding: 12px 18px; font-size: 14px; }
 
-    /* Features */
-    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
-    .feat {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px;
+    /* Bento Feature Strip */
+    .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+    .b-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 24px;
       display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow);
-      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .feat:hover { transform: translateY(-3px); }
-    .feat-icon {
-      width: 40px; height: 40px; border-radius: 12px; background: var(--surface-low);
-      color: var(--pri); display: flex; align-items: center; justify-content: center; margin-bottom: 2px;
-    }
-    html.dark .feat-icon { color: #9CCFD6; }
-    .feat strong { font-family: "DM Sans", sans-serif; font-size: 16px; }
-    .feat p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
-
-    /* Steps */
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
-    .step {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px;
-      display: flex; gap: 14px; align-items: flex-start; box-shadow: var(--shadow);
-    }
-    .step-num {
-      width: 34px; height: 34px; border-radius: 999px; background: var(--pri); color: #fff;
-      font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 15px;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .step h4 { font-family: "DM Sans", sans-serif; margin: 0 0 4px; font-size: 16px; }
-    .step p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+    .b-num { font-family: "DM Mono", monospace; font-size: 12px; color: var(--teal); }
+    .b-card h3 { font-family: "DM Sans", sans-serif; margin: 0; font-size: 19px; }
+    .b-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 
     footer {
       border-top: 1px solid var(--line);
-      padding: 28px 22px 44px;
+      padding: 34px 22px 48px;
       text-align: center;
       font-size: 13px;
       color: var(--muted);
     }
     footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
-    footer a:hover { text-decoration: underline; }
 
-    @media (max-width: 720px) {
+    @media (max-width: 900px) {
       .nav-links { display: none; }
-      .wrap { padding: 40px 16px 56px; gap: 44px; }
+      .story-track { height: 320vh; }
+      .story-inner { grid-template-columns: 1fr; gap: 22px; }
+      .chapter-text { min-height: 132px; }
+      .island-float { display: none; }
+      .popup-caption { display: none; }
     }
   </style>
 </head>
 <body>
+  <div id="scrollBeam" aria-hidden="true"></div>
+
   <div class="nav-wrap">
     <nav class="nav">
       <a href="#top" class="brand">
         <div class="logo" aria-hidden="true">
-          <!-- Exact SYNERGi Shift Horizontal Arrows Logo -->
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M16 4l4 4-4 4"></path>
-            <path d="M4 8h16"></path>
-            <path d="M8 20l-4-4 4-4"></path>
-            <path d="M20 16H4"></path>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 4l4 4-4 4"></path><path d="M4 8h16"></path>
+            <path d="M8 20l-4-4 4-4"></path><path d="M20 16H4"></path>
           </svg>
         </div>
-        <div>
-          <div class="brand-name">SYNERGi Shift</div>
-          <div class="brand-sub">Desktop &amp; Android Companion</div>
-        </div>
+        <div class="brand-name">SYNERGi Shift</div>
       </a>
       <div class="nav-right">
         <div class="nav-links">
-          <a href="#downloads">Downloads</a>
-          <a href="#features">Features</a>
-          <a href="#notes">v2.5.5 Notes</a>
+          <a href="#experience">Experience</a>
+          <a href="#features">Highlights</a>
+          <a href="#downloads">Download</a>
           <a href="https://github.com/Adithya11223/synergi-shift/releases" target="_blank" rel="noreferrer">Releases</a>
         </div>
-        <button id="themeToggle" class="theme-btn" type="button" aria-label="Switch theme">
-          <span id="themeIcon">◐</span>
-          <span id="themeLabel">Dark</span>
+        <button id="themeToggle" class="theme-btn" type="button">
+          <span id="themeIcon">☀</span>
+          <span id="themeLabel">Light</span>
         </button>
       </div>
     </nav>
   </div>
 
-  <main class="wrap" id="top">
-    <section class="hero">
-      <span class="pill"><span class="dot"></span>v2.5.5 Latest • Free &amp; Private</span>
-      <h1>Your Phone &amp; Laptop.<br /><span>One Smooth Flow.</span></h1>
-      <p>Share files, mirror your screen, sync your clipboard, and get instant screenshot Copy &amp; Save pop-ups — direct, fast, and with zero cloud storage.</p>
-
-      <div class="showcase-row" aria-hidden="true">
-        <div class="island-demo">
-          <span class="island-pct">↑ 82%</span>
+  <!-- HERO -->
+  <section class="hero" id="top">
+    <span class="eyebrow"><span class="dot"></span>v2.5.5 • Windows, macOS &amp; Android</span>
+    <h1>Your Phone &amp; Laptop.<br /><span class="grad">One Smooth Flow.</span></h1>
+    <p>Scroll to explore instant screen mirroring, live 5G &amp; battery sync, rapid file transfers, and top-right screenshot pop-ups — direct and private.</p>
+    <div class="hero-cta">
+      <a id="primaryCta" class="btn btn-pri" href="#downloads">Download SYNERGi Shift</a>
+      <a class="btn btn-ghost" href="#experience">See It In Motion ↓</a>
+    </div>
+    <div class="hero-stage">
+      <div class="hero-visual" id="heroVisual">
+        <img src="./showcase/hero-sync.jpg" alt="SYNERGi Shift connecting laptop and Android phone" />
+        <div class="island-float" id="heroIsland">
+          <span style="color:#79DB8D;">↑ 86%</span>
           <span class="island-hole"></span>
           <span>124 MB/s</span>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div class="hero-cta">
-        <a id="primaryCta" class="btn btn-pri" href="#downloads">Download SYNERGi Shift</a>
-        <a class="btn btn-sec" href="#downloads">All Platforms</a>
-      </div>
-      <div class="mono" id="osHint">Windows 10/11 • macOS (Apple Silicon) • Android 8.0+</div>
-    </section>
+  <!-- SONIC-LAMB STYLE PINNED SCROLL-SCRUBBED STORY -->
+  <section class="story-track" id="experience">
+    <div class="story-sticky">
+      <div class="story-inner">
+        <div class="story-copy">
+          <div class="chapter-tabs" role="tablist" aria-label="Experience chapters">
+            <button type="button" class="ch-pill active" data-ch="0">01 Connect</button>
+            <button type="button" class="ch-pill" data-ch="1">02 Mirror</button>
+            <button type="button" class="ch-pill" data-ch="2">03 Files</button>
+            <button type="button" class="ch-pill" data-ch="3">04 Capture</button>
+          </div>
 
-    <section id="downloads">
-      <div class="section-head">
-        <h2>Download for Your Device</h2>
-        <p>Pick your platform below. Simple setup, no account needed.</p>
-      </div>
-
-      <div class="dl-grid">
-        <!-- Windows Card with Official-Style Crisp 4-Pane SVG -->
-        <article class="card" id="winCard">
-          <div class="card-top">
-            <div class="os-icon win" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2 3.5h9v8.5H2V3.5zm10.5 0H22v8.5h-9.5V3.5zM2 13.5h9V21H2v-7.5zm10.5 0H22V21h-9.5v-7.5z"/>
-              </svg>
+          <div class="chapter-text">
+            <div class="ch-panel active" data-panel="0">
+              <h2>Knows your phone.<br /><span class="grad">At a glance.</span></h2>
+              <p>Traditional desktop design with Light &amp; Dark mode, live 5G/4G signal bars, filled battery indicator, and automatic reconnect — zero technical clutter.</p>
+              <span class="ch-stat">● Instant pair • Real About Phone name</span>
             </div>
-            <span class="rec-tag" id="winTag">Recommended</span>
-          </div>
-          <div>
-            <h3>Windows</h3>
-            <div class="mono">Windows 10 &amp; 11 • 64-bit • v2.5.5</div>
-          </div>
-          <ul class="checklist">
-            <li><span>Clean setup wizard with desktop &amp; Start shortcuts</span></li>
-            <li><span>Light &amp; Dark mode with smooth spring motion</span></li>
-            <li><span>Runs quietly in the tray with automatic update alerts</span></li>
-          </ul>
-          <div class="card-btns">
-            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-nsis.exe">Download for Windows (.exe)</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-portable.exe">Portable Version (No Install)</a>
-          </div>
-        </article>
-
-        <!-- macOS Card with Crisp Apple Silhouette SVG -->
-        <article class="card" id="macCard">
-          <div class="card-top">
-            <div class="os-icon mac" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M16.365 12.66c-.014-2.185 1.784-3.237 1.865-3.288-1.016-1.486-2.597-1.69-3.161-1.714-1.345-.136-2.625.792-3.307.792-.683 0-1.737-.772-2.854-.752-1.468.022-2.822.854-3.577 2.167-1.526 2.646-.39 6.566 1.096 8.712.727 1.05 1.592 2.23 2.728 2.188 1.095-.043 1.509-.708 2.833-.708 1.324 0 1.697.708 2.854.686 1.178-.022 1.924-1.07 2.646-2.125.834-1.22 1.178-2.401 1.198-2.462-.026-.012-2.297-.881-2.321-3.496zM14.19 6.239c.604-.731 1.01-1.749.899-2.764-.87.035-1.924.58-2.548 1.311-.56.647-1.05 1.682-.918 2.677.971.075 1.963-.493 2.567-1.224z"/>
-              </svg>
+            <div class="ch-panel" data-panel="1">
+              <h2>Ultra-fluid<br /><span class="grad">Screen Mirror.</span></h2>
+              <p>Switch between SD, HD, and FHD, up to 120 FPS smoothness, Laptop or Phone audio routing, floating resizable window, and live message replies.</p>
+              <span class="ch-stat">● Up to 120 FPS • Touch &amp; Audio</span>
             </div>
-            <span class="rec-tag" id="macTag">Recommended</span>
-          </div>
-          <div>
-            <h3>macOS</h3>
-            <div class="mono">macOS 12+ • Apple Silicon (M1–M4) • v2.5.5</div>
-          </div>
-          <ul class="checklist">
-            <li><span>Native Apple Silicon desktop workspace (.dmg)</span></li>
-            <li><span>Glossy Light &amp; Dark appearance matching macOS</span></li>
-            <li><span>Built-in update notifications &amp; menu bar mode</span></li>
-          </ul>
-          <div class="card-btns">
-            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-mac-arm64.dmg">Download for Mac (.dmg)</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/tag/v2.5.5">View Checksums</a>
-          </div>
-        </article>
-
-        <!-- Android Card with Crisp Android Robot Head SVG -->
-        <article class="card" id="andCard">
-          <div class="card-top">
-            <div class="os-icon and" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m11.405-5.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 9.95c-1.53-.698-3.274-1.092-5.136-1.092s-3.606.394-5.136 1.092L4.841 6.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.688 12.186.343 15.658 0 19.742h24c-.343-4.084-2.688-7.556-6.118-9.421z"/>
-              </svg>
+            <div class="ch-panel" data-panel="2">
+              <h2>Every file.<br /><span class="grad">Right beside you.</span></h2>
+              <p>Browse recent files, photos, videos, documents, and WhatsApp media with instant preview, multi-select, and smooth drag-and-drop transfers.</p>
+              <span class="ch-stat">● Direct transfer • Zero cloud limit</span>
             </div>
-            <span class="rec-tag" id="andTag">Recommended</span>
+            <div class="ch-panel" data-panel="3">
+              <h2>Snap on phone.<br /><span class="grad">Paste on laptop.</span></h2>
+              <p>Take a screenshot or save an image on Android — a sleek top-right card glides in immediately with one-click Copy and Save.</p>
+              <span class="ch-stat">● Top-right card • Copy &amp; Save</span>
+            </div>
           </div>
-          <div>
-            <h3>Android Companion</h3>
-            <div class="mono">Android 8.0+ • Phone Companion • v2.5.5</div>
-          </div>
-          <ul class="checklist">
-            <li><span>Matching horizontal-arrows SYNERGi Shift app icon</span></li>
-            <li><span>Live 5G/4G signal bars, battery &amp; instant screenshot pop-up</span></li>
-            <li><span>Auto-fit Dynamic Island progress &amp; quick message reply</span></li>
-          </ul>
-          <div class="card-btns">
-            <a class="btn btn-mint" href="https://github.com/Adithya11223/synergi-shift/releases/latest/download/SynergiShift-android.apk">Download Android (.apk)</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases">All Releases</a>
-          </div>
-        </article>
-      </div>
-    </section>
+        </div>
 
-    <section>
-      <div class="section-head">
-        <h2>Ready in 30 Seconds</h2>
-        <p>Everything stays private on your own home connection.</p>
+        <div class="story-stage" id="storyStage">
+          <div class="stage-slide active" data-slide="0">
+            <img src="./showcase/home-dark.jpg" alt="SYNERGi Shift Dark Mode Home interface" />
+          </div>
+          <div class="stage-slide" data-slide="1">
+            <img src="./showcase/mirror-stage.jpg" alt="SYNERGi Shift Screen Mirror showcase" />
+          </div>
+          <div class="stage-slide" data-slide="2">
+            <img src="./showcase/files-glow.jpg" alt="SYNERGi Shift floating file transfer layers" />
+          </div>
+          <div class="stage-slide" data-slide="3">
+            <div class="popup-demo-bg">
+              <div class="mock-popup">
+                <div class="mp-head">
+                  <span class="mp-badge">New Screenshot</span>
+                  <span>iQOO 13</span>
+                </div>
+                <div class="mp-thumb">Screenshot_2026.jpg</div>
+                <div class="mp-actions">
+                  <div class="mp-btn">Copy</div>
+                  <div class="mp-btn alt">Save</div>
+                </div>
+              </div>
+              <div class="popup-caption">Appears automatically at the top right — ready to paste.</div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="steps">
-        <div class="step">
-          <div class="step-num">1</div>
-          <div>
-            <h4>Install on Both Devices</h4>
-            <p>Open the desktop app on your laptop and install the companion app on your Android phone.</p>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">2</div>
-          <div>
-            <h4>Scan the QR Code</h4>
-            <p>Point your phone camera inside SYNERGi Shift at the code shown on Home.</p>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">3</div>
-          <div>
-            <h4>Use Them as One</h4>
-            <p>Mirror your screen, drag files either way, reply to messages, and copy screenshots instantly.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+    </div>
+  </section>
 
-    <section id="features">
-      <div class="section-head">
-        <h2>Crafted for Everyday Clarity</h2>
-      </div>
-      <div class="feat-grid">
-        <div class="feat">
-          <div class="feat-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          </div>
-          <strong>Instant Screenshot Pop-up</strong>
-          <p>Take a screenshot or download an image on your phone — a sleek top-right card appears on your laptop with Copy and Save.</p>
-        </div>
-        <div class="feat">
-          <div class="feat-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
-          </div>
-          <strong>Smooth Screen Mirror</strong>
-          <p>Control your phone right from your laptop with SD, HD, or FHD quality, audio routing, and floating window mode.</p>
-        </div>
-        <div class="feat">
-          <div class="feat-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
-          </div>
-          <strong>Phone File Manager</strong>
-          <p>Browse recent files, photos, videos, documents, and WhatsApp media with instant preview and multi-select download.</p>
-        </div>
-        <div class="feat">
-          <div class="feat-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          </div>
-          <strong>Light &amp; Dark Themes</strong>
-          <p>Switch seamlessly between Mist Pearl Light and Oceanic Slate Dark with tactile spring animations throughout.</p>
-        </div>
-      </div>
-    </section>
+  <!-- HIGHLIGHTS BENTO -->
+  <section class="section" id="features">
+    <div class="section-head reveal">
+      <h2>Built to feel <span class="grad">effortless.</span></h2>
+      <p>Every detail tuned for clarity, speed, and calm everyday use.</p>
+    </div>
+    <div class="bento">
+      <div class="b-card reveal"><span class="b-num">01</span><h3>Dynamic Island Pill</h3><p>Live send/receive percentage hugs your phone camera cutout automatically.</p></div>
+      <div class="b-card reveal"><span class="b-num">02</span><h3>Direct WhatsApp Reply</h3><p>Reply to incoming chats straight from your laptop without picking up your phone.</p></div>
+      <div class="b-card reveal"><span class="b-num">03</span><h3>Shared Clipboard</h3><p>Copy text or links on one device and paste immediately on the other.</p></div>
+      <div class="b-card reveal"><span class="b-num">04</span><h3>Light &amp; Dark Themes</h3><p>Mist Pearl Light and Oceanic Slate Dark modes with crisp spring motion.</p></div>
+    </div>
+  </section>
 
-    <section id="notes" class="card">
-      <div class="card-top">
-        <h3 style="margin:0;">What’s New in v2.5.5</h3>
-        <span class="mono">Dec 29, 2026</span>
-      </div>
-      <ul class="checklist">
-        <li><span>Traditional desktop redesign with Light, Dark &amp; System themes and smooth spring animations</span></li>
-        <li><span>Sleek universal front-facing phone card on Home with filled battery bar and live 5G/4G signal bars</span></li>
-        <li><span>Instant top-right desktop pop-up for phone screenshots and image downloads with Copy &amp; Save buttons</span></li>
-        <li><span>Real horizontal-arrows SYNERGi Shift launcher icon packaged across all Android densities</span></li>
-        <li><span>Refreshed download page with crisp Windows, Apple, and Android vector logos</span></li>
-      </ul>
-    </section>
-  </main>
+  <!-- DOWNLOADS -->
+  <section class="section" id="downloads">
+    <div class="section-head reveal">
+      <h2>Download <span class="grad">SYNERGi Shift</span></h2>
+      <p id="osHint">Windows 10/11 • macOS (Apple Silicon) • Android 8.0+</p>
+    </div>
+    <div class="dl-grid">
+      <article class="card reveal" id="winCard">
+        <div class="card-top">
+          <div class="os-icon win" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M2 3.5h9v8.5H2V3.5zm10.5 0H22v8.5h-9.5V3.5zM2 13.5h9V21H2v-7.5zm10.5 0H22V21h-9.5v-7.5z"/>
+            </svg>
+          </div>
+          <span class="rec-tag" id="winTag">Recommended</span>
+        </div>
+        <div>
+          <h3>Windows</h3>
+          <div class="mono">Windows 10 &amp; 11 • 64-bit • v2.5.5</div>
+        </div>
+        <ul class="checklist">
+          <li>Clean setup wizard &amp; system tray sync</li>
+          <li>Light &amp; Dark mode with spring motion</li>
+          <li>Automatic update notifications</li>
+        </ul>
+        <div class="card-btns">
+          <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-nsis.exe">Download Installer (.exe)</a>
+          <a class="btn btn-ghost" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-portable.exe">Portable Version</a>
+        </div>
+      </article>
+
+      <article class="card reveal" id="macCard">
+        <div class="card-top">
+          <div class="os-icon mac" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M16.365 12.66c-.014-2.185 1.784-3.237 1.865-3.288-1.016-1.486-2.597-1.69-3.161-1.714-1.345-.136-2.625.792-3.307.792-.683 0-1.737-.772-2.854-.752-1.468.022-2.822.854-3.577 2.167-1.526 2.646-.39 6.566 1.096 8.712.727 1.05 1.592 2.23 2.728 2.188 1.095-.043 1.509-.708 2.833-.708 1.324 0 1.697.708 2.854.686 1.178-.022 1.924-1.07 2.646-2.125.834-1.22 1.178-2.401 1.198-2.462-.026-.012-2.297-.881-2.321-3.496zM14.19 6.239c.604-.731 1.01-1.749.899-2.764-.87.035-1.924.58-2.548 1.311-.56.647-1.05 1.682-.918 2.677.971.075 1.963-.493 2.567-1.224z"/>
+            </svg>
+          </div>
+          <span class="rec-tag" id="macTag">Recommended</span>
+        </div>
+        <div>
+          <h3>macOS</h3>
+          <div class="mono">macOS 12+ • Apple Silicon • v2.5.5</div>
+        </div>
+        <ul class="checklist">
+          <li>Native Apple Silicon desktop app (.dmg)</li>
+          <li>Menu bar mode &amp; glossy dark/light themes</li>
+          <li>Instant screenshot Copy &amp; Save pop-ups</li>
+        </ul>
+        <div class="card-btns">
+          <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-mac-arm64.dmg">Download for Mac (.dmg)</a>
+          <a class="btn btn-ghost" href="https://github.com/Adithya11223/synergi-shift/releases/tag/v2.5.5">View Checksums</a>
+        </div>
+      </article>
+
+      <article class="card reveal" id="andCard">
+        <div class="card-top">
+          <div class="os-icon and" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m11.405-5.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 9.95c-1.53-.698-3.274-1.092-5.136-1.092s-3.606.394-5.136 1.092L4.841 6.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.688 12.186.343 15.658 0 19.742h24c-.343-4.084-2.688-7.556-6.118-9.421z"/>
+            </svg>
+          </div>
+          <span class="rec-tag" id="andTag">Recommended</span>
+        </div>
+        <div>
+          <h3>Android</h3>
+          <div class="mono">Android 8.0+ • Companion APK • v2.5.5</div>
+        </div>
+        <ul class="checklist">
+          <li>Real horizontal-arrows SYNERGi Shift logo</li>
+          <li>Live 5G/4G signal bars &amp; battery sync</li>
+          <li>Auto-fit Dynamic Island progress pill</li>
+        </ul>
+        <div class="card-btns">
+          <a class="btn btn-mint" href="https://github.com/Adithya11223/synergi-shift/releases/latest/download/SynergiShift-android.apk">Download Android (.apk)</a>
+          <a class="btn btn-ghost" href="https://github.com/Adithya11223/synergi-shift/releases">All Releases</a>
+        </div>
+      </article>
+    </div>
+  </section>
 
   <footer>
     SYNERGi Shift v2.5.5 • Released via
@@ -505,23 +633,26 @@
   </footer>
 
   <script>
+    // Theme toggle (Dark-first flagship default)
     const html = document.documentElement;
-    const themeBtn = document.getElementById('themeToggle');
-    const themeLabel = document.getElementById('themeLabel');
-    const themeIcon = document.getElementById('themeIcon');
-    const applyTheme = (dark) => {
-      html.classList.toggle('dark', dark);
-      themeLabel.textContent = dark ? 'Light' : 'Dark';
-      themeIcon.textContent = dark ? '☀' : '☾';
+    const tBtn = document.getElementById('themeToggle');
+    const tLabel = document.getElementById('themeLabel');
+    const tIcon = document.getElementById('themeIcon');
+    const setLight = (isLight) => {
+      html.classList.toggle('light', isLight);
+      html.classList.toggle('dark', !isLight);
+      tLabel.textContent = isLight ? 'Dark' : 'Light';
+      tIcon.textContent = isLight ? '☾' : '☀';
     };
-    const saved = localStorage.getItem('synergi_site_theme');
-    applyTheme(saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
-    themeBtn.addEventListener('click', () => {
-      const next = !html.classList.contains('dark');
-      localStorage.setItem('synergi_site_theme', next ? 'dark' : 'light');
-      applyTheme(next);
+    const savedTheme = localStorage.getItem('synergi_site_theme');
+    setLight(savedTheme === 'light');
+    tBtn.addEventListener('click', () => {
+      const nextLight = !html.classList.contains('light');
+      localStorage.setItem('synergi_site_theme', nextLight ? 'light' : 'dark');
+      setLight(nextLight);
     });
 
+    // OS recommendation detection
     const ua = navigator.userAgent.toLowerCase();
     const primary = document.getElementById('primaryCta');
     const hint = document.getElementById('osHint');
@@ -544,6 +675,78 @@
       primary.textContent = 'Download for macOS (.dmg)';
       hint.textContent = 'Detected macOS Apple Silicon • v2.5.5';
     }
+
+    // Continuous GPU Scroll Choreography (works scrolling both DOWN & UP!)
+    const beam = document.getElementById('scrollBeam');
+    const heroVisual = document.getElementById('heroVisual');
+    const heroIsland = document.getElementById('heroIsland');
+    const track = document.getElementById('experience');
+    const stage = document.getElementById('storyStage');
+    const pills = Array.from(document.querySelectorAll('.ch-pill'));
+    const panels = Array.from(document.querySelectorAll('.ch-panel'));
+    const slides = Array.from(document.querySelectorAll('.stage-slide'));
+    let activeChapter = 0;
+
+    function setChapter(idx) {
+      if (idx === activeChapter) return;
+      activeChapter = idx;
+      pills.forEach((p, i) => p.classList.toggle('active', i === idx));
+      panels.forEach((p, i) => p.classList.toggle('active', i === idx));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    }
+
+    pills.forEach((pill, idx) => {
+      pill.addEventListener('click', () => {
+        const rect = track.getBoundingClientRect();
+        const top = window.scrollY + rect.top;
+        const max = Math.max(1, track.offsetHeight - window.innerHeight);
+        window.scrollTo({ top: top + (max * (idx + 0.15)) / 4, behavior: 'smooth' });
+      });
+    });
+
+    let ticking = false;
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        beam.style.transform = `scaleX(${Math.min(1, y / docMax)})`;
+
+        // Hero 3D parallax lift + gentle scale
+        const hp = Math.min(1, Math.max(0, y / Math.max(1, window.innerHeight)));
+        heroVisual.style.transform = `translate3d(0, ${-hp * 48}px, 0) scale(${1 - hp * 0.06}) rotateX(${hp * 8}deg)`;
+        heroVisual.style.opacity = String(1 - hp * 0.35);
+        if (heroIsland) {
+          heroIsland.style.transform = `translate3d(-50%, ${-hp * 26}px, 0) scale(${1 + hp * 0.06})`;
+        }
+
+        // Pinned scroll-scrubbed 4-chapter stage
+        const rect = track.getBoundingClientRect();
+        const total = Math.max(1, track.offsetHeight - window.innerHeight);
+        const prog = Math.min(1, Math.max(0, -rect.top / total));
+        const ch = Math.min(3, Math.floor(prog * 4));
+        setChapter(ch);
+
+        // Smooth tilt & breathe tied continuously to scroll velocity/position
+        const local = (prog * 4) % 1;
+        const tiltY = (local - 0.5) * -5;
+        const breathe = 0.985 + Math.sin(local * Math.PI) * 0.025;
+        stage.style.transform = `perspective(1200px) rotateY(${tiltY.toFixed(2)}deg) scale(${breathe.toFixed(3)})`;
+        ticking = false;
+      });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    // Reversible IntersectionObserver (replays cleanly scrolling up & down!)
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) e.target.classList.add('in');
+        else if (e.boundingClientRect.top > window.innerHeight) e.target.classList.remove('in');
+      });
+    }, { threshold: 0.14 });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
   </script>
 </body>
 </html>
