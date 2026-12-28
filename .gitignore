@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+tsconfig.tsbuildinfo
+.DS_Store
+*.log
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

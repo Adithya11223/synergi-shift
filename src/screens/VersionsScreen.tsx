@@ -1,0 +1,449 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Download,
+  Monitor,
+  Apple,
+  Smartphone,
+  CheckCircle2,
+  Copy,
+  Check,
+  ExternalLink,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from 'lucide-react';
+import { useSynergi } from '../context/SynergiContext';
+
+const REPO_KEY = 'synergi_shift_github_repo';
+
+interface ReleaseEntry {
+  version: string;
+  date: string;
+  tag: string;
+  latest?: boolean;
+  highlights: string[];
+}
+
+const RELEASES: ReleaseEntry[] = [
+  {
+    version: '2.4.0',
+    date: 'Dec 28, 2026',
+    tag: 'v2.4.0',
+    latest: true,
+    highlights: [
+      'Automatic Dynamic Island Live Transfer Pill fitted to exact camera-cutout dimensions (iQOO 13, Pixel 9 Pro, Galaxy S25 Ultra, OnePlus 13, Xiaomi 15, realme GT 7 Pro & more)',
+      'Real two-way LAN file transfer (Phone → Laptop & Laptop → Phone) with live % and MB/s updates',
+      'Live Phone Camera & Screen Share streaming over local Wi-Fi',
+      'Native Android Kotlin companion app scaffold with background NotificationListenerService',
+      'Windows NSIS Setup (.exe) & Portable (.exe) packaging with automatic TCP 47820 firewall rule',
+    ],
+  },
+  {
+    version: '2.3.0',
+    date: 'Dec 27, 2026',
+    tag: 'v2.3.0',
+    highlights: [
+      'Frosted Azure & Mint iOS 26 Liquid Glass redesign across all 13 desktop screens',
+      'Two-way Super Clipboard with pinning, URL detection, and system clipboard watcher',
+      'Synced Notes editor with phone photo insertion and Markdown (.md) export',
+      'Interactive Screen Mirror dock with rotation, screenshots, and Always-on-Top pinning',
+    ],
+  },
+  {
+    version: '2.2.0',
+    date: 'Dec 20, 2026',
+    tag: 'v2.2.0',
+    highlights: [
+      'Embedded local Node.js LAN Companion Server with 6-digit PIN & SVG QR pairing',
+      'Phone Files explorer with drag-and-drop PC-to-Phone upload queue',
+      'Network & Device Diagnostics with live latency sparkline chart',
+    ],
+  },
+];
+
+export const VersionsScreen: React.FC = () => {
+  const { systemInfo, copyTextToClipboard, openCompanionPreview, pushToast } = useSynergi();
+
+  const [repoInput, setRepoInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem(REPO_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const detectedOs = useMemo<'windows' | 'mac' | 'linux'>(() => {
+    const p = `${systemInfo.platform} ${navigator.userAgent}`.toLowerCase();
+    if (p.includes('win')) return 'windows';
+    if (p.includes('mac') || p.includes('darwin')) return 'mac';
+    return 'linux';
+  }, [systemInfo.platform]);
+
+  const cleanRepo = repoInput.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+  const hasRepo = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleanRepo);
+
+  const saveRepo = (val: string) => {
+    setRepoInput(val);
+    try {
+      localStorage.setItem(REPO_KEY, val);
+    } catch {
+      // ignore
+    }
+  };
+
+  const releaseBase = hasRepo ? `https://github.com/${cleanRepo}/releases/download/v${systemInfo.version}` : null;
+  const winNsisUrl = releaseBase ? `${releaseBase}/SynergiShift-${systemInfo.version}-win-x64-nsis.exe` : null;
+  const winPortableUrl = releaseBase ? `${releaseBase}/SynergiShift-${systemInfo.version}-win-x64-portable.exe` : null;
+  const macDmgUrl = releaseBase ? `${releaseBase}/SynergiShift-${systemInfo.version}-mac-arm64.dmg` : null;
+  const androidApkUrl = releaseBase ? `${releaseBase}/SynergiShift-android.apk` : null;
+
+  const copyCmd = async (key: string, cmd: string) => {
+    await copyTextToClipboard(cmd, `Copied: ${cmd}`);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(null), 1600);
+  };
+
+  const triggerDownload = (url: string | null, fallbackMsg: string) => {
+    if (url) {
+      if (window.synergi?.isElectron) window.synergi.openExternal(url);
+      else window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    pushToast(fallbackMsg, 'info');
+  };
+
+  return (
+    <div className="flex flex-col gap-gutter-xl max-w-5xl w-full">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-gutter-md flex-wrap">
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="font-headline text-headline-lg text-on-surface">
+              Versions &amp; Downloads
+            </h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-secondary live-dot" />
+              v{systemInfo.version} Latest
+            </span>
+          </div>
+          <p className="font-body text-body-md text-on-surface-variant">
+            Download SYNERGi Shift for Windows, macOS, or Android and review release updates.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCompanionPreview}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface transition-colors"
+        >
+          <ExternalLink className="w-4 h-4 text-primary" />
+          Open Phone Web Companion
+        </button>
+      </header>
+
+      {/* Primary Download Cards: Windows & macOS */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+        {/* Windows Card */}
+        <section
+          className={`glass-panel rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg border shadow-[0_18px_42px_rgba(11,28,48,0.07)] ${
+            detectedOs === 'windows' ? 'border-primary ring-2 ring-primary/15' : 'border-outline-variant'
+          }`}
+        >
+          <div className="flex flex-col gap-gutter-md">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                <Monitor className="w-6 h-6" />
+              </div>
+              {detectedOs === 'windows' && (
+                <span className="px-2.5 py-1 rounded-full bg-primary/10 text-primary font-label text-[11px]">
+                  Recommended for you
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <h2 className="font-headline text-headline-md text-on-surface">
+                SYNERGi Shift for Windows
+              </h2>
+              <p className="font-mono text-mono-sm text-on-surface-variant">
+                Windows 10 / 11 • 64-bit (x64) • v{systemInfo.version}
+              </p>
+            </div>
+
+            <ul className="flex flex-col gap-1.5 text-body-sm text-on-surface-variant">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                Setup Wizard installer (.exe) with Desktop &amp; Start Menu shortcuts
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                Auto-adds Windows Firewall rule for TCP port {systemInfo.serverPort}
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                System Tray background sync &amp; optional Launch at Login
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  triggerDownload(
+                    winNsisUrl,
+                    'Paste your GitHub repo below or run "npm run dist:win" on Windows to download the .exe installer.'
+                  )
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-lg transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                Download .exe Installer
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerDownload(
+                    winPortableUrl,
+                    'Paste your GitHub repo below or run "npm run dist:win" on Windows to get the portable .exe.'
+                  )
+                }
+                className="px-4 py-2.5 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface transition-colors"
+              >
+                Portable .exe
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => copyCmd('win-cmd', 'npm install && npm run dist:win')}
+              className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant hover:border-primary flex items-center justify-between gap-2 font-mono text-[12px] text-on-surface-variant"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Terminal className="w-3.5 h-3.5 shrink-0 text-primary" />
+                npm install &amp;&amp; npm run dist:win
+              </span>
+              {copiedKey === 'win-cmd' ? (
+                <Check className="w-3.5 h-3.5 text-secondary shrink-0" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* macOS Card */}
+        <section
+          className={`glass-panel rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg border shadow-[0_18px_42px_rgba(11,28,48,0.07)] ${
+            detectedOs === 'mac' ? 'border-primary ring-2 ring-primary/15' : 'border-outline-variant'
+          }`}
+        >
+          <div className="flex flex-col gap-gutter-md">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-12 h-12 rounded-xl bg-on-surface text-surface-container flex items-center justify-center shrink-0">
+                <Apple className="w-6 h-6" />
+              </div>
+              {detectedOs === 'mac' && (
+                <span className="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-[11px]">
+                  Recommended • Built locally
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <h2 className="font-headline text-headline-md text-on-surface">
+                SYNERGi Shift for macOS
+              </h2>
+              <p className="font-mono text-mono-sm text-on-surface-variant">
+                macOS 12+ • Apple Silicon (arm64) • v{systemInfo.version}
+              </p>
+            </div>
+
+            <ul className="flex flex-col gap-1.5 text-body-sm text-on-surface-variant">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                Native macOS app bundle ready at <code className="font-mono text-[11px]">release/mac-arm64/SYNERGi Shift.app</code>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                Menu bar tray icon, native clipboard sync &amp; file picker
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                Embedded LAN companion server starts automatically
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  triggerDownload(
+                    macDmgUrl,
+                    'macOS app is already built at release/mac-arm64/SYNERGi Shift.app. Run "npm run dist:mac" to build a .dmg.'
+                  )
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-lg transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                Download for Mac (.dmg)
+              </button>
+              <button
+                type="button"
+                onClick={() => copyCmd('mac-open', 'open "release/mac-arm64/SYNERGi Shift.app"')}
+                className="px-4 py-2.5 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface transition-colors"
+              >
+                Copy Open Cmd
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => copyCmd('mac-cmd', 'npm run dist:mac')}
+              className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant hover:border-primary flex items-center justify-between gap-2 font-mono text-[12px] text-on-surface-variant"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Terminal className="w-3.5 h-3.5 shrink-0 text-primary" />
+                npm run dist:mac
+              </span>
+              {copiedKey === 'mac-cmd' ? (
+                <Check className="w-3.5 h-3.5 text-secondary shrink-0" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Android Companion Strip */}
+      <section className="glass-panel border border-outline-variant rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md flex-wrap">
+        <div className="flex items-center gap-gutter-md min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+            <Smartphone className="w-5 h-5" />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="font-headline text-title-lg text-on-surface">
+              Android Companion (.apk) — Auto-Fit Dynamic Island
+            </span>
+            <span className="font-body text-body-sm text-on-surface-variant">
+              Android 8.0+ • Automatically adapts to supported camera cutouts &amp; falls back to standard notifications elsewhere.
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() =>
+              triggerDownload(
+                androidApkUrl,
+                'Open android/ in Android Studio or link your GitHub repo below to download the CI-built APK.'
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary text-on-secondary font-label text-label-sm hover:opacity-95 transition-opacity"
+          >
+            <Download className="w-4 h-4" />
+            Android .apk
+          </button>
+          <button
+            type="button"
+            onClick={openCompanionPreview}
+            className="px-4 py-2 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface"
+          >
+            Use Web Companion
+          </button>
+        </div>
+      </section>
+
+      {/* Link GitHub Release Repo */}
+      <section className="glass-panel border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-primary" />
+            <h2 className="font-headline text-title-md text-on-surface">
+              GitHub Releases Download Source
+            </h2>
+          </div>
+          <span
+            className={`font-mono text-[11px] px-2 py-0.5 rounded-full ${
+              hasRepo
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'bg-surface-container-low text-on-surface-variant'
+            }`}
+          >
+            {hasRepo ? `Linked: ${cleanRepo}` : 'Not linked yet'}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <input
+            type="text"
+            value={repoInput}
+            onChange={(e) => saveRepo(e.target.value)}
+            placeholder="username/synergi-shift (or full GitHub URL)"
+            className="flex-1 min-w-[240px] px-3.5 py-2 rounded-lg bg-surface-container border border-outline-variant focus:border-primary focus:outline-none font-mono text-mono-sm"
+          />
+          {hasRepo && (
+            <button
+              type="button"
+              onClick={() => triggerDownload(`https://github.com/${cleanRepo}/releases`, '')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-primary" />
+              All Releases
+            </button>
+          )}
+        </div>
+        <p className="font-body text-body-sm text-on-surface-variant">
+          Once you push this project and tag <code className="font-mono text-[12px]">v{systemInfo.version}</code>, GitHub Actions builds and publishes the Windows <code className="font-mono text-[12px]">.exe</code> installers, Android <code className="font-mono text-[12px]">.apk</code>, and <code className="font-mono text-[12px]">SHA256SUMS.txt</code> automatically.
+        </p>
+      </section>
+
+      {/* Version Changelog Timeline */}
+      <section className="flex flex-col gap-gutter-md">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-primary" />
+          <h2 className="font-headline text-title-lg text-on-surface">Release History</h2>
+        </div>
+
+        <div className="flex flex-col gap-gutter-md">
+          {RELEASES.map((rel) => (
+            <article
+              key={rel.version}
+              className={`glass-panel border rounded-xl p-gutter-xl flex flex-col gap-gutter-md ${
+                rel.latest ? 'border-primary/40' : 'border-outline-variant'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-headline text-headline-md text-on-surface">
+                    v{rel.version}
+                  </span>
+                  {rel.latest && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-[11px]">
+                      Latest
+                    </span>
+                  )}
+                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                    {rel.tag}
+                  </span>
+                </div>
+                <span className="font-mono text-mono-sm text-on-surface-variant">{rel.date}</span>
+              </div>
+
+              <ul className="flex flex-col gap-1.5 text-body-md text-on-surface">
+                {rel.highlights.map((h, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};

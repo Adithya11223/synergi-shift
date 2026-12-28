@@ -1,0 +1,1164 @@
+'use strict';
+
+const http = require('node:http');
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isPrivateLanIpv4(addr) {
+  return (
+    /^192\.168\.\d+\.\d+$/.test(addr) ||
+    /^10\.\d+\.\d+\.\d+$/.test(addr) ||
+    /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(addr)
+  );
+}
+
+const DYNAMIC_ISLAND_PROFILES = [
+  { key: 'iqoo 13', label: 'iQOO 13', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
+  { key: 'i2401', label: 'iQOO 13', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
+  { key: 'iqoo 12', label: 'iQOO 12', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
+  { key: 'pixel 9 pro', label: 'Pixel 9 Pro', widthDp: 192, heightDp: 36, topDp: 13, cornerRadiusDp: 18, holeMm: 4.6, xOffsetDp: 0 },
+  { key: 'pixel 9', label: 'Pixel 9', widthDp: 190, heightDp: 35, topDp: 12.5, cornerRadiusDp: 17.5, holeMm: 4.5, xOffsetDp: 0 },
+  { key: 'pixel 8 pro', label: 'Pixel 8 Pro', widthDp: 188, heightDp: 35, topDp: 12, cornerRadiusDp: 17.5, holeMm: 4.4, xOffsetDp: 0 },
+  { key: 'galaxy s25 ultra', label: 'Galaxy S25 Ultra', widthDp: 180, heightDp: 32, topDp: 10, cornerRadiusDp: 16, holeMm: 3.8, xOffsetDp: 0 },
+  { key: 'sm-s938', label: 'Galaxy S25 Ultra', widthDp: 180, heightDp: 32, topDp: 10, cornerRadiusDp: 16, holeMm: 3.8, xOffsetDp: 0 },
+  { key: 'galaxy s24 ultra', label: 'Galaxy S24 Ultra', widthDp: 182, heightDp: 32, topDp: 10, cornerRadiusDp: 16, holeMm: 3.9, xOffsetDp: 0 },
+  { key: 'oneplus 13r', label: 'OnePlus 13R', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
+  { key: 'oneplus 13', label: 'OnePlus 13', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
+  { key: 'oneplus 12', label: 'OnePlus 12', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
+  { key: 'xiaomi 15', label: 'Xiaomi 15', widthDp: 182, heightDp: 33, topDp: 10.5, cornerRadiusDp: 16.5, holeMm: 4.0, xOffsetDp: 0 },
+  { key: 'xiaomi 14', label: 'Xiaomi 14', widthDp: 182, heightDp: 33, topDp: 10.5, cornerRadiusDp: 16.5, holeMm: 4.0, xOffsetDp: 0 },
+  { key: 'realme gt 7 pro', label: 'realme GT 7 Pro', widthDp: 188, heightDp: 35, topDp: 11.5, cornerRadiusDp: 17.5, holeMm: 4.3, xOffsetDp: 0 },
+  { key: 'realme gt 6', label: 'realme GT 6', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
+  { key: 'oppo find x8 pro', label: 'OPPO Find X8 Pro', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
+  { key: 'vivo x200 pro', label: 'vivo X200 Pro', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
+  { key: 'vivo x200', label: 'vivo X200', widthDp: 184, heightDp: 33, topDp: 10.5, cornerRadiusDp: 16.5, holeMm: 4.1, xOffsetDp: 0 },
+  { key: 'honor magic 7 pro', label: 'Honor Magic 7 Pro', widthDp: 196, heightDp: 36, topDp: 12, cornerRadiusDp: 18, holeMm: 4.6, xOffsetDp: 0 },
+  { key: 'nothing phone (2a)', label: 'Nothing Phone (2a)', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
+];
+
+function resolveIslandProfile(deviceName) {
+  const hay = String(deviceName || '').toLowerCase();
+  if (!hay) return null;
+  for (const p of DYNAMIC_ISLAND_PROFILES) {
+    if (hay.includes(p.key)) return { ...p, supported: true };
+  }
+  return null;
+}
+
+function getLocalIp() {
+  const interfaces = os.networkInterfaces();
+  const candidates = [];
+  for (const name of Object.keys(interfaces)) {
+    const isVirtual = /^(utun|awdl|llw|docker|veth|vmnet|br-|lo|tap|tun)/i.test(name);
+    const isPreferred = /^(en\d+|eth\d+|wl|wi-?fi|ethernet)/i.test(name);
+    for (const iface of interfaces[name] || []) {
+      if (iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')) {
+        let score = 0;
+        if (isPrivateLanIpv4(iface.address)) score += 10;
+        if (isPreferred) score += 6;
+        if (isVirtual) score -= 20;
+        if (iface.address.startsWith('192.168.')) score += 2;
+        candidates.push({ address: iface.address, score, name });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.address || '127.0.0.1';
+}
+
+function generatePin() {
+  const n = Math.floor(100000 + Math.random() * 900000);
+  const s = String(n);
+  return `${s.slice(0, 3)}-${s.slice(3)}`;
+}
+
+function isLoopback(req) {
+  const addr = String(req.socket.remoteAddress || '').replace('::ffff:', '');
+  return addr === '127.0.0.1' || addr === '::1' || addr === '';
+}
+
+function sanitizeFileName(name) {
+  const base = path.basename(String(name || `upload-${Date.now()}`));
+  const cleaned = base.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+  return cleaned || `upload-${Date.now()}`;
+}
+
+function readBodyJson(req, limitBytes = 50 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > limitBytes) {
+        reject(new Error('Payload too large (max 50 MB)'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('Invalid JSON payload'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function saveBase64File(targetDir, name, dataUrl) {
+  const safeName = sanitizeFileName(name);
+  const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) {
+    throw new Error('Invalid file data URL');
+  }
+  const buf = Buffer.from(match[2], 'base64');
+  fs.mkdirSync(targetDir, { recursive: true });
+  let finalName = safeName;
+  let outPath = path.join(targetDir, finalName);
+  if (fs.existsSync(outPath)) {
+    const ext = path.extname(safeName);
+    const stem = path.basename(safeName, ext);
+    finalName = `${stem}-${Date.now()}${ext}`;
+    outPath = path.join(targetDir, finalName);
+  }
+  fs.writeFileSync(outPath, buf);
+  return {
+    name: finalName,
+    mime: match[1] || 'application/octet-stream',
+    sizeBytes: buf.length,
+    savedPath: outPath,
+    downloadUrl: `/api/files/${encodeURIComponent(finalName)}`,
+  };
+}
+
+function renderMobileCompanionHtml({ hostname, localIp, port }) {
+  const safeHost = escapeHtml(hostname);
+  const safeIp = escapeHtml(localIp);
+  const safePort = escapeHtml(port);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>SYNERGi Shift Companion</title>
+  <style>
+    :root { --bg:#F2F5FB; --well:#E8EEF7; --card:#FFFFFF; --line:#C1C6D5; --ink:#0B1C30; --muted:#414753; --pri:#0066CC; --pri-d:#004E9F; --sec:#006C4A; --sec-bg:#82F5C1; --err:#BF0715; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:radial-gradient(circle at 20% 0%,rgba(0,102,204,.09),transparent 55%),var(--bg); color:var(--ink); padding:16px; }
+    .wrap { max-width:440px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+    .card { background:rgba(255,255,255,.94); backdrop-filter:blur(16px); border:1px solid var(--line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; box-shadow:0 12px 28px rgba(11,28,48,.06); }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; background:var(--sec-bg); color:#004B32; font-size:12px; font-weight:600; width:fit-content; }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--sec); }
+    .dot.off { background:#727784; }
+    h1 { font-size:20px; margin:0; letter-spacing:-.3px; }
+    h2 { font-size:15px; margin:0; }
+    p { margin:0; font-size:13px; color:var(--muted); line-height:1.4; }
+    input, textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); font:inherit; font-size:14px; }
+    input:focus, textarea:focus { outline:none; border-color:var(--pri); }
+    button { border:0; border-radius:999px; background:var(--pri); color:#fff; font:inherit; font-weight:600; font-size:14px; padding:11px 16px; cursor:pointer; }
+    button:active { background:var(--pri-d); transform:scale(.99); }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    button.sec { background:var(--well); color:var(--ink); border:1px solid var(--line); }
+    .row { display:flex; gap:8px; align-items:center; }
+    .between { justify-content:space-between; }
+    .status { font-size:12px; color:var(--sec); min-height:16px; font-weight:500; }
+    .status.err { color:var(--err); }
+    .inbox { display:flex; flex-direction:column; gap:8px; max-height:260px; overflow-y:auto; }
+    .inbox-item { padding:10px; border-radius:10px; background:var(--well); border:1px solid var(--line); font-size:13px; display:flex; flex-direction:column; gap:6px; }
+    .inbox-meta { font-size:11px; color:var(--muted); font-family:ui-monospace,SFMono-Regular,monospace; }
+    .dl-link { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 12px; border-radius:999px; background:var(--pri); color:#fff; text-decoration:none; font-size:12px; font-weight:600; width:fit-content; }
+    .prog-wrap { width:100%; height:8px; border-radius:999px; background:var(--well); overflow:hidden; display:none; }
+    .prog-bar { height:100%; width:0%; background:var(--pri); transition:width .12s linear; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="row between">
+        <div class="pill"><span class="dot" id="connDot"></span><span id="connLabel">${safeHost} &bull; ${safeIp}:${safePort}</span></div>
+        <button id="unpairBtn" class="sec" style="display:none; padding:5px 10px; font-size:12px;">Disconnect</button>
+      </div>
+      <h1>SYNERGi Shift Companion</h1>
+      <p>Two-way Wi-Fi transfer: share files, clipboard items, notes, and notifications directly with your laptop.</p>
+    </div>
+
+    <div class="card" id="pairCard">
+      <h2>Pair with Laptop</h2>
+      <input id="deviceName" placeholder="Phone name (e.g. iQOO 13)" value="Android Phone" />
+      <input id="pinInput" inputmode="numeric" placeholder="6-digit PIN from laptop screen" />
+      <button id="pairBtn">Pair Now</button>
+      <div class="status" id="pairStatus"></div>
+    </div>
+
+    <div id="controls" style="display:none; flex-direction:column; gap:14px;">
+      <div class="card">
+        <h2>Live Camera &amp; Screen Stream</h2>
+        <p>Stream your phone camera straight to the laptop&rsquo;s <b>Webcam</b> view, or share your screen to <b>Screen Mirror</b>.</p>
+        <video id="streamVideo" autoplay playsinline muted style="display:none; width:100%; border-radius:10px; max-height:180px; object-fit:cover; background:#0b1c30;"></video>
+        <div class="row">
+          <button id="camStreamBtn" style="flex:1;">Start Camera</button>
+          <button id="camFlipBtn" class="sec">Rear</button>
+        </div>
+        <button id="screenStreamBtn" class="sec">Share Phone Screen</button>
+        <button id="stopStreamBtn" class="sec" style="display:none; color:#BF0715;">Stop Streaming</button>
+        <div class="status" id="streamStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2>From Laptop (Live Inbox &amp; Files)</h2>
+        <div class="inbox" id="inbox">
+          <p id="inboxEmpty">Connected! Files, clipboard items, notes, and replies sent from your laptop appear here.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Send File / Photo to Laptop</h2>
+        <input id="fileInput" type="file" />
+        <div class="prog-wrap" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
+        <button id="fileBtn">Send to Laptop</button>
+      </div>
+
+      <div class="card">
+        <h2>Send Clipboard to Laptop</h2>
+        <textarea id="clipText" rows="2" placeholder="Paste text or link..."></textarea>
+        <button id="clipBtn">Sync Clipboard</button>
+      </div>
+
+      <div class="card">
+        <h2>Send Synced Note</h2>
+        <input id="noteTitle" placeholder="Note title" />
+        <textarea id="noteBody" rows="3" placeholder="Write a note..."></textarea>
+        <button id="noteBtn">Save Note on Laptop</button>
+      </div>
+
+      <div class="card">
+        <h2>Push Notification to Laptop</h2>
+        <div class="row">
+          <input id="notifText" placeholder="Hello from phone!" />
+          <button id="notifBtn" class="sec">Send</button>
+        </div>
+      </div>
+
+      <div class="status" id="actionStatus" style="text-align:center;"></div>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get('pin')) document.getElementById('pinInput').value = params.get('pin');
+    let token = localStorage.getItem('synergi_phone_token') || null;
+    const savedName = localStorage.getItem('synergi_phone_name');
+    if (savedName) document.getElementById('deviceName').value = savedName;
+    let es = null;
+
+    const setStatus = (el, msg, isErr) => {
+      const node = document.getElementById(el);
+      node.textContent = msg;
+      node.className = isErr ? 'status err' : 'status';
+    };
+
+    const setConnectedUi = (connected, label) => {
+      document.getElementById('pairCard').style.display = connected ? 'none' : 'flex';
+      document.getElementById('controls').style.display = connected ? 'flex' : 'none';
+      document.getElementById('unpairBtn').style.display = connected ? 'inline-flex' : 'none';
+      document.getElementById('connDot').className = connected ? 'dot' : 'dot off';
+      if (label) document.getElementById('connLabel').textContent = label;
+    };
+
+    const formatSize = (b) => {
+      if (!b) return '';
+      if (b < 1024) return b + ' B';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+      return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    const appendInbox = (kind, text, downloadUrl, fileName) => {
+      const empty = document.getElementById('inboxEmpty');
+      if (empty) empty.remove();
+      const box = document.getElementById('inbox');
+      const item = document.createElement('div');
+      item.className = 'inbox-item';
+      const meta = document.createElement('div');
+      meta.className = 'inbox-meta';
+      meta.textContent = kind + ' • ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const body = document.createElement('div');
+      body.textContent = text;
+      item.appendChild(meta);
+      item.appendChild(body);
+      if (downloadUrl) {
+        const a = document.createElement('a');
+        a.className = 'dl-link';
+        a.href = downloadUrl + (token ? ('?token=' + encodeURIComponent(token)) : '');
+        a.download = fileName || 'file';
+        a.textContent = 'Download File';
+        item.appendChild(a);
+      }
+      box.prepend(item);
+    };
+
+    const connectOutbound = () => {
+      if (es) es.close();
+      es = new EventSource('/api/phone-events?token=' + encodeURIComponent(token));
+      es.onopen = () => setConnectedUi(true, 'Live • ${safeHost}');
+      es.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.type === 'clipboard') appendInbox('Clipboard from PC', msg.payload.content || '');
+          else if (msg.type === 'note') appendInbox('Note from PC', (msg.payload.title || '') + ': ' + (msg.payload.body || ''));
+          else if (msg.type === 'reply') appendInbox('Reply from PC', msg.payload.text || '');
+          else if (msg.type === 'file') {
+            appendInbox(
+              'File from PC',
+              (msg.payload.name || 'file') + (msg.payload.sizeBytes ? ' (' + formatSize(msg.payload.sizeBytes) + ')' : ''),
+              msg.payload.downloadUrl,
+              msg.payload.name
+            );
+          } else if (msg.type === 'info') appendInbox('Laptop', msg.payload.text || '');
+        } catch {}
+      };
+      es.onerror = () => {
+        document.getElementById('connDot').className = 'dot off';
+      };
+    };
+
+    const loadSharedFiles = async () => {
+      if (!token) return;
+      try {
+        const res = await fetch('/api/shared-files', { headers: { 'x-synergi-token': token } });
+        if (!res.ok) return;
+        const data = await res.json();
+        (data.files || []).slice().reverse().forEach((f) => {
+          appendInbox('Shared by PC', f.name + ' (' + formatSize(f.sizeBytes) + ')', f.downloadUrl, f.name);
+        });
+      } catch {}
+    };
+
+    // Auto-resume existing paired session across page reloads
+    (async () => {
+      if (!token) return;
+      try {
+        const res = await fetch('/api/session', { headers: { 'x-synergi-token': token } });
+        if (res.ok) {
+          setConnectedUi(true, 'Live • ${safeHost}');
+          connectOutbound();
+          loadSharedFiles();
+        } else {
+          token = null;
+          localStorage.removeItem('synergi_phone_token');
+        }
+      } catch {}
+    })();
+
+    document.getElementById('unpairBtn').onclick = () => {
+      if (es) es.close();
+      token = null;
+      localStorage.removeItem('synergi_phone_token');
+      setConnectedUi(false, '${safeHost} • ${safeIp}:${safePort}');
+    };
+
+    document.getElementById('pairBtn').onclick = async () => {
+      const btn = document.getElementById('pairBtn');
+      const pin = document.getElementById('pinInput').value.replace(/[^0-9]/g, '');
+      const deviceName = document.getElementById('deviceName').value.trim() || 'Android Phone';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/pair', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ pin, deviceName })
+        });
+        const data = await res.json();
+        if (!res.ok) { setStatus('pairStatus', data.error || 'Pairing failed', true); return; }
+        token = data.token;
+        localStorage.setItem('synergi_phone_token', token);
+        localStorage.setItem('synergi_phone_name', deviceName);
+        setStatus('pairStatus', 'Paired with ' + data.hostname + '!');
+        setConnectedUi(true, 'Live • ' + data.hostname);
+        connectOutbound();
+        loadSharedFiles();
+      } catch {
+        setStatus('pairStatus', 'Network error — confirm same Wi-Fi network.', true);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById('clipBtn').onclick = async () => {
+      const content = document.getElementById('clipText').value;
+      if (!content.trim()) return;
+      const res = await fetch('/api/clipboard', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-synergi-token': token || '' },
+        body: JSON.stringify({ content })
+      });
+      if (res.ok) { document.getElementById('clipText').value = ''; setStatus('actionStatus', 'Clipboard synced to laptop!'); }
+      else setStatus('actionStatus', 'Failed to sync clipboard.', true);
+    };
+
+    document.getElementById('fileBtn').onclick = async () => {
+      const f = document.getElementById('fileInput').files[0];
+      if (!f) { setStatus('actionStatus', 'Choose a file first.', true); return; }
+      if (f.size > 35 * 1024 * 1024) { setStatus('actionStatus', 'File exceeds 35 MB limit.', true); return; }
+      const progWrap = document.getElementById('progWrap');
+      const progBar = document.getElementById('progBar');
+      const btn = document.getElementById('fileBtn');
+      btn.disabled = true;
+      progWrap.style.display = 'block';
+      progBar.style.width = '5%';
+      setStatus('actionStatus', 'Reading ' + f.name + '...');
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const startMs = Date.now();
+        let lastReport = 0;
+        const postProg = (pct, speed, status) => {
+          fetch('/api/transfer/progress', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-synergi-token': token || '' },
+            body: JSON.stringify({ direction: 'sending', fileName: f.name, pct, speedMbPs: speed, status })
+          }).catch(() => {});
+        };
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/file');
+        xhr.setRequestHeader('content-type', 'application/json');
+        xhr.setRequestHeader('x-synergi-token', token || '');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.max(8, Math.round((ev.loaded / ev.total) * 100));
+            const elapsed = Math.max(0.15, (Date.now() - startMs) / 1000);
+            const speed = Math.max(1, Math.round((ev.loaded / (1024 * 1024)) / elapsed));
+            progBar.style.width = pct + '%';
+            setStatus('actionStatus', 'Sending ' + f.name + '... ' + pct + '% • ' + speed + ' MB/s');
+            if (Date.now() - lastReport > 180 || pct >= 100) {
+              lastReport = Date.now();
+              postProg(pct, speed, pct >= 100 ? 'completed' : 'active');
+            }
+          }
+        };
+        xhr.onload = () => {
+          btn.disabled = false;
+          try {
+            const data = JSON.parse(xhr.responseText || '{}');
+            if (xhr.status >= 200 && xhr.status < 300) {
+              progBar.style.width = '100%';
+              document.getElementById('fileInput').value = '';
+              postProg(100, Math.max(1, Math.round((f.size / (1024 * 1024)) / Math.max(0.1, (Date.now() - startMs) / 1000))), 'completed');
+              setStatus('actionStatus', 'Delivered ' + data.name + ' (' + formatSize(data.sizeBytes) + ') to laptop!');
+              setTimeout(() => { progWrap.style.display = 'none'; progBar.style.width = '0%'; }, 1200);
+            } else {
+              progWrap.style.display = 'none';
+              postProg(0, 0, 'error');
+              setStatus('actionStatus', data.error || 'Upload failed.', true);
+            }
+          } catch {
+            progWrap.style.display = 'none';
+            postProg(0, 0, 'error');
+            setStatus('actionStatus', 'Upload failed.', true);
+          }
+        };
+        xhr.onerror = () => {
+          btn.disabled = false;
+          progWrap.style.display = 'none';
+          setStatus('actionStatus', 'Network error while sending file.', true);
+        };
+        xhr.send(JSON.stringify({ name: f.name, mime: f.type, sizeBytes: f.size, dataUrl: reader.result }));
+      };
+      reader.readAsDataURL(f);
+    };
+
+    document.getElementById('noteBtn').onclick = async () => {
+      const title = document.getElementById('noteTitle').value.trim();
+      const body = document.getElementById('noteBody').value;
+      if (!title) { setStatus('actionStatus', 'Enter a note title.', true); return; }
+      const res = await fetch('/api/note', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-synergi-token': token || '' },
+        body: JSON.stringify({ title, body })
+      });
+      if (res.ok) {
+        document.getElementById('noteTitle').value = '';
+        document.getElementById('noteBody').value = '';
+        setStatus('actionStatus', 'Note synced to laptop!');
+      } else {
+        setStatus('actionStatus', 'Failed to sync note.', true);
+      }
+    };
+
+    document.getElementById('notifBtn').onclick = async () => {
+      const body = document.getElementById('notifText').value.trim() || 'Ping from Android Companion';
+      const res = await fetch('/api/notification', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-synergi-token': token || '' },
+        body: JSON.stringify({ app: 'Messages (SMS)', title: document.getElementById('deviceName').value || 'Android', body })
+      });
+      if (res.ok) {
+        document.getElementById('notifText').value = '';
+        setStatus('actionStatus', 'Notification pushed to laptop!');
+      } else {
+        setStatus('actionStatus', 'Failed to push notification.', true);
+      }
+    };
+
+    // Live camera / screen streaming over LAN
+    let activeStream = null;
+    let streamTimer = null;
+    let streamChannel = null;
+    let facingMode = 'environment';
+    let framesSent = 0;
+    let streamStartedAt = 0;
+    let sendingFrame = false;
+
+    const stopLiveStream = async () => {
+      if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+      if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
+      const ch = streamChannel;
+      streamChannel = null;
+      document.getElementById('streamVideo').style.display = 'none';
+      document.getElementById('stopStreamBtn').style.display = 'none';
+      document.getElementById('camStreamBtn').style.display = 'inline-block';
+      document.getElementById('screenStreamBtn').style.display = 'inline-block';
+      if (ch && token) {
+        try {
+          await fetch('/api/stream/stop', {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-synergi-token': token },
+            body: JSON.stringify({ channel: ch })
+          });
+        } catch {}
+      }
+      setStatus('streamStatus', 'Stream stopped.');
+    };
+
+    const startLiveStream = async (channel, stream) => {
+      await stopLiveStream();
+      activeStream = stream;
+      streamChannel = channel;
+      framesSent = 0;
+      streamStartedAt = Date.now();
+      const video = document.getElementById('streamVideo');
+      video.srcObject = stream;
+      video.style.display = 'block';
+      document.getElementById('stopStreamBtn').style.display = 'inline-block';
+      document.getElementById('camStreamBtn').style.display = 'none';
+      document.getElementById('screenStreamBtn').style.display = 'none';
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      stream.getVideoTracks()[0].onended = () => stopLiveStream();
+
+      streamTimer = setInterval(async () => {
+        if (!activeStream || sendingFrame || video.videoWidth === 0) return;
+        sendingFrame = true;
+        try {
+          const maxW = channel === 'screen' ? 640 : 720;
+          const scale = Math.min(1, maxW / video.videoWidth);
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+          await fetch('/api/stream/frame', {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-synergi-token': token || '' },
+            body: JSON.stringify({
+              channel,
+              dataUrl,
+              width: canvas.width,
+              height: canvas.height,
+              deviceName: document.getElementById('deviceName').value || 'Android Phone'
+            })
+          });
+          framesSent += 1;
+          const elapsed = Math.max(1, (Date.now() - streamStartedAt) / 1000);
+          setStatus('streamStatus', 'Streaming ' + channel + ' live • ' + (framesSent / elapsed).toFixed(1) + ' FPS');
+        } catch {}
+        sendingFrame = false;
+      }, 125);
+    };
+
+    document.getElementById('camFlipBtn').onclick = () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      document.getElementById('camFlipBtn').textContent = facingMode === 'environment' ? 'Rear' : 'Front';
+    };
+
+    document.getElementById('camStreamBtn').onclick = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus('streamStatus', 'Camera requires HTTPS or localhost on this browser.', true);
+        return;
+      }
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+        await startLiveStream('webcam', s);
+      } catch (e) {
+        setStatus('streamStatus', 'Camera access denied or unavailable.', true);
+      }
+    };
+
+    document.getElementById('screenStreamBtn').onclick = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        setStatus('streamStatus', 'Screen sharing is not supported in this mobile browser. Use the native Android app for Screen Mirror.', true);
+        return;
+      }
+      try {
+        const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        await startLiveStream('screen', s);
+      } catch {
+        setStatus('streamStatus', 'Screen share cancelled or unavailable.', true);
+      }
+    };
+
+    document.getElementById('stopStreamBtn').onclick = stopLiveStream;
+  </script>
+</body>
+</html>`;
+}
+
+function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) {
+  let pin = generatePin();
+  let activePort = port;
+  const validTokens = new Map(); // token -> { deviceName, ip, pairedAt, connected }
+  const desktopClients = new Set(); // SSE responses for desktop web clients
+  const phoneClients = new Map(); // res -> token
+  const sharedFiles = []; // files pushed from laptop -> phone
+  const streamFrames = { webcam: null, screen: null }; // latest live JPEG frame per channel
+  const localIp = getLocalIp();
+  const hostname = os.hostname();
+  let resolvedDownloads = downloadDir || path.join(os.homedir(), 'Downloads', 'SynergiShift');
+
+  try {
+    fs.mkdirSync(resolvedDownloads, { recursive: true });
+  } catch {
+    // ignore
+  }
+
+  const broadcastDesktop = (event) => {
+    const data = `data: ${JSON.stringify(event)}\n\n`;
+    for (const res of desktopClients) {
+      try {
+        res.write(data);
+      } catch {
+        desktopClients.delete(res);
+      }
+    }
+    onEvent(event);
+  };
+
+  const pushToPhones = (event) => {
+    const data = `data: ${JSON.stringify(event)}\n\n`;
+    let delivered = 0;
+    for (const res of phoneClients.keys()) {
+      try {
+        res.write(data);
+        delivered += 1;
+      } catch {
+        phoneClients.delete(res);
+      }
+    }
+    return delivered;
+  };
+
+  const shareFileFromDesktop = ({ name, mime, dataUrl }) => {
+    const saved = saveBase64File(resolvedDownloads, name, dataUrl);
+    const meta = {
+      name: saved.name,
+      mime: mime || saved.mime,
+      sizeBytes: saved.sizeBytes,
+      downloadUrl: saved.downloadUrl,
+      savedPath: saved.savedPath,
+      sharedAt: Date.now(),
+    };
+    sharedFiles.unshift(meta);
+    if (sharedFiles.length > 40) sharedFiles.length = 40;
+    const delivered = pushToPhones({ type: 'file', payload: meta });
+    return { ok: true, ...meta, delivered };
+  };
+
+  const getInfo = () => {
+    const activeTokens = new Set(phoneClients.values());
+    const connectedDevices = [];
+    for (const [tok, dev] of validTokens.entries()) {
+      connectedDevices.push({
+        id: `live-${tok}`,
+        name: dev.deviceName,
+        ip: dev.ip,
+        connected: activeTokens.has(tok),
+        pairedAt: dev.pairedAt,
+      });
+    }
+    return {
+      hostname,
+      platform: process.platform,
+      arch: process.arch,
+      localIp,
+      serverPort: activePort,
+      downloadDir: resolvedDownloads,
+      version: '2.4.0',
+      pin,
+      companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
+      wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
+      pairedCount: validTokens.size,
+      connectedCount: activeTokens.size,
+      connectedDevices,
+    };
+  };
+
+  const refreshPin = () => {
+    pin = generatePin();
+    const payload = {
+      pin,
+      companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
+    };
+    broadcastDesktop({ type: 'pin-refreshed', payload });
+    return payload;
+  };
+
+  const setDownloadDir = (nextDir) => {
+    if (!nextDir || typeof nextDir !== 'string') return resolvedDownloads;
+    fs.mkdirSync(nextDir, { recursive: true });
+    resolvedDownloads = nextDir;
+    return resolvedDownloads;
+  };
+
+  const server = http.createServer(async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'content-type,x-synergi-token');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+
+    if (req.method === 'GET' && url.pathname === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(renderMobileCompanionHtml({ hostname, localIp, port: activePort }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/ping') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, ts: Date.now(), pairedCount: validTokens.size, connectedCount: new Set(phoneClients.values()).size }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/info') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(getInfo()));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/island-profile') {
+      const device = url.searchParams.get('device') || '';
+      const profile = resolveIslandProfile(device);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, supported: Boolean(profile), profile }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/stream/latest') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      const ch = url.searchParams.get('channel') === 'screen' ? 'screen' : 'webcam';
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, channel: ch, frame: streamFrames[ch] }));
+      return;
+    }
+
+    // SSE stream for desktop browser clients
+    if (req.method === 'GET' && url.pathname === '/api/events') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Desktop event stream is local only' }));
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      res.write(': connected\n\n');
+      desktopClients.add(res);
+      const keepAlive = setInterval(() => {
+        try {
+          res.write(': ping\n\n');
+        } catch {
+          clearInterval(keepAlive);
+          desktopClients.delete(res);
+        }
+      }, 20000);
+      req.on('close', () => {
+        clearInterval(keepAlive);
+        desktopClients.delete(res);
+      });
+      return;
+    }
+
+    // SSE stream for paired mobile phones
+    if (req.method === 'GET' && url.pathname === '/api/phone-events') {
+      const token = String(url.searchParams.get('token') || req.headers['x-synergi-token'] || '');
+      if (!validTokens.has(token)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Not paired yet' }));
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      res.write(': connected\n\n');
+      phoneClients.set(res, token);
+      const dev = validTokens.get(token);
+      broadcastDesktop({
+        type: 'device-online',
+        payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone', ip: dev?.ip || localIp },
+      });
+
+      const keepAlive = setInterval(() => {
+        try {
+          res.write(': ping\n\n');
+        } catch {
+          clearInterval(keepAlive);
+          phoneClients.delete(res);
+        }
+      }, 20000);
+      req.on('close', () => {
+        clearInterval(keepAlive);
+        phoneClients.delete(res);
+        const stillConnected = Array.from(phoneClients.values()).includes(token);
+        if (!stillConnected) {
+          broadcastDesktop({
+            type: 'device-offline',
+            payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone' },
+          });
+        }
+      });
+      return;
+    }
+
+    // Desktop-local control endpoints
+    if (req.method === 'POST' && url.pathname === '/api/refresh-pin') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(refreshPin()));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/push') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const delivered = pushToPhones({ type: body.type || 'info', payload: body.payload || {} });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, delivered }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/desktop-file') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const result = shareFileFromDesktop({
+          name: body.name,
+          mime: body.mime,
+          dataUrl: body.dataUrl,
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    // Download shared/uploaded file (allowed for loopback or paired token)
+    if (req.method === 'GET' && url.pathname.startsWith('/api/files/')) {
+      const requested = sanitizeFileName(decodeURIComponent(url.pathname.slice('/api/files/'.length)));
+      const fullPath = path.join(resolvedDownloads, requested);
+      if (!fullPath.startsWith(path.resolve(resolvedDownloads)) || !fs.existsSync(fullPath)) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'File not found' }));
+        return;
+      }
+      const ext = path.extname(requested).toLowerCase();
+      const mimeMap = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.gif': 'image/gif',
+        '.webp': 'image/webp',
+        '.pdf': 'application/pdf',
+        '.txt': 'text/plain; charset=utf-8',
+        '.md': 'text/markdown; charset=utf-8',
+        '.mp4': 'video/mp4',
+        '.zip': 'application/zip',
+      };
+      res.writeHead(200, {
+        'Content-Type': mimeMap[ext] || 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${requested.replace(/"/g, '_')}"`,
+        'Content-Length': fs.statSync(fullPath).size,
+      });
+      fs.createReadStream(fullPath).pipe(res);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/pair') {
+      try {
+        const body = await readBodyJson(req);
+        const submitted = String(body.pin || '').replace(/[^0-9]/g, '');
+        const expected = pin.replace(/[^0-9]/g, '');
+        if (submitted !== expected) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid pairing PIN. Check the laptop screen.' }));
+          return;
+        }
+        const token = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+        const deviceName = String(body.deviceName || 'Android Phone').slice(0, 60);
+        const clientIp = (req.socket.remoteAddress || '').replace('::ffff:', '') || localIp;
+        const islandProfile = resolveIslandProfile(deviceName);
+        validTokens.set(token, { deviceName, ip: clientIp, pairedAt: Date.now(), islandProfile });
+        broadcastDesktop({
+          type: 'paired',
+          payload: {
+            deviceId: token,
+            deviceName,
+            ip: clientIp,
+            battery: 88,
+            islandProfile,
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, token, hostname, islandSupported: Boolean(islandProfile), islandProfile }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    const token = String(req.headers['x-synergi-token'] || '');
+    if (url.pathname.startsWith('/api/') && !validTokens.has(token)) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not paired yet' }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/session') {
+      const dev = validTokens.get(token);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, hostname, deviceName: dev?.deviceName || 'Android Phone' }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/shared-files') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, files: sharedFiles }));
+      return;
+    }
+
+    try {
+      if (req.method === 'POST' && url.pathname === '/api/clipboard') {
+        const body = await readBodyJson(req);
+        const content = String(body.content || '').trim();
+        if (!content) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Clipboard content is empty' }));
+          return;
+        }
+        broadcastDesktop({ type: 'clipboard', payload: { content } });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/note') {
+        const body = await readBodyJson(req);
+        const title = String(body.title || '').trim();
+        if (!title) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Note title is required' }));
+          return;
+        }
+        broadcastDesktop({
+          type: 'note',
+          payload: { title, body: String(body.body || '') },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/notification') {
+        const body = await readBodyJson(req);
+        broadcastDesktop({
+          type: 'notification',
+          payload: {
+            app: body.app || 'Messages (SMS)',
+            title: String(body.title || 'Android'),
+            body: String(body.body || ''),
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/file') {
+        const body = await readBodyJson(req);
+        const saved = saveBase64File(resolvedDownloads, body.name, body.dataUrl);
+        const mime = String(body.mime || saved.mime || 'application/octet-stream');
+        const rawUrl = String(body.dataUrl || '');
+        broadcastDesktop({
+          type: 'file',
+          payload: {
+            name: saved.name,
+            mime,
+            sizeBytes: saved.sizeBytes,
+            downloadUrl: saved.downloadUrl,
+            savedPath: saved.savedPath,
+            previewDataUrl: mime.startsWith('image/') && rawUrl.length < 4 * 1024 * 1024 ? rawUrl : undefined,
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, name: saved.name, sizeBytes: saved.sizeBytes, downloadUrl: saved.downloadUrl }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/stream/frame') {
+        const body = await readBodyJson(req, 4 * 1024 * 1024);
+        const ch = body.channel === 'screen' ? 'screen' : 'webcam';
+        const dataUrl = String(body.dataUrl || '');
+        if (!/^data:image\/(jpeg|jpg|png|webp);base64,/.test(dataUrl)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid image frame' }));
+          return;
+        }
+        const dev = validTokens.get(token);
+        const frame = {
+          channel: ch,
+          dataUrl,
+          width: Number(body.width || 0),
+          height: Number(body.height || 0),
+          deviceName: String(body.deviceName || dev?.deviceName || 'Android Phone'),
+          updatedAt: Date.now(),
+        };
+        streamFrames[ch] = frame;
+        broadcastDesktop({ type: 'stream-frame', payload: frame });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/stream/stop') {
+        const body = await readBodyJson(req);
+        const ch = body.channel === 'screen' ? 'screen' : 'webcam';
+        streamFrames[ch] = null;
+        broadcastDesktop({ type: 'stream-stopped', payload: { channel: ch } });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/transfer/progress') {
+        const body = await readBodyJson(req);
+        const dev = validTokens.get(token);
+        const pct = Math.max(0, Math.min(100, Math.round(Number(body.pct || 0))));
+        broadcastDesktop({
+          type: 'transfer-progress',
+          payload: {
+            direction: body.direction === 'receiving' ? 'receiving' : 'sending',
+            fileName: String(body.fileName || 'Transfer'),
+            pct,
+            speedMbPs: Math.max(0, Math.round(Number(body.speedMbPs || 0))),
+            status: ['active', 'completed', 'paused', 'error'].includes(body.status) ? body.status : 'active',
+            deviceName: dev?.deviceName || 'Android Phone',
+            islandProfile: dev?.islandProfile || resolveIslandProfile(dev?.deviceName),
+            updatedAt: Date.now(),
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+      return;
+    }
+
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Not found' }));
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE' && activePort !== 0) {
+      console.warn(`[Synergi LAN] Port ${activePort} in use; falling back to an ephemeral port.`);
+      activePort = 0;
+      server.listen(0, '0.0.0.0');
+    } else {
+      console.error('[Synergi LAN] Server error:', err.message);
+    }
+  });
+
+  server.listen(port, '0.0.0.0', () => {
+    const addr = server.address();
+    if (addr && typeof addr === 'object') {
+      activePort = addr.port;
+    }
+  });
+
+  return {
+    server,
+    getInfo,
+    refreshPin,
+    setDownloadDir,
+    pushToPhones,
+    shareFileFromDesktop,
+    close: () => {
+      for (const r of desktopClients) {
+        try {
+          r.end();
+        } catch {}
+      }
+      for (const r of phoneClients.keys()) {
+        try {
+          r.end();
+        } catch {}
+      }
+      desktopClients.clear();
+      phoneClients.clear();
+      server.close();
+    },
+  };
+}
+
+module.exports = { startLanServer, getLocalIp };

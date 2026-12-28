@@ -1,0 +1,57 @@
+name: Build & Release Windows (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Generate icons, build web app & package Windows .exe
+        run: npm run dist:win
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path release -Include *.exe -Recurse |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $([System.IO.Path]::GetFileName($_.Path))" } |
+            Out-File -FilePath release/SHA256SUMS.txt -Encoding utf8
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: synergi-shift-windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/SHA256SUMS.txt
+            release/latest.yml
+
+      - name: Publish GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "SYNERGi Shift ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: |
+            release/*.exe
+            release/*.blockmap
+            release/SHA256SUMS.txt
+            release/latest.yml

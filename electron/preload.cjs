@@ -1,0 +1,36 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('synergi', {
+  isElectron: true,
+  platform: process.platform,
+  getSystemInfo: () => ipcRenderer.invoke('synergi:get-system-info'),
+  refreshPin: () => ipcRenderer.invoke('synergi:refresh-pin'),
+  selectDownloadFolder: () => ipcRenderer.invoke('synergi:select-download-folder'),
+  setDownloadFolder: (folder) => ipcRenderer.invoke('synergi:set-download-folder', folder),
+  openDownloadFolder: (folder) => ipcRenderer.invoke('synergi:open-download-folder', folder),
+  openExternal: (url) => ipcRenderer.invoke('synergi:open-external', url),
+  readClipboardText: () => ipcRenderer.invoke('synergi:read-clipboard'),
+  writeClipboardText: (text) => ipcRenderer.invoke('synergi:write-clipboard', text),
+  writeClipboardImageDataUrl: (dataUrl) => ipcRenderer.invoke('synergi:write-clipboard-image', dataUrl),
+  setAlwaysOnTop: (flag) => ipcRenderer.invoke('synergi:set-always-on-top', flag),
+  setLaunchAtLogin: (enabled) => ipcRenderer.invoke('synergi:set-launch-at-login', enabled),
+  setMinimizeToTray: (enabled) => ipcRenderer.invoke('synergi:set-minimize-to-tray', enabled),
+  pushToPhone: (type, payload) => ipcRenderer.invoke('synergi:push-to-phone', { type, payload }),
+  shareFileToPhone: (name, mime, dataUrl) =>
+    ipcRenderer.invoke('synergi:share-file-to-phone', { name, mime, dataUrl }),
+  saveFileToDisk: (name, base64Data, targetDir) =>
+    ipcRenderer.invoke('synergi:save-file', { name, base64Data, targetDir }),
+  windowAction: (action) => ipcRenderer.invoke('synergi:window-action', action),
+  onClipboardChange: (cb) => {
+    const handler = (_evt, text) => cb(text);
+    ipcRenderer.on('synergi:clipboard-changed', handler);
+    return () => ipcRenderer.removeListener('synergi:clipboard-changed', handler);
+  },
+  onPhoneEvent: (cb) => {
+    const handler = (_evt, payload) => cb(payload);
+    ipcRenderer.on('synergi:phone-event', handler);
+    return () => ipcRenderer.removeListener('synergi:phone-event', handler);
+  },
+});

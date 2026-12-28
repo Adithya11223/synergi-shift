@@ -1,0 +1,92 @@
+{
+  "name": "synergi-shift-desktop",
+  "version": "2.4.0",
+  "description": "SYNERGi Shift — Android & Windows/macOS Continuity Workspace (built from SyncKit Android UI Kit)",
+  "author": "SYNERGi Shift",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "server": "node electron/lan-server-cli.cjs",
+    "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:start": "npm run build && electron .",
+    "icons": "node scripts/generate-icons.mjs",
+    "dist:win": "npm run icons && npm run build && electron-builder --win nsis portable",
+    "dist:mac": "npm run icons && npm run build && electron-builder --mac dmg",
+    "dist:linux": "npm run icons && npm run build && electron-builder --linux AppImage",
+    "dist:dir": "npm run icons && npm run build && electron-builder --dir"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.synergishift.desktop",
+    "productName": "SYNERGi Shift",
+    "copyright": "Copyright © 2026 SYNERGi Shift",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "SynergiShift-${version}-win-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SYNERGi Shift",
+      "include": "build/installer.nsh"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "target": ["dmg"],
+      "artifactName": "SynergiShift-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "target": ["AppImage"],
+      "artifactName": "SynergiShift-${version}-linux-${arch}.${ext}"
+    }
+  }
+}

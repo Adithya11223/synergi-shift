@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SYNERGi Shift — Versions &amp; Downloads</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#E8EEF7; --surface:#F2F5FB; --card:rgba(255,255,255,.92); --line:#C1C6D5; --ink:#0B1C30; --muted:#414753; --pri:#0066CC; --pri-d:#004E9F; --sec:#006C4A; --sec-bg:#82F5C1; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; color:var(--ink); min-height:100vh;
+      background:radial-gradient(ellipse 80% 60% at 15% 0%,rgba(0,102,204,.08),transparent 60%),radial-gradient(ellipse 70% 50% at 90% 100%,rgba(130,245,193,.22),transparent 60%),var(--bg);
+      padding:36px 20px; }
+    .wrap { max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:24px; }
+    .top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,#0066CC,#004E9F); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; box-shadow:0 8px 20px rgba(0,102,204,.24); }
+    .badge { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; background:var(--sec-bg); color:#004B32; font-family:"Red Hat Mono",monospace; font-size:12px; font-weight:500; }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--sec); }
+    h1 { font-size:32px; letter-spacing:-.5px; margin:0; }
+    h2 { font-size:19px; margin:0; }
+    p { margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:20px; }
+    .card { background:var(--card); backdrop-filter:blur(18px); border:1px solid var(--line); border-radius:20px; padding:24px; display:flex; flex-direction:column; gap:14px; box-shadow:0 16px 40px rgba(11,28,48,.07); }
+    .card.rec { border-color:var(--pri); box-shadow:0 0 0 2px rgba(0,102,204,.14),0 18px 44px rgba(11,28,48,.09); }
+    .mono { font-family:"Red Hat Mono",monospace; font-size:12px; color:var(--muted); }
+    ul { margin:0; padding-left:18px; color:var(--muted); font-size:13.5px; display:flex; flex-direction:column; gap:6px; }
+    .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; }
+    a.btn, button.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:11px 18px; border-radius:999px; text-decoration:none; font:inherit; font-weight:600; font-size:14px; cursor:pointer; border:1px solid transparent; }
+    .btn-pri { background:var(--pri); color:#fff; flex:1; }
+    .btn-pri:hover { background:var(--pri-d); }
+    .btn-sec { background:#fff; color:var(--ink); border-color:var(--line); }
+    .btn-sec:hover { border-color:var(--pri); }
+    .tag { display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; background:rgba(0,102,204,.1); color:var(--pri); width:fit-content; }
+    .note { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px 18px; font-size:13px; color:var(--muted); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    input { flex:1; min-width:220px; padding:9px 12px; border-radius:10px; border:1px solid var(--line); font-family:"Red Hat Mono",monospace; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <div class="logo">⇄</div>
+        <div>
+          <div style="font-weight:700;font-size:18px;">SYNERGi Shift</div>
+          <div class="mono">Windows • macOS • Android Continuity</div>
+        </div>
+      </div>
+      <span class="badge"><span class="dot"></span>v2.4.0 Latest</span>
+    </div>
+
+    <div>
+      <h1>Download SYNERGi Shift</h1>
+      <p style="margin-top:6px;">Connect your Android phone and laptop over local Wi-Fi for instant two-way file transfer, clipboard sync, synced notes, live camera streaming, and auto-fit Dynamic Island progress.</p>
+    </div>
+
+    <div class="grid">
+      <section class="card" id="winCard">
+        <span class="tag" id="winTag" style="display:none;">Recommended for Windows</span>
+        <h2>Download for Windows</h2>
+        <div class="mono">Windows 10 / 11 • 64-bit (x64) • v2.4.0</div>
+        <ul>
+          <li>NSIS Setup Wizard installer (.exe) with shortcuts</li>
+          <li>Auto-adds TCP 47820 Firewall rule on install</li>
+          <li>Zero-install Portable .exe also included</li>
+          <li>System Tray sync &amp; optional Launch at Login</li>
+        </ul>
+        <div class="btns">
+          <a id="winNsis" class="btn btn-pri" href="#">Download .exe Installer</a>
+          <a id="winPort" class="btn btn-sec" href="#">Portable .exe</a>
+        </div>
+      </section>
+
+      <section class="card" id="macCard">
+        <span class="tag" id="macTag" style="display:none;">Recommended for macOS</span>
+        <h2>Download for macOS</h2>
+        <div class="mono">macOS 12+ • Apple Silicon (arm64) • v2.4.0</div>
+        <ul>
+          <li>Native Frosted Azure Liquid Glass desktop app</li>
+          <li>Menu bar tray icon &amp; native clipboard sync</li>
+          <li>Embedded LAN pairing server starts automatically</li>
+          <li>Local bundle: release/mac-arm64/SYNERGi Shift.app</li>
+        </ul>
+        <div class="btns">
+          <a id="macDmg" class="btn btn-pri" href="#">Download for Mac (.dmg)</a>
+          <a id="apkBtn" class="btn btn-sec" href="#">Android .apk</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="note">
+      <span>Link your GitHub repo to activate direct Release downloads:</span>
+      <input id="repoInput" placeholder="username/synergi-shift" />
+    </div>
+
+    <section class="card">
+      <h2>Release Notes — v2.4.0</h2>
+      <ul>
+        <li>Auto-fit Dynamic Island live transfer pill calibrated to exact Android camera cutouts (iQOO 13, Pixel 9 Pro, Galaxy S25 Ultra, OnePlus 13, Xiaomi 15, realme GT 7 Pro &amp; more)</li>
+        <li>Strict device gate — falls back to standard notification bar on unsupported Android phones</li>
+        <li>Real two-way LAN file transfer (Phone ↔ Laptop) with live percentage and MB/s updates</li>
+        <li>Live phone camera &amp; screen streaming over local Wi-Fi</li>
+        <li>Native Android Kotlin companion app scaffold + GitHub Actions CI for Windows .exe &amp; Android .apk</li>
+      </ul>
+    </section>
+
+    <div style="text-align:center;">
+      <a href="./" class="btn btn-sec">← Open SYNERGi Shift Workspace</a>
+    </div>
+  </div>
+  <script>
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes('win')) {
+      document.getElementById('winCard').classList.add('rec');
+      document.getElementById('winTag').style.display = 'inline-block';
+    } else if (ua.includes('mac')) {
+      document.getElementById('macCard').classList.add('rec');
+      document.getElementById('macTag').style.display = 'inline-block';
+    }
+    const input = document.getElementById('repoInput');
+    const saved = localStorage.getItem('synergi_shift_github_repo') || '';
+    input.value = saved;
+    const apply = () => {
+      const clean = input.value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\/+$/,'');
+      localStorage.setItem('synergi_shift_github_repo', input.value);
+      const ok = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(clean);
+      const base = ok ? 'https://github.com/' + clean + '/releases/download/v2.4.0' : null;
+      document.getElementById('winNsis').href = base ? base + '/SynergiShift-2.4.0-win-x64-nsis.exe' : '#repoInput';
+      document.getElementById('winPort').href = base ? base + '/SynergiShift-2.4.0-win-x64-portable.exe' : '#repoInput';
+      document.getElementById('macDmg').href = base ? base + '/SynergiShift-2.4.0-mac-arm64.dmg' : '#repoInput';
+      document.getElementById('apkBtn').href = base ? base + '/SynergiShift-android.apk' : '#repoInput';
+    };
+    input.addEventListener('input', apply);
+    apply();
+  </script>
+</body>
+</html>

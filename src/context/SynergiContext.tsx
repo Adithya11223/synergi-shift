@@ -1,0 +1,1437 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  SEED_CLIPBOARD,
+  SEED_DEVICES,
+  SEED_DIAGNOSTICS,
+  SEED_FILES,
+  SEED_GALLERY,
+  SEED_HOTSPOT,
+  SEED_NOTES,
+  SEED_NOTIFICATIONS,
+  SEED_SETTINGS,
+  SEED_TRANSFERS,
+} from '../data/seed';
+import type {
+  AppSettings,
+  ClipboardItem,
+  DiagnosticsState,
+  GalleryItem,
+  HotspotState,
+  NotificationApp,
+  PairedDevice,
+  PhoneFileItem,
+  PhoneFolder,
+  PhoneNotification,
+  ScreenRoute,
+  SyncedNote,
+  ToastMessage,
+  TransferItem,
+} from '../types';
+
+export interface SystemInfo {
+  hostname: string;
+  platform: string;
+  arch: string;
+  localIp: string;
+  serverPort: number;
+  downloadDir: string;
+  version: string;
+  pin: string;
+  companionUrl: string;
+  wifiName: string;
+  pairedCount?: number;
+  connectedCount?: number;
+}
+
+const STORAGE_KEY = 'synergi_shift_desktop_v24';
+
+function generatePin(): string {
+  const n = Math.floor(100000 + Math.random() * 900000);
+  const s = String(n);
+  return `${s.slice(0, 3)}-${s.slice(3)}`;
+}
+
+function nowHHMM(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function loadPersisted() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+interface SynergiContextValue {
+  route: ScreenRoute;
+  navigate: (route: ScreenRoute) => void;
+  systemInfo: SystemInfo;
+  lanConnected: boolean;
+  devices: PairedDevice[];
+  activeDevice: PairedDevice | null;
+  connectDevice: (id: string) => void;
+  unpairDevice: (id: string) => void;
+  refreshPin: () => Promise<void>;
+  copyPin: () => Promise<void>;
+  openCompanionPreview: () => void;
+
+  files: PhoneFileItem[];
+  activeFolder: PhoneFolder;
+  setActiveFolder: (folder: PhoneFolder) => void;
+  uploadFilesFromPc: (fileList: FileList | File[]) => void;
+  downloadFileToPc: (item: PhoneFileItem) => void;
+  createFolder: (name: string) => void;
+  deleteFileItem: (id: string) => void;
+
+  gallery: GalleryItem[];
+  selectedPhotoId: string;
+  openPhotoPreview: (id: string) => void;
+  addGallerySnapshot: (name: string, dataUrl: string) => void;
+  downloadGalleryItem: (item: GalleryItem) => void;
+  deleteGalleryItem: (id: string) => void;
+  copyImageToClipboard: (src: string, label?: string) => Promise<void>;
+
+  transfers: TransferItem[];
+  activeTransfersCount: number;
+  cancelTransfer: (id: string) => void;
+  clearCompletedTransfers: () => void;
+  openDownloadFolder: () => Promise<void>;
+
+  clipboard: ClipboardItem[];
+  copyTextToClipboard: (text: string, label?: string) => Promise<void>;
+  addClipboardItem: (content: string, source?: 'From PC' | 'From Phone', kind?: 'text' | 'url') => void;
+  captureSystemClipboard: () => Promise<void>;
+  togglePinClipboardItem: (id: string) => void;
+  clearClipboardHistory: () => void;
+  deleteClipboardItem: (id: string) => void;
+
+  notes: SyncedNote[];
+  activeNoteId: string;
+  setActiveNoteId: (id: string) => void;
+  createNote: () => void;
+  updateNote: (id: string, patch: Partial<Pick<SyncedNote, 'title' | 'body'>>) => void;
+  deleteNote: (id: string) => void;
+  insertPhotoIntoNote: (photo: { name: string; src: string; meta: string }, noteId?: string) => void;
+  removeNoteAttachment: (noteId: string, attachmentId: string) => void;
+  exportNoteMarkdown: (note: SyncedNote) => void;
+  sendNoteToPhone: (note: SyncedNote) => Promise<void>;
+
+  notifications: PhoneNotification[];
+  unreadNotificationsCount: number;
+  replyToNotification: (id: string, text: string) => void;
+  dismissNotification: (id: string) => void;
+  clearAllNotifications: () => void;
+  restoreAllNotifications: () => void;
+
+  diagnostics: DiagnosticsState;
+  runPingTest: () => Promise<void>;
+
+  hotspot: HotspotState;
+  toggleHotspot: () => void;
+
+  settings: AppSettings;
+  updateSettings: (patch: Partial<AppSettings>) => void;
+  toggleNotifFilter: (app: NotificationApp) => void;
+  chooseDownloadFolder: () => Promise<void>;
+  resetDemoData: () => void;
+
+  toasts: ToastMessage[];
+  pushToast: (text: string, tone?: ToastMessage['tone']) => void;
+  dismissToast: (id: string) => void;
+
+  mirrorRotated: boolean;
+  setMirrorRotated: (v: boolean) => void;
+  mirrorAudioMuted: boolean;
+  setMirrorAudioMuted: (v: boolean) => void;
+
+  activeCastApp: string | null;
+  setActiveCastApp: (id: string | null) => void;
+
+  liveStreams: {
+    webcam: LiveStreamFrame | null;
+    screen: LiveStreamFrame | null;
+  };
+  liveTransfer: LiveTransferProgress | null;
+}
+
+export interface LiveTransferProgress {
+  direction: 'sending' | 'receiving';
+  fileName: string;
+  pct: number;
+  speedMbPs: number;
+  status: 'active' | 'completed' | 'paused' | 'error';
+  deviceName: string;
+  updatedAt: number;
+}
+
+export interface LiveStreamFrame {
+  channel: 'webcam' | 'screen';
+  dataUrl: string;
+  width: number;
+  height: number;
+  deviceName: string;
+  updatedAt: number;
+}
+
+const SynergiContext = createContext<SynergiContextValue | null>(null);
+
+export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const persisted = useMemo(() => loadPersisted(), []);
+
+  const [route, setRoute] = useState<ScreenRoute>('connect');
+  const [devices, setDevices] = useState<PairedDevice[]>(persisted?.devices ?? SEED_DEVICES);
+  const [files, setFiles] = useState<PhoneFileItem[]>(persisted?.files ?? SEED_FILES);
+  const [activeFolder, setActiveFolder] = useState<PhoneFolder>('DCIM');
+  const [gallery, setGallery] = useState<GalleryItem[]>(persisted?.gallery ?? SEED_GALLERY);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string>(
+    persisted?.gallery?.[0]?.id ?? SEED_GALLERY[0].id
+  );
+  const [transfers, setTransfers] = useState<TransferItem[]>(persisted?.transfers ?? SEED_TRANSFERS);
+  const [clipboard, setClipboard] = useState<ClipboardItem[]>(persisted?.clipboard ?? SEED_CLIPBOARD);
+  const [notes, setNotes] = useState<SyncedNote[]>(persisted?.notes ?? SEED_NOTES);
+  const [activeNoteId, setActiveNoteId] = useState<string>(persisted?.notes?.[0]?.id ?? SEED_NOTES[0].id);
+  const [notifications, setNotifications] = useState<PhoneNotification[]>(
+    persisted?.notifications ?? SEED_NOTIFICATIONS
+  );
+  const [settings, setSettings] = useState<AppSettings>({
+    ...SEED_SETTINGS,
+    ...(persisted?.settings ?? {}),
+    notifFilters: {
+      ...SEED_SETTINGS.notifFilters,
+      ...(persisted?.settings?.notifFilters ?? {}),
+    },
+  });
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsState>(SEED_DIAGNOSTICS);
+  const [hotspot, setHotspot] = useState<HotspotState>(SEED_HOTSPOT);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [mirrorRotated, setMirrorRotated] = useState(false);
+  const [mirrorAudioMuted, setMirrorAudioMuted] = useState(false);
+  const [activeCastApp, setActiveCastApp] = useState<string | null>(null);
+  const [lanConnected, setLanConnected] = useState(false);
+  const [liveStreams, setLiveStreams] = useState<{ webcam: LiveStreamFrame | null; screen: LiveStreamFrame | null }>({
+    webcam: null,
+    screen: null,
+  });
+  const [liveTransfer, setLiveTransfer] = useState<LiveTransferProgress | null>(null);
+
+  const defaultPin = useMemo(() => generatePin(), []);
+  const [systemInfo, setSystemInfo] = useState<SystemInfo>({
+    hostname: 'SYNERGi Laptop',
+    platform: typeof navigator !== 'undefined' ? navigator.platform : 'win32',
+    arch: 'x64',
+    localIp: '192.168.1.42',
+    serverPort: 47820,
+    downloadDir: settings.downloadFolder,
+    version: '2.4.0',
+    pin: defaultPin,
+    companionUrl: `http://192.168.1.42:47820/?pin=${defaultPin.replace('-', '')}`,
+    wifiName: 'Wi-Fi 6 (5GHz)',
+  });
+
+  const lastLocalClipboardRef = useRef<string>('');
+  const completedNoticeRef = useRef<Set<string>>(new Set());
+
+  const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Outbound helper: push items from laptop to paired mobile phones
+  const pushToPhone = useCallback(async (type: string, payload: Record<string, any>) => {
+    try {
+      if (window.synergi?.isElectron) {
+        const res = await window.synergi.pushToPhone(type, payload);
+        return res.delivered;
+      }
+      const res = await fetch('/api/push', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type, payload }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return Number(data.delivered || 0);
+      }
+    } catch {
+      // Offline / no LAN server
+    }
+    return 0;
+  }, []);
+
+  // Unified handler for incoming phone events (from Electron IPC OR browser SSE)
+  const handlePhoneEvent = useCallback(
+    (event: { type: string; payload: any }) => {
+      if (!event) return;
+      if (event.type === 'pin-refreshed' && event.payload?.pin) {
+        setSystemInfo((prev) => ({
+          ...prev,
+          pin: event.payload.pin,
+          companionUrl: event.payload.companionUrl || prev.companionUrl,
+        }));
+      } else if (event.type === 'paired' && event.payload?.deviceName) {
+        const dev: PairedDevice = {
+          id: `live-${event.payload.deviceId || Date.now()}`,
+          name: event.payload.deviceName,
+          model: event.payload.model || 'Android Companion • Live LAN',
+          status: 'active',
+          ip: event.payload.ip || 'LAN',
+          link: 'Wi-Fi 6 (LAN)',
+          speedMbps: 1200,
+          battery: event.payload.battery ?? 90,
+          lastSeen: 'Connected now',
+          storageUsedGb: 128,
+          storageTotalGb: 256,
+        };
+        setDevices((prev) => [
+          dev,
+          ...prev
+            .filter((d) => d.id !== dev.id)
+            .map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
+        ]);
+        pushToast(`${dev.name} paired over local Wi-Fi!`, 'success');
+      } else if (event.type === 'device-online' && event.payload?.deviceId) {
+        const id = `live-${event.payload.deviceId}`;
+        setSystemInfo((prev) => ({ ...prev, connectedCount: (prev.connectedCount ?? 0) + 1 }));
+        setDevices((prev) => {
+          const exists = prev.some((d) => d.id === id);
+          if (exists) {
+            return prev.map((d) =>
+              d.id === id
+                ? { ...d, status: 'active', lastSeen: 'Connected now' }
+                : d.status === 'active'
+                  ? { ...d, status: 'ready' }
+                  : d
+            );
+          }
+          return [
+            {
+              id,
+              name: event.payload.deviceName || 'Android Phone',
+              model: 'Android Companion • Live LAN',
+              status: 'active',
+              ip: event.payload.ip || 'LAN',
+              link: 'Wi-Fi 6 (LAN)',
+              speedMbps: 1200,
+              battery: 88,
+              lastSeen: 'Connected now',
+              storageUsedGb: 128,
+              storageTotalGb: 256,
+            },
+            ...prev.map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
+          ];
+        });
+      } else if (event.type === 'stream-frame' && event.payload?.dataUrl) {
+        const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
+        setLiveStreams((prev) => ({
+          ...prev,
+          [ch]: {
+            channel: ch,
+            dataUrl: event.payload.dataUrl,
+            width: Number(event.payload.width || 0),
+            height: Number(event.payload.height || 0),
+            deviceName: event.payload.deviceName || 'Android Phone',
+            updatedAt: Number(event.payload.updatedAt || Date.now()),
+          },
+        }));
+      } else if (event.type === 'stream-stopped' && event.payload?.channel) {
+        const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
+        setLiveStreams((prev) => ({ ...prev, [ch]: null }));
+      } else if (event.type === 'transfer-progress' && event.payload) {
+        const p = event.payload;
+        setLiveTransfer({
+          direction: p.direction === 'receiving' ? 'receiving' : 'sending',
+          fileName: String(p.fileName || 'Transfer'),
+          pct: Math.max(0, Math.min(100, Number(p.pct || 0))),
+          speedMbPs: Number(p.speedMbPs || 0),
+          status: p.status || 'active',
+          deviceName: String(p.deviceName || 'Android Phone'),
+          updatedAt: Number(p.updatedAt || Date.now()),
+        });
+        if (p.status === 'completed') {
+          window.setTimeout(() => {
+            setLiveTransfer((cur) => (cur && cur.status === 'completed' ? null : cur));
+          }, 3000);
+        }
+      } else if (event.type === 'device-offline' && event.payload?.deviceId) {
+        const id = `live-${event.payload.deviceId}`;
+        setSystemInfo((prev) => ({ ...prev, connectedCount: Math.max(0, (prev.connectedCount ?? 1) - 1) }));
+        setDevices((prev) =>
+          prev.map((d) => (d.id === id ? { ...d, status: 'ready', lastSeen: 'Disconnected' } : d))
+        );
+        pushToast(`${event.payload.deviceName || 'Phone'} disconnected`, 'info');
+      } else if (event.type === 'clipboard' && event.payload?.content) {
+        const text = String(event.payload.content);
+        const isUrl = /^https?:\/\//i.test(text.trim());
+        setClipboard((prev) => [
+          {
+            id: `c-${Date.now()}`,
+            kind: isUrl ? 'url' : 'text',
+            source: 'From Phone',
+            timeLabel: nowHHMM(),
+            content: text,
+          },
+          ...prev,
+        ]);
+        pushToast('Clipboard synced from phone', 'success');
+      } else if (event.type === 'notification' && event.payload?.body) {
+        setNotifications((prev) => [
+          {
+            id: `notif-${Date.now()}`,
+            app: (event.payload.app as NotificationApp) || 'Messages (SMS)',
+            title: event.payload.title || 'Phone Notification',
+            body: event.payload.body,
+            timeLabel: 'Just now',
+            canReply: true,
+            accent: 'secondary',
+          },
+          ...prev,
+        ]);
+        pushToast(`New notification: ${event.payload.title || 'Phone'}`, 'info');
+      } else if (event.type === 'file' && event.payload?.name) {
+        const sizeBytes = Number(event.payload.sizeBytes || 0);
+        const newFile: PhoneFileItem = {
+          id: `f-${Date.now()}`,
+          name: event.payload.name,
+          folder: 'Downloads',
+          kind: event.payload.mime?.startsWith('image/')
+            ? 'image'
+            : event.payload.mime?.startsWith('video/')
+              ? 'video'
+              : 'document',
+          size: formatBytes(sizeBytes),
+          sizeBytes,
+          dateLabel: 'Today',
+          thumbnail: event.payload.previewDataUrl,
+          dataUrl: event.payload.previewDataUrl,
+          downloadUrl: event.payload.downloadUrl,
+          path: event.payload.savedPath || `/Downloads/SynergiShift/${event.payload.name}`,
+        };
+        setFiles((prev) => [newFile, ...prev]);
+        setTransfers((prev) => [
+          {
+            id: `t-${Date.now()}`,
+            fileName: event.payload.name,
+            direction: 'phone-to-pc',
+            kind: newFile.kind === 'image' ? 'image' : newFile.kind === 'video' ? 'video' : 'document',
+            transferredMb: Math.max(0.1, Number((sizeBytes / (1024 * 1024)).toFixed(1))),
+            totalMb: Math.max(0.1, Number((sizeBytes / (1024 * 1024)).toFixed(1))),
+            speedMbPs: 118,
+            status: 'completed',
+            timeLabel: nowHHMM(),
+          },
+          ...prev,
+        ]);
+        pushToast(`Received ${event.payload.name} from phone`, 'success');
+      } else if (event.type === 'note' && event.payload?.title) {
+        const note: SyncedNote = {
+          id: `n-${Date.now()}`,
+          title: event.payload.title,
+          body: event.payload.body || '',
+          updatedLabel: 'Just now',
+          updatedAt: Date.now(),
+          attachments: [],
+        };
+        setNotes((prev) => [note, ...prev]);
+        setActiveNoteId(note.id);
+        pushToast(`Synced note "${note.title}" from phone`, 'success');
+      }
+    },
+    [pushToast]
+  );
+
+  // Hydrate system info + subscribe to Electron IPC or browser SSE
+  useEffect(() => {
+    let cancelled = false;
+    let es: EventSource | null = null;
+
+    async function hydrate() {
+      if (window.synergi?.isElectron) {
+        try {
+          const info = await window.synergi.getSystemInfo();
+          if (!cancelled && info) {
+            setSystemInfo(info);
+            setLanConnected(true);
+            setSettings((prev) => ({
+              ...prev,
+              downloadFolder: prev.downloadFolder === SEED_SETTINGS.downloadFolder ? info.downloadDir : prev.downloadFolder,
+            }));
+            window.synergi.setMinimizeToTray(settings.minimizeToTray);
+          }
+        } catch {
+          // keep fallback
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/info', { signal: AbortSignal.timeout(1200) });
+        if (res.ok) {
+          const info = await res.json();
+          if (!cancelled) {
+            setSystemInfo((prev) => ({ ...prev, ...info }));
+            setLanConnected(true);
+            es = new EventSource('/api/events');
+            es.onmessage = (evt) => {
+              try {
+                handlePhoneEvent(JSON.parse(evt.data));
+              } catch {
+                // ignore malformed chunk
+              }
+            };
+            es.onerror = () => {
+              if (!cancelled) setLanConnected(false);
+            };
+          }
+        }
+      } catch {
+        if (!cancelled) setLanConnected(false);
+      }
+    }
+
+    hydrate();
+    return () => {
+      cancelled = true;
+      es?.close();
+    };
+  }, [handlePhoneEvent, settings.minimizeToTray]);
+
+  // Listen to Electron clipboard watcher & live phone companion events
+  useEffect(() => {
+    if (!window.synergi?.isElectron) return;
+
+    const offClip = window.synergi.onClipboardChange((text) => {
+      if (!text || text === lastLocalClipboardRef.current) return;
+      if (!settings.autoSyncClipboard) return;
+      const isUrl = /^https?:\/\//i.test(text.trim());
+      setClipboard((prev) => {
+        if (prev[0]?.content === text) return prev;
+        return [
+          {
+            id: `c-${Date.now()}`,
+            kind: isUrl ? 'url' : 'text',
+            source: 'From PC',
+            timeLabel: nowHHMM(),
+            content: text,
+          },
+          ...prev.slice(0, 29),
+        ];
+      });
+    });
+
+    const offPhone = window.synergi.onPhoneEvent(handlePhoneEvent);
+
+    return () => {
+      offClip?.();
+      offPhone?.();
+    };
+  }, [settings.autoSyncClipboard, handlePhoneEvent]);
+
+  // Persist core user state
+  useEffect(() => {
+    try {
+      const compactFiles = files.map((f) => ({
+        ...f,
+        dataUrl: f.dataUrl && f.dataUrl.length < 300000 ? f.dataUrl : undefined,
+      }));
+      const compactGallery = gallery.slice(0, 30);
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          devices,
+          files: compactFiles,
+          gallery: compactGallery,
+          transfers: transfers.slice(0, 30),
+          clipboard: clipboard.slice(0, 30),
+          notes,
+          notifications: notifications.slice(0, 40),
+          settings,
+        })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [devices, files, gallery, transfers, clipboard, notes, notifications, settings]);
+
+  // Progress active transfers smoothly
+  useEffect(() => {
+    const hasActive = transfers.some((t) => t.status === 'active');
+    if (!hasActive) return;
+
+    const timer = window.setInterval(() => {
+      setTransfers((prev) =>
+        prev.map((item) => {
+          if (item.status !== 'active') return item;
+          const delta = Math.max(0.5, item.totalMb * 0.055);
+          const next = Math.min(item.totalMb, item.transferredMb + delta);
+          if (next >= item.totalMb) {
+            if (!completedNoticeRef.current.has(item.id)) {
+              completedNoticeRef.current.add(item.id);
+              window.setTimeout(() => pushToast(`Transfer complete: ${item.fileName}`, 'success'), 0);
+            }
+            return {
+              ...item,
+              transferredMb: item.totalMb,
+              status: 'completed',
+              timeLabel: nowHHMM(),
+            };
+          }
+          return {
+            ...item,
+            transferredMb: Number(next.toFixed(1)),
+            speedMbPs: Math.round(92 + Math.random() * 34),
+          };
+        })
+      );
+    }, 850);
+
+    return () => window.clearInterval(timer);
+  }, [transfers, pushToast]);
+
+  // Tick hotspot data usage gently when connected
+  useEffect(() => {
+    if (!hotspot.connected) return;
+    const timer = window.setInterval(() => {
+      setHotspot((prev) => ({
+        ...prev,
+        dataUsedGb: Number((prev.dataUsedGb + 0.01).toFixed(2)),
+      }));
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hotspot.connected]);
+
+  const activeDevice = useMemo(() => devices.find((d) => d.status === 'active') ?? null, [devices]);
+  const activeTransfersCount = useMemo(
+    () => transfers.filter((t) => t.status === 'active').length,
+    [transfers]
+  );
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((n) => !n.dismissed && settings.notifFilters[n.app] !== false).length,
+    [notifications, settings.notifFilters]
+  );
+
+  const navigate = useCallback((next: ScreenRoute) => {
+    setRoute(next);
+  }, []);
+
+  const connectDevice = useCallback(
+    (id: string) => {
+      setDevices((prev) =>
+        prev.map((d) =>
+          d.id === id
+            ? { ...d, status: 'active', lastSeen: 'Connected now' }
+            : d.status === 'active'
+              ? { ...d, status: 'ready', lastSeen: 'Ready on Wi-Fi' }
+              : d
+        )
+      );
+      const found = devices.find((d) => d.id === id);
+      pushToast(`Connected to ${found?.name ?? 'device'}`, 'success');
+    },
+    [devices, pushToast]
+  );
+
+  const unpairDevice = useCallback(
+    (id: string) => {
+      const target = devices.find((d) => d.id === id);
+      setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, status: 'offline', lastSeen: 'Unpaired' } : d)));
+      pushToast(`Unpaired ${target?.name ?? 'device'}`, 'info');
+    },
+    [devices, pushToast]
+  );
+
+  const refreshPin = useCallback(async () => {
+    if (window.synergi?.isElectron) {
+      const res = await window.synergi.refreshPin();
+      setSystemInfo((prev) => ({ ...prev, pin: res.pin, companionUrl: res.companionUrl }));
+      pushToast(`New pairing PIN: ${res.pin}`, 'success');
+      return;
+    }
+    try {
+      const res = await fetch('/api/refresh-pin', { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        setSystemInfo((prev) => ({ ...prev, pin: data.pin, companionUrl: data.companionUrl }));
+        pushToast(`New pairing PIN: ${data.pin}`, 'success');
+        return;
+      }
+    } catch {
+      // offline fallback
+    }
+    const newPin = generatePin();
+    setSystemInfo((prev) => ({
+      ...prev,
+      pin: newPin,
+      companionUrl: `http://${prev.localIp}:${prev.serverPort}/?pin=${newPin.replace('-', '')}`,
+    }));
+    pushToast(`QR code & PIN refreshed (${newPin})`, 'success');
+  }, [pushToast]);
+
+  const openCompanionPreview = useCallback(() => {
+    if (window.synergi?.isElectron) {
+      window.synergi.openExternal(systemInfo.companionUrl);
+      return;
+    }
+    window.open(systemInfo.companionUrl, '_blank', 'noopener,noreferrer');
+  }, [systemInfo.companionUrl]);
+
+  const copyTextToClipboard = useCallback(
+    async (text: string, label = 'Copied to clipboard') => {
+      lastLocalClipboardRef.current = text;
+      try {
+        if (window.synergi?.isElectron) {
+          await window.synergi.writeClipboardText(text);
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        await pushToPhone('clipboard', { content: text });
+        pushToast(label, 'success');
+      } catch {
+        pushToast(label, 'info');
+      }
+    },
+    [pushToast, pushToPhone]
+  );
+
+  const copyPin = useCallback(async () => {
+    await copyTextToClipboard(systemInfo.pin, `PIN ${systemInfo.pin} copied`);
+  }, [copyTextToClipboard, systemInfo.pin]);
+
+  const copyImageToClipboard = useCallback(
+    async (src: string, label = 'Image copied to clipboard') => {
+      try {
+        if (window.synergi?.isElectron) {
+          const res = await fetch(src);
+          const blob = await res.blob();
+          const dataUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.readAsDataURL(blob);
+          });
+          await window.synergi.writeClipboardImageDataUrl(dataUrl);
+          pushToast(label, 'success');
+          return;
+        }
+        if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+          const res = await fetch(src);
+          const blob = await res.blob();
+          const pngBlob =
+            blob.type === 'image/png'
+              ? blob
+              : await new Promise<Blob>((resolve, reject) => {
+                  const img = new Image();
+                  img.crossOrigin = 'anonymous';
+                  img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.naturalWidth;
+                    canvas.height = img.naturalHeight;
+                    canvas.getContext('2d')?.drawImage(img, 0, 0);
+                    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('blob'))), 'image/png');
+                  };
+                  img.onerror = reject;
+                  img.src = src;
+                });
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          pushToast(label, 'success');
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+      pushToast('Added image reference to Super Clipboard', 'info');
+      setClipboard((prev) => [
+        {
+          id: `c-${Date.now()}`,
+          kind: 'image',
+          source: 'From PC',
+          timeLabel: nowHHMM(),
+          content: label,
+          imageSrc: src,
+        },
+        ...prev,
+      ]);
+    },
+    [pushToast]
+  );
+
+  const uploadFilesFromPc = useCallback(
+    (fileList: FileList | File[]) => {
+      const list = Array.from(fileList);
+      if (list.length === 0) return;
+
+      list.forEach((file) => {
+        const isImage = file.type.startsWith('image/');
+        const isVideo = file.type.startsWith('video/');
+        const isApk = file.name.toLowerCase().endsWith('.apk');
+        const isArchive = /\.(zip|rar|7z|tar|gz)$/i.test(file.name);
+        const totalMb = Math.max(0.2, Number((file.size / (1024 * 1024)).toFixed(1)));
+        const id = `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+        const registerAndSend = async (dataUrl?: string) => {
+          const transferId = `t-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+          const kind: TransferItem['kind'] = isImage ? 'image' : isVideo ? 'video' : isApk ? 'apk' : isArchive ? 'archive' : 'document';
+
+          // Add transfer entry immediately
+          setTransfers((prev) => [
+            {
+              id: transferId,
+              fileName: file.name,
+              direction: 'pc-to-phone',
+              kind,
+              transferredMb: Math.max(0.1, Number((totalMb * 0.08).toFixed(1))),
+              totalMb,
+              speedMbPs: 112,
+              status: 'active',
+              timeLabel: 'Now',
+            },
+            ...prev,
+          ]);
+
+          let realDownloadUrl: string | undefined;
+          let delivered = 0;
+
+          if (dataUrl && (window.synergi?.isElectron || lanConnected)) {
+            try {
+              if (window.synergi?.isElectron) {
+                const res = await window.synergi.shareFileToPhone(file.name, file.type || 'application/octet-stream', dataUrl);
+                if (res.ok) {
+                  realDownloadUrl = res.downloadUrl;
+                  delivered = Number(res.delivered || 0);
+                }
+              } else {
+                const res = await fetch('/api/desktop-file', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({
+                    name: file.name,
+                    mime: file.type || 'application/octet-stream',
+                    dataUrl,
+                  }),
+                });
+                if (res.ok) {
+                  const data = await res.json();
+                  realDownloadUrl = data.downloadUrl;
+                  delivered = Number(data.delivered || 0);
+                }
+              }
+            } catch {
+              // Keep local reference fallback
+            }
+          }
+
+          const item: PhoneFileItem = {
+            id,
+            name: file.name,
+            folder: activeFolder,
+            kind,
+            size: formatBytes(file.size),
+            sizeBytes: file.size,
+            dateLabel: 'Today',
+            thumbnail: isImage ? dataUrl : undefined,
+            dataUrl,
+            downloadUrl: realDownloadUrl,
+            path: `/Internal Storage/${activeFolder}/${file.name}`,
+          };
+          setFiles((prev) => [item, ...prev]);
+
+          if (realDownloadUrl) {
+            setTransfers((prev) =>
+              prev.map((t) =>
+                t.id === transferId
+                  ? { ...t, transferredMb: totalMb, status: 'completed', timeLabel: nowHHMM() }
+                  : t
+              )
+            );
+            pushToast(
+              delivered > 0
+                ? `Delivered ${file.name} to ${delivered} connected phone${delivered > 1 ? 's' : ''}!`
+                : `Saved ${file.name} — ready for paired phones to download`,
+              'success'
+            );
+          }
+        };
+
+        if (file.size < 35 * 1024 * 1024) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            void registerAndSend(String(reader.result));
+          };
+          reader.readAsDataURL(file);
+        } else {
+          void registerAndSend();
+        }
+      });
+
+      pushToast(`Sending ${list.length} file${list.length > 1 ? 's' : ''} to ${activeDevice?.name ?? 'phone'}`, 'success');
+    },
+    [activeFolder, activeDevice, lanConnected, pushToast]
+  );
+
+  const downloadFileToPc = useCallback(
+    (item: PhoneFileItem) => {
+      if (item.kind === 'folder') {
+        pushToast(`Opened folder "${item.name}" (${item.itemCount ?? 0} items)`, 'info');
+        return;
+      }
+
+      const url = item.downloadUrl || item.dataUrl || item.thumbnail;
+      if (url) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = item.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } else {
+        // Real downloadable metadata placeholder for seeded non-binary items
+        const blob = new Blob(
+          [`SYNERGi Shift file reference\nName: ${item.name}\nPath: ${item.path}\nSize: ${item.size}\n`],
+          { type: 'text/plain;charset=utf-8' }
+        );
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = item.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      }
+
+      const totalMb = Math.max(0.4, Number((item.sizeBytes / (1024 * 1024)).toFixed(1)));
+      const transferKind = item.kind;
+      setTransfers((prev) => [
+        {
+          id: `t-${Date.now()}`,
+          fileName: item.name,
+          direction: 'phone-to-pc',
+          kind: transferKind,
+          transferredMb: totalMb,
+          totalMb,
+          speedMbPs: 121,
+          status: 'completed',
+          timeLabel: nowHHMM(),
+        },
+        ...prev,
+      ]);
+      pushToast(`Downloaded ${item.name}`, 'success');
+    },
+    [pushToast]
+  );
+
+  const createFolder = useCallback(
+    (name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      setFiles((prev) => [
+        {
+          id: `folder-${Date.now()}`,
+          name: clean,
+          folder: activeFolder,
+          kind: 'folder',
+          size: '0 items',
+          sizeBytes: 0,
+          dateLabel: 'Today',
+          itemCount: 0,
+          path: `/Internal Storage/${activeFolder}/${clean}`,
+        },
+        ...prev,
+      ]);
+      pushToast(`Created folder "${clean}" in ${activeFolder}`, 'success');
+    },
+    [activeFolder, pushToast]
+  );
+
+  const deleteFileItem = useCallback(
+    (id: string) => {
+      const target = files.find((f) => f.id === id);
+      setFiles((prev) => prev.filter((f) => f.id !== id));
+      pushToast(`Removed ${target?.name ?? 'item'}`, 'info');
+    },
+    [files, pushToast]
+  );
+
+  const openPhotoPreview = useCallback((id: string) => {
+    setSelectedPhotoId(id);
+    setRoute('photo-preview');
+  }, []);
+
+  const addGallerySnapshot = useCallback(
+    (name: string, dataUrl: string) => {
+      const item: GalleryItem = {
+        id: `g-${Date.now()}`,
+        name,
+        src: dataUrl,
+        group: 'Today',
+        kind: 'photo',
+        capturedAt: `Today, ${nowHHMM()}`,
+        dimensions: '1920 × 1080',
+        size: '1.8 MB',
+        camera: `${activeDevice?.name ?? 'iQOO 13'} • Continuity Capture`,
+        exposure: 'Auto • 60 FPS Snapshot',
+        phonePath: `/Pictures/SynergiShift/${name}`,
+      };
+      setGallery((prev) => [item, ...prev]);
+      pushToast(`Saved ${name} to Gallery`, 'success');
+    },
+    [activeDevice, pushToast]
+  );
+
+  const downloadGalleryItem = useCallback(
+    (item: GalleryItem) => {
+      const a = document.createElement('a');
+      a.href = item.src;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTransfers((prev) => [
+        {
+          id: `t-${Date.now()}`,
+          fileName: item.name,
+          direction: 'phone-to-pc',
+          kind: item.kind === 'video' ? 'video' : 'image',
+          transferredMb: 4.8,
+          totalMb: 4.8,
+          speedMbPs: 124,
+          status: 'completed',
+          timeLabel: nowHHMM(),
+        },
+        ...prev,
+      ]);
+      pushToast(`Downloaded ${item.name}`, 'success');
+    },
+    [pushToast]
+  );
+
+  const deleteGalleryItem = useCallback(
+    (id: string) => {
+      const idx = gallery.findIndex((g) => g.id === id);
+      const target = gallery[idx];
+      const next = gallery.filter((g) => g.id !== id);
+      setGallery(next);
+      if (selectedPhotoId === id) {
+        setSelectedPhotoId(next[Math.max(0, idx - 1)]?.id ?? '');
+        if (next.length === 0) setRoute('gallery');
+      }
+      pushToast(`Removed ${target?.name ?? 'photo'} from Gallery`, 'info');
+    },
+    [gallery, selectedPhotoId, pushToast]
+  );
+
+  const cancelTransfer = useCallback(
+    (id: string) => {
+      setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t)));
+      pushToast('Transfer cancelled', 'info');
+    },
+    [pushToast]
+  );
+
+  const clearCompletedTransfers = useCallback(() => {
+    setTransfers((prev) => prev.filter((t) => t.status === 'active'));
+    pushToast('Cleared completed transfers', 'info');
+  }, [pushToast]);
+
+  const openDownloadFolder = useCallback(async () => {
+    if (window.synergi?.isElectron) {
+      await window.synergi.openDownloadFolder(settings.downloadFolder);
+      return;
+    }
+    pushToast(`Download folder: ${settings.downloadFolder} (opens natively in Desktop app)`, 'info');
+  }, [settings.downloadFolder, pushToast]);
+
+  const addClipboardItem = useCallback(
+    (content: string, source: 'From PC' | 'From Phone' = 'From PC', kind?: 'text' | 'url') => {
+      const trimmed = content.trim();
+      if (!trimmed) return;
+      const detectedKind = kind ?? (/^https?:\/\//i.test(trimmed) ? 'url' : 'text');
+      setClipboard((prev) => [
+        {
+          id: `c-${Date.now()}`,
+          kind: detectedKind,
+          source,
+          timeLabel: nowHHMM(),
+          content: trimmed,
+        },
+        ...prev,
+      ]);
+      if (source === 'From PC') {
+        pushToPhone('clipboard', { content: trimmed });
+      }
+      pushToast('Synced to Super Clipboard', 'success');
+    },
+    [pushToast, pushToPhone]
+  );
+
+  const captureSystemClipboard = useCallback(async () => {
+    try {
+      let text = '';
+      if (window.synergi?.isElectron) {
+        text = await window.synergi.readClipboardText();
+      } else if (navigator.clipboard?.readText) {
+        text = await navigator.clipboard.readText();
+      }
+      if (!text.trim()) {
+        pushToast('System clipboard is empty or blocked', 'info');
+        return;
+      }
+      addClipboardItem(text, 'From PC');
+    } catch {
+      pushToast('Grant clipboard permission or paste manually below', 'info');
+    }
+  }, [addClipboardItem, pushToast]);
+
+  const togglePinClipboardItem = useCallback((id: string) => {
+    setClipboard((prev) => prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c)));
+  }, []);
+
+  const clearClipboardHistory = useCallback(() => {
+    setClipboard((prev) => prev.filter((c) => c.pinned));
+    pushToast('Cleared unpinned clipboard items', 'info');
+  }, [pushToast]);
+
+  const deleteClipboardItem = useCallback((id: string) => {
+    setClipboard((prev) => prev.filter((c) => c.id !== id));
+  }, []);
+
+  const createNote = useCallback(() => {
+    const newNote: SyncedNote = {
+      id: `n-${Date.now()}`,
+      title: 'Untitled Synced Note',
+      body: '',
+      updatedLabel: 'Now',
+      updatedAt: Date.now(),
+      attachments: [],
+    };
+    setNotes((prev) => [newNote, ...prev]);
+    setActiveNoteId(newNote.id);
+    pushToast('Created new synced note', 'success');
+  }, [pushToast]);
+
+  const updateNote = useCallback((id: string, patch: Partial<Pick<SyncedNote, 'title' | 'body'>>) => {
+    setNotes((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, ...patch, updatedLabel: 'Just now', updatedAt: Date.now() } : n))
+    );
+  }, []);
+
+  const deleteNote = useCallback(
+    (id: string) => {
+      const remaining = notes.filter((n) => n.id !== id);
+      setNotes(remaining);
+      if (activeNoteId === id) {
+        setActiveNoteId(remaining[0]?.id ?? '');
+      }
+      pushToast('Deleted note', 'info');
+    },
+    [notes, activeNoteId, pushToast]
+  );
+
+  const insertPhotoIntoNote = useCallback(
+    (photo: { name: string; src: string; meta: string }, noteId?: string) => {
+      const targetId = noteId || activeNoteId || notes[0]?.id;
+      if (!targetId) {
+        const created: SyncedNote = {
+          id: `n-${Date.now()}`,
+          title: 'Quick Photo Note',
+          body: '',
+          updatedLabel: 'Now',
+          updatedAt: Date.now(),
+          attachments: [{ id: `att-${Date.now()}`, ...photo }],
+        };
+        setNotes([created]);
+        setActiveNoteId(created.id);
+      } else {
+        setNotes((prev) =>
+          prev.map((n) =>
+            n.id === targetId
+              ? {
+                  ...n,
+                  updatedLabel: 'Just now',
+                  updatedAt: Date.now(),
+                  attachments: [{ id: `att-${Date.now()}`, ...photo }, ...n.attachments],
+                }
+              : n
+          )
+        );
+      }
+      pushToast(`Inserted ${photo.name} into synced note`, 'success');
+    },
+    [activeNoteId, notes, pushToast]
+  );
+
+  const removeNoteAttachment = useCallback((noteId: string, attachmentId: string) => {
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === noteId
+          ? {
+              ...n,
+              updatedLabel: 'Just now',
+              updatedAt: Date.now(),
+              attachments: n.attachments.filter((a) => a.id !== attachmentId),
+            }
+          : n
+      )
+    );
+  }, []);
+
+  const sendNoteToPhone = useCallback(
+    async (note: SyncedNote) => {
+      await copyTextToClipboard(`${note.title}\n\n${note.body}`, 'Note copied & pushed to phone');
+      await pushToPhone('note', { title: note.title, body: note.body });
+    },
+    [copyTextToClipboard, pushToPhone]
+  );
+
+  const exportNoteMarkdown = useCallback(
+    (note: SyncedNote) => {
+      const md = `# ${note.title}\n\n${note.body}\n${
+        note.attachments.length
+          ? `\n## Attachments\n${note.attachments.map((a) => `- ${a.name} (${a.meta})`).join('\n')}\n`
+          : ''
+      }`;
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${note.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'note'}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      pushToast('Exported note as Markdown', 'success');
+    },
+    [pushToast]
+  );
+
+  const replyToNotification = useCallback(
+    (id: string, text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, repliedText: clean } : n)));
+      pushToPhone('reply', { text: clean, notificationId: id });
+      pushToast('Reply sent via Android Companion', 'success');
+    },
+    [pushToast, pushToPhone]
+  );
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, dismissed: true } : n)));
+  }, []);
+
+  const clearAllNotifications = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, dismissed: true })));
+    pushToast('Cleared all notifications', 'info');
+  }, [pushToast]);
+
+  const restoreAllNotifications = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, dismissed: false })));
+    pushToast('Restored notifications', 'info');
+  }, [pushToast]);
+
+  const runPingTest = useCallback(async () => {
+    setDiagnostics((prev) => ({ ...prev, testing: true }));
+    const samples: number[] = [];
+    let realHit = false;
+    for (let i = 0; i < 4; i++) {
+      const start = performance.now();
+      let measured = Number((6.8 + Math.random() * 3.4).toFixed(1));
+      try {
+        const res = await fetch('/api/ping', { signal: AbortSignal.timeout(800) });
+        if (res.ok) {
+          realHit = true;
+          measured = Number(Math.max(0.4, performance.now() - start).toFixed(1));
+        }
+      } catch {
+        // simulated local Wi-Fi 6 baseline when LAN server is stopped
+      }
+      samples.push(measured);
+      await new Promise((r) => setTimeout(r, 180));
+    }
+    const avg = Number((samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(1));
+    setLanConnected(realHit || Boolean(window.synergi?.isElectron));
+    setDiagnostics((prev) => ({
+      ...prev,
+      latencyMs: avg,
+      packetLossPct: 0,
+      historyMs: [...prev.historyMs.slice(-6), ...samples].slice(-12),
+      lastTestedAt: nowHHMM(),
+      testing: false,
+    }));
+    pushToast(
+      `Ping test complete — ${avg} ms avg (${realHit ? 'live LAN server' : 'local baseline'})`,
+      'success'
+    );
+  }, [pushToast]);
+
+  const toggleHotspot = useCallback(() => {
+    setHotspot((prev) => {
+      const next = !prev.connected;
+      pushToast(
+        next ? `Connected laptop to ${activeDevice?.name ?? 'iQOO 13'} 5G Hotspot` : 'Disconnected from 5G Hotspot',
+        next ? 'success' : 'info'
+      );
+      return {
+        ...prev,
+        connected: next,
+        connectedSince: next ? Date.now() : null,
+      };
+    });
+  }, [activeDevice, pushToast]);
+
+  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      if (typeof patch.pinMirrorOnTop === 'boolean' && window.synergi?.isElectron) {
+        window.synergi.setAlwaysOnTop(patch.pinMirrorOnTop);
+      }
+      if (typeof patch.launchOnStartup === 'boolean' && window.synergi?.isElectron) {
+        window.synergi.setLaunchAtLogin(patch.launchOnStartup);
+      }
+      if (typeof patch.minimizeToTray === 'boolean' && window.synergi?.isElectron) {
+        window.synergi.setMinimizeToTray(patch.minimizeToTray);
+      }
+      if (typeof patch.downloadFolder === 'string' && window.synergi?.isElectron) {
+        window.synergi.setDownloadFolder(patch.downloadFolder);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleNotifFilter = useCallback((app: NotificationApp) => {
+    setSettings((prev) => ({
+      ...prev,
+      notifFilters: {
+        ...prev.notifFilters,
+        [app]: !prev.notifFilters[app],
+      },
+    }));
+  }, []);
+
+  const chooseDownloadFolder = useCallback(async () => {
+    if (window.synergi?.isElectron) {
+      const picked = await window.synergi.selectDownloadFolder();
+      if (picked) {
+        updateSettings({ downloadFolder: picked });
+        pushToast('Download folder updated', 'success');
+      }
+    }
+  }, [updateSettings, pushToast]);
+
+  const resetDemoData = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    setDevices(SEED_DEVICES);
+    setFiles(SEED_FILES);
+    setGallery(SEED_GALLERY);
+    setSelectedPhotoId(SEED_GALLERY[0].id);
+    setTransfers(SEED_TRANSFERS);
+    setClipboard(SEED_CLIPBOARD);
+    setNotes(SEED_NOTES);
+    setActiveNoteId(SEED_NOTES[0].id);
+    setNotifications(SEED_NOTIFICATIONS);
+    setSettings(SEED_SETTINGS);
+    setDiagnostics(SEED_DIAGNOSTICS);
+    setHotspot(SEED_HOTSPOT);
+    pushToast('Restored default workspace data', 'info');
+  }, [pushToast]);
+
+  const value: SynergiContextValue = {
+    route,
+    navigate,
+    systemInfo,
+    lanConnected,
+    devices,
+    activeDevice,
+    connectDevice,
+    unpairDevice,
+    refreshPin,
+    copyPin,
+    openCompanionPreview,
+    files,
+    activeFolder,
+    setActiveFolder,
+    uploadFilesFromPc,
+    downloadFileToPc,
+    createFolder,
+    deleteFileItem,
+    gallery,
+    selectedPhotoId,
+    openPhotoPreview,
+    addGallerySnapshot,
+    downloadGalleryItem,
+    deleteGalleryItem,
+    copyImageToClipboard,
+    transfers,
+    activeTransfersCount,
+    cancelTransfer,
+    clearCompletedTransfers,
+    openDownloadFolder,
+    clipboard,
+    copyTextToClipboard,
+    addClipboardItem,
+    captureSystemClipboard,
+    togglePinClipboardItem,
+    clearClipboardHistory,
+    deleteClipboardItem,
+    notes,
+    activeNoteId,
+    setActiveNoteId,
+    createNote,
+    updateNote,
+    deleteNote,
+    insertPhotoIntoNote,
+    removeNoteAttachment,
+    exportNoteMarkdown,
+    sendNoteToPhone,
+    notifications,
+    unreadNotificationsCount,
+    replyToNotification,
+    dismissNotification,
+    clearAllNotifications,
+    restoreAllNotifications,
+    diagnostics,
+    runPingTest,
+    hotspot,
+    toggleHotspot,
+    settings,
+    updateSettings,
+    toggleNotifFilter,
+    chooseDownloadFolder,
+    resetDemoData,
+    toasts,
+    pushToast,
+    dismissToast,
+    mirrorRotated,
+    setMirrorRotated,
+    mirrorAudioMuted,
+    setMirrorAudioMuted,
+    activeCastApp,
+    setActiveCastApp,
+    liveStreams,
+    liveTransfer,
+  };
+
+  return <SynergiContext.Provider value={value}>{children}</SynergiContext.Provider>;
+};
+
+export function useSynergi(): SynergiContextValue {
+  const ctx = useContext(SynergiContext);
+  if (!ctx) throw new Error('useSynergi must be used within SynergiProvider');
+  return ctx;
+}
