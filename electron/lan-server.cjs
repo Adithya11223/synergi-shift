@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.5.7',
+      version: '2.5.8',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1117,17 +1117,20 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           clearInterval(keepAlive);
           phoneClients.delete(res);
         }
-      }, 20000);
+      }, 10000);
       req.on('close', () => {
         clearInterval(keepAlive);
         phoneClients.delete(res);
-        const stillConnected = Array.from(phoneClients.values()).includes(token);
-        if (!stillConnected) {
-          broadcastDesktop({
-            type: 'device-offline',
-            payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone' },
-          });
-        }
+        // 4s grace window so screen-off Wi-Fi blips & silent auto-reconnects don't flicker Offline!
+        setTimeout(() => {
+          const stillConnected = Array.from(phoneClients.values()).includes(token);
+          if (!stillConnected) {
+            broadcastDesktop({
+              type: 'device-offline',
+              payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone' },
+            });
+          }
+        }, 4000);
       });
       return;
     }

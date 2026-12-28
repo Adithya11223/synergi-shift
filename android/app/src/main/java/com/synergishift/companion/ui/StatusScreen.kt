@@ -37,6 +37,7 @@ fun StatusScreen(
     fileServerRunning: Boolean,
     allFilesGranted: Boolean,
     inputEnabled: Boolean,
+    batteryUnrestricted: Boolean = true,
     isMirroring: Boolean,
     mirrorFramesSent: Int,
     notifSyncEnabled: Boolean,
@@ -44,6 +45,7 @@ fun StatusScreen(
     onOpenTransfer: () -> Unit,
     onRequestAllFiles: () -> Unit,
     onRequestInputControl: () -> Unit,
+    onRequestBatteryUnrestricted: () -> Unit = {},
     onToggleMirror: () -> Unit,
     onOpenWebcam: () -> Unit,
     onOpenRemote: () -> Unit,
@@ -186,6 +188,13 @@ fun StatusScreen(
                         status = if (isMirroring) "Live ($mirrorFramesSent) • Stop" else "Start",
                         statusColor = if (isMirroring) SynergiColors.Error else SynergiColors.Primary,
                         onClick = onToggleMirror,
+                    )
+                    HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
+                    CapabilityRow(
+                        title = "Stay Connected (Screen Off)",
+                        status = if (batteryUnrestricted) "Unrestricted" else "Tap to Allow",
+                        statusColor = if (batteryUnrestricted) SynergiColors.Secondary else SynergiColors.Error,
+                        onClick = onRequestBatteryUnrestricted,
                     )
                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
                     CapabilityRow(

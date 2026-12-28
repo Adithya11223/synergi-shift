@@ -189,6 +189,24 @@ private fun SynergiCompanionApp(
     val allFilesGranted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
         android.os.Environment.isExternalStorageManager()
 
+    var batteryUnrestricted by remember {
+        mutableStateOf(
+            runCatching {
+                val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                pm.isIgnoringBatteryOptimizations(ctx.packageName)
+            }.getOrDefault(true)
+        )
+    }
+    LaunchedEffect(route) {
+        while (route == MobileRoute.Status) {
+            batteryUnrestricted = runCatching {
+                val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                pm.isIgnoringBatteryOptimizations(ctx.packageName)
+            }.getOrDefault(true)
+            delay(2500)
+        }
+    }
+
     fun setMsg(msg: String, isError: Boolean = false) {
         statusMsg = msg
         statusIsError = isError
@@ -595,6 +613,7 @@ private fun SynergiCompanionApp(
             fileServerRunning = fileServerRunning,
             allFilesGranted = allFilesGranted,
             inputEnabled = inputEnabled,
+            batteryUnrestricted = batteryUnrestricted,
             isMirroring = isMirroring,
             mirrorFramesSent = mirrorFrames,
             notifSyncEnabled = SessionStore.isNotifSyncEnabled(ctx),
@@ -626,6 +645,22 @@ private fun SynergiCompanionApp(
                     setMsg("Enable 'SYNERGi Shift' in Accessibility to allow laptop touch control.")
                 } catch (_: Exception) {
                     setMsg("Open Settings → Accessibility → SYNERGi Shift.", true)
+                }
+            },
+            onRequestBatteryUnrestricted = {
+                try {
+                    ctx.startActivity(
+                        Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:${ctx.packageName}"),
+                        )
+                    )
+                } catch (_: Exception) {
+                    try {
+                        ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    } catch (_: Exception) {
+                        setMsg("Open Settings → Battery → SYNERGi Shift → Unrestricted.", true)
+                    }
                 }
             },
             onToggleMirror = {

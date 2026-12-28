@@ -10,9 +10,15 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +66,81 @@ class SynergiForegroundService : Service() {
     private var batteryJob: Job? = null
     private var fileServer: PhoneFileServer? = null
     private var mediaWatcher: MediaCaptureWatcher? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun acquireKeepAliveLocks() {
+        try {
+            if (wakeLock == null) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SynergiShift::KeepAlive").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (wakeLock?.isHeld == false) {
+                // Keep CPU awake so 30s screen timeout never drops the live Wi-Fi link
+                wakeLock?.acquire(6 * 60 * 60 * 1000L)
+            }
+        } catch (_: Exception) {
+        }
+        try {
+            if (wifiLock == null) {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wm.createWifiLock(mode, "SynergiShift::WifiKeepAlive").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (wifiLock?.isHeld == false) {
+                wifiLock?.acquire()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseKeepAliveLocks() {
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+        wakeLock = null
+        try { if (wifiLock?.isHeld == true) wifiLock?.release() } catch (_: Exception) {}
+        wifiLock = null
+    }
+
+    private fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            val req = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .build()
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (!_isConnected.value) startSseLoop()
+                }
+                override fun onLost(network: Network) {
+                    _isConnected.value = false
+                }
+            }
+            cm.registerNetworkCallback(req, cb)
+            networkCallback = cb
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cb = networkCallback ?: return
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.unregisterNetworkCallback(cb)
+        } catch (_: Exception) {
+        }
+        networkCallback = null
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -104,6 +185,8 @@ class SynergiForegroundService : Service() {
         if (mediaWatcher == null) {
             mediaWatcher = MediaCaptureWatcher(this, scope).also { it.start() }
         }
+        acquireKeepAliveLocks()
+        registerNetworkCallback()
         BatteryHelper.startDisplayInfoWatcher(this)
         startSseLoop()
         startBatteryHeartbeat()
@@ -190,11 +273,23 @@ class SynergiForegroundService : Service() {
                             }
                         }
                     } else if (code == 401) {
+                        // Laptop app may have restarted (RAM tokens reset) — try silent /api/reconnect FIRST before giving up!
+                        val devId = SessionStore.getDeviceId(this@SynergiForegroundService)
+                        val devName = SessionStore.getDeviceName(this@SynergiForegroundService)
+                        val snap = BatteryHelper.read(this@SynergiForegroundService)
+                        val recon = SynergiApi.reconnect(host, devId, devName, snap.level, snap.charging, snap.signalBars ?: -1, snap.networkType)
+                        val newTok = recon.body?.optString("token").orEmpty()
+                        if (recon.ok && newTok.isNotBlank()) {
+                            val pcName = recon.body?.optString("hostname") ?: SessionStore.getPairedComputer(this@SynergiForegroundService)?.name ?: "Desktop PC"
+                            SessionStore.saveSession(this@SynergiForegroundService, host, newTok, devName, pcName)
+                            _lastError.value = null
+                            delay(350)
+                            continue
+                        }
                         _isConnected.value = false
-                        _lastError.value = "Pairing expired — please scan the QR code again."
-                        SessionStore.clearSession(this@SynergiForegroundService)
-                        stopSelf()
-                        return@launch
+                        _lastError.value = "Reconnecting to laptop..."
+                        delay(4000)
+                        continue
                     } else {
                         _isConnected.value = false
                         _lastError.value = "Laptop returned HTTP $code"
@@ -208,7 +303,7 @@ class SynergiForegroundService : Service() {
                     } catch (_: Exception) {
                     }
                 }
-                delay(2500)
+                delay(1200)
             }
         }
     }
@@ -368,6 +463,8 @@ class SynergiForegroundService : Service() {
 
     override fun onDestroy() {
         _isConnected.value = false
+        unregisterNetworkCallback()
+        releaseKeepAliveLocks()
         batteryJob?.cancel()
         mediaWatcher?.stop()
         mediaWatcher = null

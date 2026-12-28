@@ -2,6 +2,7 @@ package com.synergishift.companion
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -296,7 +297,8 @@ object SynergiApi {
         postJson(baseUrl, "/api/stream/stop", JSONObject().put("channel", channel), token, readTimeoutMs = 3000)
 
     /**
-     * Real chunked byte-by-byte upload progress (no fake percentages).
+     * Real chunked byte-by-byte upload progress (no fake percentages) with
+     * automatic retry on transient Wi-Fi / screen-lock drops so transfers continue.
      */
     suspend fun uploadFile(
         baseUrl: String,
@@ -306,73 +308,83 @@ object SynergiApi {
         bytes: ByteArray,
         onProgress: (sentBytes: Long, totalBytes: Long, pct: Int, speedMbPs: Int, etaSec: Int) -> Unit = { _, _, _, _, _ -> },
     ): ApiResult = withContext(Dispatchers.IO) {
-        val startMs = System.currentTimeMillis()
-        try {
-            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            val dataUrl = "data:$mime;base64,$b64"
-            val payloadBytes = JSONObject()
-                .put("name", name)
-                .put("mime", mime)
-                .put("sizeBytes", bytes.size)
-                .put("dataUrl", dataUrl)
-                .toString()
-                .toByteArray(Charsets.UTF_8)
+        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val dataUrl = "data:$mime;base64,$b64"
+        val payloadBytes = JSONObject()
+            .put("name", name)
+            .put("mime", mime)
+            .put("sizeBytes", bytes.size)
+            .put("dataUrl", dataUrl)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
 
-            val totalPayload = payloadBytes.size.toLong().coerceAtLeast(1L)
-            val totalOrig = bytes.size.toLong().coerceAtLeast(1L)
+        val totalPayload = payloadBytes.size.toLong().coerceAtLeast(1L)
+        val totalOrig = bytes.size.toLong().coerceAtLeast(1L)
+        var lastError = "Upload failed"
 
-            val conn = (URL("${baseUrl.trimEnd('/')}/api/file").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 8000
-                readTimeout = 45000
-                doOutput = true
-                setFixedLengthStreamingMode(payloadBytes.size)
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-synergi-token", token)
-            }
+        for (attempt in 1..3) {
+            val startMs = System.currentTimeMillis()
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("${baseUrl.trimEnd('/')}/api/file").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 8000
+                    readTimeout = 45000
+                    doOutput = true
+                    setFixedLengthStreamingMode(payloadBytes.size)
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-synergi-token", token)
+                }
 
-            var written = 0L
-            var lastEmitMs = 0L
-            val chunkSize = 32 * 1024
-            conn.outputStream.use { os ->
-                var offset = 0
-                while (offset < payloadBytes.size) {
-                    val len = minOf(chunkSize, payloadBytes.size - offset)
-                    os.write(payloadBytes, offset, len)
-                    offset += len
-                    written += len
-                    val now = System.currentTimeMillis()
-                    if (now - lastEmitMs > 90 || offset >= payloadBytes.size) {
-                        lastEmitMs = now
-                        val elapsedSec = ((now - startMs).coerceAtLeast(120)) / 1000.0
-                        val origSent = ((written.toDouble() / totalPayload) * totalOrig).toLong().coerceAtMost(totalOrig)
-                        val pct = ((written * 100) / totalPayload).toInt().coerceIn(1, 99)
-                        val speed = ((origSent / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
-                        val remBytes = (totalOrig - origSent).coerceAtLeast(0L)
-                        val eta = if (speed > 0) (remBytes / (speed * 1024.0 * 1024.0)).toInt() else 0
-                        onProgress(origSent, totalOrig, pct, speed, eta)
+                var written = 0L
+                var lastEmitMs = 0L
+                val chunkSize = 32 * 1024
+                conn.outputStream.use { os ->
+                    var offset = 0
+                    while (offset < payloadBytes.size) {
+                        val len = minOf(chunkSize, payloadBytes.size - offset)
+                        os.write(payloadBytes, offset, len)
+                        offset += len
+                        written += len
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmitMs > 90 || offset >= payloadBytes.size) {
+                            lastEmitMs = now
+                            val elapsedSec = ((now - startMs).coerceAtLeast(120)) / 1000.0
+                            val origSent = ((written.toDouble() / totalPayload) * totalOrig).toLong().coerceAtMost(totalOrig)
+                            val pct = ((written * 100) / totalPayload).toInt().coerceIn(1, 99)
+                            val speed = ((origSent / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
+                            val remBytes = (totalOrig - origSent).coerceAtLeast(0L)
+                            val eta = if (speed > 0) (remBytes / (speed * 1024.0 * 1024.0)).toInt() else 0
+                            onProgress(origSent, totalOrig, pct, speed, eta)
+                        }
+                    }
+                    os.flush()
+                }
+
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.let { BufferedReader(InputStreamReader(it)).readText() }.orEmpty()
+                val json = if (text.startsWith("{")) JSONObject(text) else null
+
+                if (code in 200..299) {
+                    val elapsedSec = ((System.currentTimeMillis() - startMs).coerceAtLeast(120)) / 1000.0
+                    val finalSpeed = ((totalOrig / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
+                    onProgress(totalOrig, totalOrig, 100, finalSpeed, 0)
+                    return@withContext ApiResult(true, json)
+                } else {
+                    lastError = json?.optString("error") ?: "HTTP $code"
+                    if (code == 400 || code == 403 || code == 413) {
+                        return@withContext ApiResult(false, json, lastError)
                     }
                 }
-                os.flush()
+            } catch (e: Exception) {
+                lastError = e.message ?: "Upload failed"
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
-
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.let { BufferedReader(InputStreamReader(it)).readText() }.orEmpty()
-            val json = if (text.startsWith("{")) JSONObject(text) else null
-            conn.disconnect()
-
-            if (code in 200..299) {
-                val elapsedSec = ((System.currentTimeMillis() - startMs).coerceAtLeast(120)) / 1000.0
-                val finalSpeed = ((totalOrig / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
-                onProgress(totalOrig, totalOrig, 100, finalSpeed, 0)
-                ApiResult(true, json)
-            } else {
-                ApiResult(false, json, json?.optString("error") ?: "HTTP $code")
-            }
-        } catch (e: Exception) {
-            ApiResult(false, null, e.message ?: "Upload failed")
+            if (attempt < 3) delay(800L * attempt)
         }
+        ApiResult(false, null, lastError)
     }
 
     suspend fun downloadFile(
@@ -381,49 +393,56 @@ object SynergiApi {
         downloadUrl: String,
         onProgress: (gotBytes: Long, totalBytes: Long, pct: Int, speedMbPs: Int, etaSec: Int) -> Unit = { _, _, _, _, _ -> },
     ): ByteArray? = withContext(Dispatchers.IO) {
-        val startMs = System.currentTimeMillis()
-        try {
-            val fullUrl = if (downloadUrl.startsWith("http")) downloadUrl else "${baseUrl.trimEnd('/')}$downloadUrl"
-            val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 8000
-                readTimeout = 45000
-                setRequestProperty("x-synergi-token", token)
-            }
-            if (conn.responseCode !in 200..299) {
-                conn.disconnect()
-                return@withContext null
-            }
-            val total = conn.contentLengthLong.coerceAtLeast(1L)
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            var got = 0L
-            var lastEmit = 0L
-            conn.inputStream.use { ins ->
-                while (true) {
-                    val read = ins.read(buf)
-                    if (read <= 0) break
-                    out.write(buf, 0, read)
-                    got += read
-                    val now = System.currentTimeMillis()
-                    if (now - lastEmit > 120 || got >= total) {
-                        lastEmit = now
-                        val elapsedSec = ((now - startMs).coerceAtLeast(120)) / 1000.0
-                        val pct = ((got * 100) / total).toInt().coerceIn(1, 99)
-                        val speed = ((got / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
-                        val eta = if (speed > 0) ((total - got).coerceAtLeast(0L) / (speed * 1024.0 * 1024.0)).toInt() else 0
-                        onProgress(got, total, pct, speed, eta)
-                    }
+        val fullUrl = if (downloadUrl.startsWith("http")) downloadUrl else "${baseUrl.trimEnd('/')}$downloadUrl"
+        for (attempt in 1..3) {
+            val startMs = System.currentTimeMillis()
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 45000
+                    setRequestProperty("x-synergi-token", token)
                 }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    if (code == 404 || code == 403) return@withContext null
+                } else {
+                    val total = conn.contentLengthLong.coerceAtLeast(1L)
+                    val out = ByteArrayOutputStream()
+                    val buf = ByteArray(16 * 1024)
+                    var got = 0L
+                    var lastEmit = 0L
+                    conn.inputStream.use { ins ->
+                        while (true) {
+                            val read = ins.read(buf)
+                            if (read <= 0) break
+                            out.write(buf, 0, read)
+                            got += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmit > 120 || got >= total) {
+                                lastEmit = now
+                                val elapsedSec = ((now - startMs).coerceAtLeast(120)) / 1000.0
+                                val pct = ((got * 100) / total).toInt().coerceIn(1, 99)
+                                val speed = ((got / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
+                                val eta = if (speed > 0) ((total - got).coerceAtLeast(0L) / (speed * 1024.0 * 1024.0)).toInt() else 0
+                                onProgress(got, total, pct, speed, eta)
+                            }
+                        }
+                    }
+                    val bytes = out.toByteArray()
+                    val elapsedSec = ((System.currentTimeMillis() - startMs).coerceAtLeast(120)) / 1000.0
+                    val finalSpeed = ((bytes.size / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
+                    onProgress(bytes.size.toLong(), bytes.size.toLong(), 100, finalSpeed, 0)
+                    return@withContext bytes
+                }
+            } catch (_: Exception) {
+                // Retry on transient socket drop / screen sleep
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
-            conn.disconnect()
-            val bytes = out.toByteArray()
-            val elapsedSec = ((System.currentTimeMillis() - startMs).coerceAtLeast(120)) / 1000.0
-            val finalSpeed = ((bytes.size / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
-            onProgress(bytes.size.toLong(), bytes.size.toLong(), 100, finalSpeed, 0)
-            bytes
-        } catch (_: Exception) {
-            null
+            if (attempt < 3) delay(800L * attempt)
         }
+        null
     }
 }

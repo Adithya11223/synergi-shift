@@ -26,10 +26,31 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.5.8',
+    date: 'Dec 29, 2026',
+    tag: 'v2.5.8',
+    latest: true,
+    highlights: [
+      'Fixes 30-second screen-off disconnect on Android (WakeLock + Wi-Fi Low-Latency Lock + ConnectivityManager auto-reconnect)',
+      'Silent session reconnect on brief Wi-Fi drops or laptop restarts without losing pairing',
+      'Faster 10s keepalive heartbeat with 4s offline grace window so device status stays accurate and never flickers',
+      'Automatic retry (up to 3 attempts) on interrupted uploads & downloads so file transfers continue smoothly',
+      '1-tap Battery Unrestricted option on Android Status screen to keep background sync alive on OriginOS / FuntouchOS',
+    ],
+  },
+  {
+    version: '2.5.7',
+    date: 'Dec 29, 2026',
+    tag: 'v2.5.7',
+    highlights: [
+      'Live 5G NSA/SA detection on Android 12+ (DisplayInfoListener), two-pane Phone Files layout, and enforced phone mute in Laptop audio mode',
+      'Native OS drag-out from Phone Files, responsive small-window layout polish, and improved dark-mode QR scanning',
+    ],
+  },
+  {
     version: '2.5.2',
     date: 'Dec 29, 2026',
     tag: 'v2.5.2',
-    latest: true,
     highlights: [
       'Real 5G / 4G / 3G / Wi-Fi signal label + exact signal strength bars (reads CellSignalStrengthNr on 5G SA/NSA and sends immediately on connect)',
       'Sleek universal front-facing Android phone with vibrant aurora wallpaper & live status bar on Home (seamless transparent background in Light & Dark modes)',
