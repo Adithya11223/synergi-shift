@@ -128,13 +128,13 @@ export const Sidebar: React.FC = () => {
               }`}
             />
             <span className="font-headline text-title-md text-on-surface truncate">
-              {activeDevice ? activeDevice.name : 'No Device Paired'}
+              {activeDevice ? activeDevice.name : 'No Phone Connected'}
             </span>
           </div>
           <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums truncate">
             {activeDevice
-              ? `Wi-Fi 6 • ${activeDevice.battery}% Battery`
-              : 'Click to manage'}
+              ? `${activeDevice.link} • ${activeDevice.battery}%`
+              : 'Click to pair phone'}
           </span>
         </div>
       </button>

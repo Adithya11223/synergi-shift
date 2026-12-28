@@ -64,7 +64,7 @@ export const WebcamScreen: React.FC = () => {
         return;
       }
     }
-    addGallerySnapshot(`Webcam_${Date.now()}.jpg`, './images/synergi_gallery_desk.jpg');
+    pushToast('Start a live camera feed first to capture a snapshot.', 'info');
   };
 
   const lensPreview: Record<string, string> = {
@@ -88,13 +88,19 @@ export const WebcamScreen: React.FC = () => {
           <div className="flex flex-col">
             <h1 className="font-headline text-headline-lg text-on-surface">Phone as PC Webcam</h1>
             <p className="font-body text-body-md text-on-surface-variant">
-              Use {activeDevice?.name ?? 'iQOO 13'}’s 50MP camera and mic wirelessly in Zoom, Google Meet, and OBS.
+              Use {activeDevice ? `${activeDevice.name}’s` : 'your phone’s'} camera and mic wirelessly over local Wi-Fi.
             </p>
           </div>
         </div>
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-lg">
-          <span className="w-2.5 h-2.5 rounded-full bg-secondary live-dot" />
-          <span>{phoneStream ? `Live from ${phoneStream.deviceName}` : 'SYNERGi Virtual Cam Active'}</span>
+        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container border border-outline-variant font-label text-label-lg text-on-surface">
+          <span className={`w-2.5 h-2.5 rounded-full ${phoneStream || useLiveCam ? 'bg-secondary live-dot' : 'bg-outline'}`} />
+          <span>
+            {phoneStream
+              ? `Live from ${phoneStream.deviceName}`
+              : useLiveCam
+                ? 'Local Camera Active'
+                : 'Waiting for Camera'}
+          </span>
         </div>
       </header>
 
@@ -121,13 +127,15 @@ export const WebcamScreen: React.FC = () => {
                 } ${settings.webcamAutoFrame ? 'scale-105' : ''}`}
               />
             ) : (
-              <img
-                src={lensPreview[settings.webcamLens]}
-                alt="Continuity Camera Feed"
-                className={`w-full h-[420px] object-cover transition-all duration-300 ${
-                  flipped ? '-scale-x-100' : ''
-                } ${settings.webcamBlur ? 'brightness-[1.03]' : ''} ${settings.webcamAutoFrame ? 'scale-105' : ''}`}
-              />
+              <div className="w-full h-[420px] flex flex-col items-center justify-center gap-3 text-center px-6 bg-surface-container-low">
+                <Video className="w-10 h-10 text-on-surface-variant" />
+                <span className="font-headline text-title-lg text-on-surface">
+                  No Live Camera Feed
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant max-w-sm">
+                  Start camera streaming from your paired phone companion, or click &ldquo;Use Local Cam&rdquo; below to test your laptop webcam.
+                </span>
+              </div>
             )}
             {settings.webcamBlur && (
               <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-surface/85 border border-outline-variant font-mono text-[11px] text-on-surface">
@@ -215,7 +223,7 @@ export const WebcamScreen: React.FC = () => {
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                {activeDevice?.name ?? 'iQOO 13'} Mic
+                {activeDevice?.name ?? 'Phone'} Mic
               </button>
               <button
                 type="button"

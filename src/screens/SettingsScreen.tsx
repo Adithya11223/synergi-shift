@@ -14,6 +14,8 @@ export const SettingsScreen: React.FC = () => {
     resetDemoData,
     pushToast,
     systemInfo,
+    checkingUpdate,
+    checkForUpdates,
   } = useSynergi();
 
   const [showFolderModal, setShowFolderModal] = useState(false);
@@ -205,6 +207,14 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={() => void checkForUpdates(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-secondary-container/70 border border-secondary/30 hover:bg-secondary-container font-label text-label-sm text-on-secondary-container transition-colors disabled:opacity-60"
+          >
+            {checkingUpdate ? 'Checking...' : 'Check Updates'}
+          </button>
           <button
             type="button"
             onClick={() => navigate('versions')}

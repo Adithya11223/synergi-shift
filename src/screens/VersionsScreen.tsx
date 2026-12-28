@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.2',
+    date: 'Dec 28, 2026',
+    tag: 'v2.4.2',
+    latest: true,
+    highlights: [
+      'Removed ALL hardcoded demo devices, files, photos, notifications, clipboard items, and notes — 100% real data only',
+      'Honest disconnected/empty states on Connect, Screen Mirror, Phone Files, Gallery, Webcam, and Notifications',
+      'Automatic OTA update checker built into both Desktop and Android apps (checks GitHub Releases)',
+      'Fixes port 47820 conflict & real LAN ping diagnostics (no simulated latency)',
+    ],
+  },
+  {
     version: '2.4.1',
     date: 'Dec 28, 2026',
     tag: 'v2.4.1',
-    latest: true,
     highlights: [
       'Android: Fixed edge-to-edge safe-area padding below Dynamic Island / camera cutout',
       'Android: Added real Google Play Services QR Scanner & Wi-Fi/Hotspot Auto-Find Laptop',

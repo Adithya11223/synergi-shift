@@ -43,7 +43,25 @@ export interface SystemInfo {
   connectedCount?: number;
 }
 
-const STORAGE_KEY = 'synergi_shift_desktop_v24';
+const STORAGE_KEY = 'synergi_shift_desktop_real_v1';
+
+export interface AvailableUpdate {
+  version: string;
+  tag: string;
+  releaseUrl: string;
+  downloadUrl: string;
+  notes: string;
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] ?? 0) > (pb[i] ?? 0)) return 1;
+    if ((pa[i] ?? 0) < (pb[i] ?? 0)) return -1;
+  }
+  return 0;
+}
 
 function generatePin(): string {
   const n = Math.floor(100000 + Math.random() * 900000);
@@ -163,6 +181,10 @@ interface SynergiContextValue {
     screen: LiveStreamFrame | null;
   };
   liveTransfer: LiveTransferProgress | null;
+  availableUpdate: AvailableUpdate | null;
+  checkingUpdate: boolean;
+  checkForUpdates: (manual?: boolean) => Promise<void>;
+  dismissUpdateBanner: () => void;
 }
 
 export interface LiveTransferProgress {
@@ -195,12 +217,12 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [activeFolder, setActiveFolder] = useState<PhoneFolder>('DCIM');
   const [gallery, setGallery] = useState<GalleryItem[]>(persisted?.gallery ?? SEED_GALLERY);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string>(
-    persisted?.gallery?.[0]?.id ?? SEED_GALLERY[0].id
+    persisted?.gallery?.[0]?.id ?? SEED_GALLERY[0]?.id ?? ''
   );
   const [transfers, setTransfers] = useState<TransferItem[]>(persisted?.transfers ?? SEED_TRANSFERS);
   const [clipboard, setClipboard] = useState<ClipboardItem[]>(persisted?.clipboard ?? SEED_CLIPBOARD);
   const [notes, setNotes] = useState<SyncedNote[]>(persisted?.notes ?? SEED_NOTES);
-  const [activeNoteId, setActiveNoteId] = useState<string>(persisted?.notes?.[0]?.id ?? SEED_NOTES[0].id);
+  const [activeNoteId, setActiveNoteId] = useState<string>(persisted?.notes?.[0]?.id ?? SEED_NOTES[0]?.id ?? '');
   const [notifications, setNotifications] = useState<PhoneNotification[]>(
     persisted?.notifications ?? SEED_NOTIFICATIONS
   );
@@ -224,19 +246,23 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     screen: null,
   });
   const [liveTransfer, setLiveTransfer] = useState<LiveTransferProgress | null>(null);
+  const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const defaultPin = useMemo(() => generatePin(), []);
   const [systemInfo, setSystemInfo] = useState<SystemInfo>({
     hostname: 'SYNERGi Laptop',
     platform: typeof navigator !== 'undefined' ? navigator.platform : 'win32',
     arch: 'x64',
-    localIp: '192.168.1.42',
+    localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.1',
+    version: '2.4.2',
     pin: defaultPin,
-    companionUrl: `http://192.168.1.42:47820/?pin=${defaultPin.replace('-', '')}`,
-    wifiName: 'Wi-Fi 6 (5GHz)',
+    companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
+    wifiName: 'Local LAN',
+    pairedCount: 0,
+    connectedCount: 0,
   });
 
   const lastLocalClipboardRef = useRef<string>('');
@@ -984,7 +1010,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         capturedAt: `Today, ${nowHHMM()}`,
         dimensions: '1920 × 1080',
         size: '1.8 MB',
-        camera: `${activeDevice?.name ?? 'iQOO 13'} • Continuity Capture`,
+        camera: `${activeDevice?.name ?? 'Phone'} • Continuity Capture`,
         exposure: 'Auto • 60 FPS Snapshot',
         phonePath: `/Pictures/SynergiShift/${name}`,
       };
@@ -1245,46 +1271,101 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pushToast('Restored notifications', 'info');
   }, [pushToast]);
 
+  const dismissUpdateBanner = useCallback(() => setAvailableUpdate(null), []);
+
+  const checkForUpdates = useCallback(
+    async (manual = false) => {
+      setCheckingUpdate(true);
+      try {
+        const res = await fetch('https://api.github.com/repos/Adithya11223/synergi-shift/releases/latest', {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!res.ok) {
+          if (manual) pushToast('Could not check updates right now', 'info');
+          return;
+        }
+        const data = await res.json();
+        const latestTag = String(data.tag_name || '').trim();
+        const latestVer = latestTag.replace(/^v/i, '');
+        if (latestVer && compareSemver(latestVer, systemInfo.version) > 0) {
+          const isWin = `${systemInfo.platform} ${navigator.userAgent}`.toLowerCase().includes('win');
+          const assets: Array<{ name: string; browser_download_url: string }> = data.assets || [];
+          const match = assets.find((a) =>
+            isWin ? a.name.toLowerCase().endsWith('-nsis.exe') : a.name.toLowerCase().endsWith('.dmg')
+          );
+          setAvailableUpdate({
+            version: latestVer,
+            tag: latestTag,
+            releaseUrl: data.html_url || 'https://github.com/Adithya11223/synergi-shift/releases/latest',
+            downloadUrl: match?.browser_download_url || data.html_url || 'https://github.com/Adithya11223/synergi-shift/releases/latest',
+            notes: String(data.body || '').slice(0, 200),
+          });
+          if (manual) pushToast(`Update available: v${latestVer}`, 'success');
+        } else {
+          setAvailableUpdate(null);
+          if (manual) pushToast(`You are on the latest version (v${systemInfo.version})`, 'success');
+        }
+      } catch {
+        if (manual) pushToast('Offline — unable to reach GitHub Releases', 'info');
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [pushToast, systemInfo.platform, systemInfo.version]
+  );
+
+  // Silent OTA update check on launch
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void checkForUpdates(false);
+    }, 3500);
+    return () => window.clearTimeout(t);
+  }, [checkForUpdates]);
+
   const runPingTest = useCallback(async () => {
     setDiagnostics((prev) => ({ ...prev, testing: true }));
     const samples: number[] = [];
-    let realHit = false;
+    let okCount = 0;
+    const pingUrl = window.synergi?.isElectron
+      ? `http://127.0.0.1:${systemInfo.serverPort}/api/ping`
+      : '/api/ping';
     for (let i = 0; i < 4; i++) {
       const start = performance.now();
-      let measured = Number((6.8 + Math.random() * 3.4).toFixed(1));
       try {
-        const res = await fetch('/api/ping', { signal: AbortSignal.timeout(800) });
+        const res = await fetch(pingUrl, { signal: AbortSignal.timeout(1000) });
         if (res.ok) {
-          realHit = true;
-          measured = Number(Math.max(0.4, performance.now() - start).toFixed(1));
+          okCount += 1;
+          samples.push(Number(Math.max(0.3, performance.now() - start).toFixed(1)));
         }
       } catch {
-        // simulated local Wi-Fi 6 baseline when LAN server is stopped
+        // unreachable
       }
-      samples.push(measured);
-      await new Promise((r) => setTimeout(r, 180));
+      await new Promise((r) => setTimeout(r, 140));
     }
-    const avg = Number((samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(1));
-    setLanConnected(realHit || Boolean(window.synergi?.isElectron));
+    const lossPct = Math.round(((4 - okCount) / 4) * 100);
+    const avg = samples.length ? Number((samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(1)) : 0;
+    setLanConnected(okCount > 0);
     setDiagnostics((prev) => ({
       ...prev,
       latencyMs: avg,
-      packetLossPct: 0,
-      historyMs: [...prev.historyMs.slice(-6), ...samples].slice(-12),
+      packetLossPct: lossPct,
+      historyMs: samples.length ? [...prev.historyMs.slice(-8), ...samples].slice(-12) : prev.historyMs,
       lastTestedAt: nowHHMM(),
       testing: false,
     }));
-    pushToast(
-      `Ping test complete — ${avg} ms avg (${realHit ? 'live LAN server' : 'local baseline'})`,
-      'success'
-    );
-  }, [pushToast]);
+    if (okCount === 0) {
+      pushToast('LAN Companion Server is not reachable', 'error');
+    } else {
+      pushToast(`LAN ping complete — ${avg} ms avg, ${lossPct}% loss`, 'success');
+    }
+  }, [pushToast, systemInfo.serverPort]);
 
   const toggleHotspot = useCallback(() => {
     setHotspot((prev) => {
       const next = !prev.connected;
       pushToast(
-        next ? `Connected laptop to ${activeDevice?.name ?? 'iQOO 13'} 5G Hotspot` : 'Disconnected from 5G Hotspot',
+        next ? `Connected laptop to ${activeDevice?.name ?? 'phone'} 5G Hotspot` : 'Disconnected from 5G Hotspot',
         next ? 'success' : 'info'
       );
       return {
@@ -1339,16 +1420,16 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setDevices(SEED_DEVICES);
     setFiles(SEED_FILES);
     setGallery(SEED_GALLERY);
-    setSelectedPhotoId(SEED_GALLERY[0].id);
+    setSelectedPhotoId('');
     setTransfers(SEED_TRANSFERS);
     setClipboard(SEED_CLIPBOARD);
     setNotes(SEED_NOTES);
-    setActiveNoteId(SEED_NOTES[0].id);
+    setActiveNoteId('');
     setNotifications(SEED_NOTIFICATIONS);
     setSettings(SEED_SETTINGS);
     setDiagnostics(SEED_DIAGNOSTICS);
     setHotspot(SEED_HOTSPOT);
-    pushToast('Restored default workspace data', 'info');
+    pushToast('Cleared all local app data', 'info');
   }, [pushToast]);
 
   const value: SynergiContextValue = {
@@ -1425,6 +1506,10 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActiveCastApp,
     liveStreams,
     liveTransfer,
+    availableUpdate,
+    checkingUpdate,
+    checkForUpdates,
+    dismissUpdateBanner,
   };
 
   return <SynergiContext.Provider value={value}>{children}</SynergiContext.Provider>;

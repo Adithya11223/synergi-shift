@@ -96,6 +96,11 @@ private fun SynergiCompanionApp() {
     var clipText by remember { mutableStateOf("") }
     var noteTitle by remember { mutableStateOf("") }
     var noteBody by remember { mutableStateOf("") }
+    var updateInfo by remember { mutableStateOf<AndroidUpdateInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        updateInfo = UpdateChecker.checkLatest()
+    }
 
     fun setMsg(msg: String, isError: Boolean = false) {
         status = msg
@@ -290,6 +295,36 @@ private fun SynergiCompanionApp() {
                     lineHeight = 18.sp,
                     color = Muted,
                 )
+            }
+        }
+
+        // OTA Update Banner (shows automatically when a newer GitHub Release exists)
+        updateInfo?.let { upd ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = GlassCard,
+                border = BorderStroke(1.5.dp, Azure),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Update Available: v${upd.version}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text("Tap to download the latest APK", fontSize = 12.sp, color = Muted)
+                    }
+                    Button(
+                        onClick = {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.downloadUrl)))
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Azure),
+                    ) {
+                        Text("Update", fontSize = 12.sp)
+                    }
+                }
             }
         }
 

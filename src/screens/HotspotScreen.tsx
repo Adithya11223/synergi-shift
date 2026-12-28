@@ -46,7 +46,7 @@ export const HotspotScreen: React.FC = () => {
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <h2 className="font-headline text-headline-md text-on-surface">
-                {activeDevice?.name ?? 'iQOO 13'} 5G Instant Hotspot
+                {activeDevice ? `${activeDevice.name} 5G Instant Hotspot` : '5G Instant Hotspot'}
               </h2>
               <span
                 className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${

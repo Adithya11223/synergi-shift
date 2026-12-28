@@ -33,7 +33,7 @@ export const AppCastModal: React.FC = () => {
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-secondary live-dot" />
           <span className="font-headline text-title-md text-on-surface">{titleMap[activeCastApp] ?? 'App Cast'}</span>
-          <span className="font-mono text-[11px] text-on-surface-variant">{activeDevice?.name ?? 'iQOO 13'}</span>
+          <span className="font-mono text-[11px] text-on-surface-variant">{activeDevice?.name ?? 'No Phone'}</span>
         </div>
         <button
           type="button"

@@ -74,7 +74,7 @@ export const MirrorScreen: React.FC = () => {
       : null;
 
   const [phoneClock, setPhoneClock] = useState('14:15');
-  const [recentShot, setRecentShot] = useState('./images/clipboard_preview_thumb.jpg');
+  const [recentShot, setRecentShot] = useState<string | null>(null);
   const [phoneScreenView, setPhoneScreenView] = useState<'home' | 'gallery' | 'recents'>('home');
 
   useEffect(() => {
@@ -97,43 +97,11 @@ export const MirrorScreen: React.FC = () => {
       addGallerySnapshot(`MirrorShot_${Date.now()}.jpg`, liveScreen.dataUrl);
       return;
     }
-    const canvas = document.createElement('canvas');
-    canvas.width = 540;
-    canvas.height = 1080;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#E8EEF7';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, 64);
-      ctx.fillStyle = '#0B1C30';
-      ctx.font = 'bold 22px Inter, sans-serif';
-      ctx.fillText(phoneClock, 28, 40);
-      ctx.fillStyle = '#006C4A';
-      ctx.fillText(`${activeDevice?.battery ?? 84}%`, 458, 40);
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        ctx.drawImage(img, 24, 100, 492, 620);
-        const dataUrl = canvas.toDataURL('image/png');
-        setRecentShot(dataUrl);
-        addGallerySnapshot(`MirrorShot_${Date.now()}.png`, dataUrl);
-      };
-      img.onerror = () => {
-        const shotSrc = './images/synergi_gallery_city.jpg';
-        setRecentShot(shotSrc);
-        addGallerySnapshot(`MirrorShot_${Date.now()}.jpg`, shotSrc);
-      };
-      img.src =
-        phoneScreenView === 'gallery' ? './images/synergi_gallery_sunset.jpg' : './images/synergi_gallery_city.jpg';
-      return;
-    }
-    const shotSrc = './images/synergi_gallery_city.jpg';
-    setRecentShot(shotSrc);
-    addGallerySnapshot(`MirrorShot_${Date.now()}.jpg`, shotSrc);
+    pushToast('Start live screen sharing from your phone to capture a screenshot.', 'info');
   };
 
   const handleSaveRecentShot = () => {
+    if (!recentShot) return;
     const a = document.createElement('a');
     a.href = recentShot;
     a.download = `SynergiShift_Screenshot_${Date.now()}.${recentShot.startsWith('data:image/png') ? 'png' : 'jpg'}`;
@@ -242,8 +210,8 @@ export const MirrorScreen: React.FC = () => {
             )}
 
             <div className="flex items-center gap-1.5">
-              <Wifi className="w-3.5 h-3.5 text-secondary" />
-              <span>{activeDevice?.battery ?? 84}%</span>
+              <Wifi className={`w-3.5 h-3.5 ${activeDevice ? 'text-secondary' : 'text-outline'}`} />
+              <span>{activeDevice ? `${activeDevice.battery}%` : '--'}</span>
             </div>
           </div>
 
@@ -257,90 +225,43 @@ export const MirrorScreen: React.FC = () => {
             </div>
           )}
 
-          {/* Mirrored Phone Screen Content */}
+          {/* Mirrored Phone Screen Content (Real Stream or Honest Empty State) */}
           <div className={`flex-1 bg-surface-container-low p-4 flex gap-4 min-h-0 ${mirrorRotated ? 'flex-row items-center' : 'flex-col'}`}>
-            <div className={`bg-surface-container border border-outline-variant rounded-xl p-3 flex items-center justify-between ${mirrorRotated ? 'w-48 shrink-0 flex-col items-start gap-2' : ''}`}>
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-secondary live-dot" />
-                <span className="font-headline text-title-md text-on-surface">SYNERGi Shift</span>
-              </div>
-              <span className="font-mono text-mono-sm text-secondary">
-                {liveScreen
-                  ? `${liveScreen.width || 640}×${liveScreen.height || 1080} LIVE`
-                  : settings.highRefreshMirror
-                    ? '1080p 120fps'
-                    : '1080p 60fps'}
-              </span>
-            </div>
-
-            {phoneScreenView === 'recents' ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
-                <div className="w-40 h-52 rounded-xl overflow-hidden border-2 border-primary shadow-md bg-surface-container">
-                  <img src="./images/synergi_gallery_city.jpg" alt="Active app preview" className="w-full h-36 object-cover" />
-                  <div className="p-2 text-left text-body-sm font-semibold text-on-surface">Gallery</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPhoneScreenView('home')}
-                  className="px-4 py-1.5 rounded-full bg-primary-container text-on-primary-container text-label-sm"
-                >
-                  Open App
-                </button>
-              </div>
-            ) : liveScreen?.dataUrl ? (
+            {liveScreen?.dataUrl ? (
               <img
                 src={liveScreen.dataUrl}
                 alt="Live shared phone screen"
                 className="flex-1 w-full min-h-0 object-contain rounded-xl border border-outline-variant bg-on-surface/5"
               />
             ) : (
-              <>
-                <img
-                  src={phoneScreenView === 'gallery' ? './images/synergi_gallery_sunset.jpg' : './images/synergi_gallery_city.jpg'}
-                  alt="Mirrored phone screen"
-                  className={`object-cover rounded-xl border border-outline-variant cursor-pointer ${
-                    mirrorRotated ? 'flex-1 h-full min-w-0' : 'w-full h-64'
-                  }`}
-                  onClick={() => setPhoneScreenView((v) => (v === 'gallery' ? 'home' : 'gallery'))}
-                />
-
-                {!mirrorRotated && (
-                  <div className="grid grid-cols-4 gap-2.5 mt-auto">
-                    <button
-                      type="button"
-                      onClick={() => navigate('webcam')}
-                      className="h-14 rounded-xl bg-surface-container border border-outline-variant hover:border-primary flex items-center justify-center text-primary transition-colors"
-                      title="Open Camera"
-                    >
-                      <Camera className="w-6 h-6" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveCastApp('whatsapp')}
-                      className="h-14 rounded-xl bg-surface-container border border-outline-variant hover:border-secondary flex items-center justify-center text-secondary transition-colors"
-                      title="Open WhatsApp"
-                    >
-                      <MessageCircle className="w-6 h-6" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('files')}
-                      className="h-14 rounded-xl bg-surface-container border border-outline-variant hover:border-primary flex items-center justify-center text-on-surface transition-colors"
-                      title="Open Files"
-                    >
-                      <Folder className="w-6 h-6" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveCastApp('spotify')}
-                      className="h-14 rounded-xl bg-surface-container border border-outline-variant hover:border-warning flex items-center justify-center text-warning transition-colors"
-                      title="Open Spotify"
-                    >
-                      <Music className="w-6 h-6" />
-                    </button>
-                  </div>
+              <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 px-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border ${
+                  activeDevice
+                    ? 'bg-secondary-container/60 border-secondary/30 text-secondary'
+                    : 'bg-surface-container border-outline-variant text-on-surface-variant'
+                }`}>
+                  <Wifi className="w-6 h-6" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="font-headline text-title-md text-on-surface">
+                    {activeDevice ? `${activeDevice.name} Connected` : 'No Phone Connected'}
+                  </span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    {activeDevice
+                      ? 'Tap "Share Phone Screen" on the companion to start live mirroring.'
+                      : 'Pair your Android phone on Home / Connect to mirror its screen live.'}
+                  </span>
+                </div>
+                {!activeDevice && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('connect')}
+                    className="px-4 py-2 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm transition-colors"
+                  >
+                    Connect Phone
+                  </button>
                 )}
-              </>
+              </div>
             )}
           </div>
 
@@ -543,32 +464,38 @@ export const MirrorScreen: React.FC = () => {
         {/* Recent Screenshots */}
         <div className="bg-surface-container-high border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
           <h2 className="font-headline text-title-md text-on-surface">Recent Screenshots</h2>
-          <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
-            <img
-              src={recentShot}
-              alt="Recent screenshot"
-              className="w-full h-32 object-cover rounded-sm"
-            />
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">1080 × 2400</span>
-              <div className="flex items-center gap-gutter-sm">
-                <button
-                  type="button"
-                  onClick={() => copyImageToClipboard(recentShot, 'Screenshot copied')}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary"
-                >
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveRecentShot}
-                  className="px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label text-label-sm hover:bg-primary"
-                >
-                  Save
-                </button>
+          {recentShot ? (
+            <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+              <img
+                src={recentShot}
+                alt="Recent screenshot"
+                className="w-full h-32 object-cover rounded-sm"
+              />
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">Live capture</span>
+                <div className="flex items-center gap-gutter-sm">
+                  <button
+                    type="button"
+                    onClick={() => copyImageToClipboard(recentShot, 'Screenshot copied')}
+                    className="px-3 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary"
+                  >
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveRecentShot}
+                    className="px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label text-label-sm hover:bg-primary"
+                  >
+                    Save
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="bg-surface-container border border-dashed border-outline-variant rounded-lg p-6 text-center text-body-sm text-on-surface-variant">
+              No screenshots captured yet.
+            </div>
+          )}
         </div>
       </aside>
     </div>

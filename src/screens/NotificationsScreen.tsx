@@ -46,7 +46,7 @@ export const NotificationsScreen: React.FC = () => {
           <div className="flex flex-col">
             <h1 className="font-headline text-headline-lg text-on-surface">Live Phone Notifications</h1>
             <p className="font-body text-body-md text-on-surface-variant">
-              Reply to messages and manage mirrored Android alerts from {activeDevice?.name ?? 'iQOO 13'}.
+              Reply to messages and manage mirrored Android alerts from {activeDevice?.name ?? 'your connected phone'}.
             </p>
           </div>
         </div>
@@ -63,15 +63,20 @@ export const NotificationsScreen: React.FC = () => {
         {/* Notification Stream */}
         <section className="lg:col-span-8 flex flex-col gap-gutter-md">
           {visible.length === 0 ? (
-            <div className="glass-panel border border-outline-variant rounded-xl p-12 text-center text-on-surface-variant flex flex-col items-center gap-3">
-              <span>No active notifications matching your app filters.</span>
-              <button
-                type="button"
-                onClick={restoreAllNotifications}
-                className="px-4 py-1.5 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface"
-              >
-                Restore Dismissed
-              </button>
+            <div className="glass-panel border border-dashed border-outline-variant rounded-xl p-12 text-center text-on-surface-variant flex flex-col items-center gap-3">
+              <span className="font-headline text-title-md text-on-surface">No notifications yet</span>
+              <span className="text-body-sm max-w-xs">
+                Real notifications from your paired Android phone will appear here once Notification Access is enabled.
+              </span>
+              {notifications.some((n) => n.dismissed) && (
+                <button
+                  type="button"
+                  onClick={restoreAllNotifications}
+                  className="px-4 py-1.5 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface"
+                >
+                  Restore Dismissed
+                </button>
+              )}
             </div>
           ) : (
             visible.map((notif) => (

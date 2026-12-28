@@ -181,7 +181,7 @@ export const ClipboardScreen: React.FC = () => {
                   {
                     name: photo.name,
                     src: photo.src,
-                    meta: `Inserted from ${activeDevice?.name ?? 'iQOO 13'} • ${photo.size}`,
+                    meta: `Inserted from ${activeDevice?.name ?? 'Phone'} • ${photo.size}`,
                   },
                   activeNote.id
                 );

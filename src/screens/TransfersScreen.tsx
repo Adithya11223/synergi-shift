@@ -101,8 +101,8 @@ export const TransfersScreen: React.FC = () => {
                         </span>
                         <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                           {isIncoming
-                            ? `${activeDevice?.name ?? 'iQOO 13'} → Laptop`
-                            : `Laptop → ${activeDevice?.name ?? 'iQOO 13'}`}{' '}
+                            ? `${activeDevice?.name ?? 'Phone'} → Laptop`
+                            : `Laptop → ${activeDevice?.name ?? 'Phone'}`}{' '}
                           • {item.transferredMb} MB / {item.totalMb} MB ({pct}%)
                         </span>
                       </div>
@@ -164,8 +164,8 @@ export const TransfersScreen: React.FC = () => {
                       {item.status === 'cancelled'
                         ? 'Cancelled'
                         : item.direction === 'phone-to-pc'
-                          ? `Received from ${activeDevice?.name ?? 'iQOO 13'}`
-                          : `Sent to ${activeDevice?.name ?? 'iQOO 13'}`}{' '}
+                          ? `Received from ${activeDevice?.name ?? 'Phone'}`
+                          : `Sent to ${activeDevice?.name ?? 'Phone'}`}{' '}
                       • {item.totalMb} MB
                     </span>
                   </div>

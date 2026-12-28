@@ -19,7 +19,9 @@ export const GalleryScreen: React.FC = () => {
         <div className="flex flex-col gap-0.5">
           <h1 className="font-headline text-headline-lg text-on-surface">Phone Gallery</h1>
           <p className="font-body text-body-sm text-on-surface-variant">
-            Instant wireless access to {gallery.length} synced photos &amp; videos on {activeDevice?.name ?? 'iQOO 13'}
+            {gallery.length > 0
+              ? `${gallery.length} synced photo${gallery.length === 1 ? '' : 's'} & video${gallery.length === 1 ? '' : 's'}${activeDevice ? ` from ${activeDevice.name}` : ''}`
+              : 'Photos & snapshots synced from your phone or camera will appear here.'}
           </p>
         </div>
         <div className="flex items-center gap-gutter-sm">
@@ -44,7 +46,15 @@ export const GalleryScreen: React.FC = () => {
         </div>
       </header>
 
-      {groups.map((group) => {
+      {gallery.length === 0 ? (
+        <div className="glass-panel border border-dashed border-outline-variant rounded-xl p-16 text-center flex flex-col items-center gap-2 text-on-surface-variant">
+          <span className="font-headline text-title-lg text-on-surface">Gallery is empty</span>
+          <span className="font-body text-body-sm max-w-sm">
+            Send a photo from your connected Android phone or capture a snapshot in Webcam / Screen Mirror to view it here.
+          </span>
+        </div>
+      ) : (
+        groups.map((group) => {
         const items = filtered.filter((item) => item.group === group);
         if (items.length === 0) return null;
         return (
@@ -103,7 +113,8 @@ export const GalleryScreen: React.FC = () => {
             </div>
           </section>
         );
-      })}
+      })
+      )}
     </div>
   );
 };

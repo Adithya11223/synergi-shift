@@ -36,7 +36,7 @@ export const NotesScreen: React.FC = () => {
         <div className="flex flex-col gap-0.5">
           <h1 className="font-headline text-headline-lg text-on-surface">Synced Notes</h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Drafted across {activeDevice?.name ?? 'iQOO 13'} and Laptop with instant Wi-Fi sync.
+            Drafted across {activeDevice?.name ?? 'your phone'} and Laptop with instant Wi-Fi sync.
           </p>
         </div>
         <div className="flex items-center gap-gutter-sm flex-wrap">
@@ -118,7 +118,7 @@ export const NotesScreen: React.FC = () => {
                 <div className="flex items-center gap-gutter-sm">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-                    Synced with {activeDevice?.name ?? 'iQOO 13'}
+                    Synced with {activeDevice?.name ?? 'Phone'}
                   </span>
                   <span className="font-mono text-mono-sm text-on-surface-variant">
                     Updated {activeNote.updatedLabel}
@@ -222,7 +222,7 @@ export const NotesScreen: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <h3 className="font-headline text-headline-md text-on-surface">
-                Insert Photo from {activeDevice?.name ?? 'iQOO 13'}
+                Insert Photo from {activeDevice?.name ?? 'Phone'}
               </h3>
               <button
                 type="button"
@@ -242,7 +242,7 @@ export const NotesScreen: React.FC = () => {
                       {
                         name: photo.name,
                         src: photo.src,
-                        meta: `Inserted from ${activeDevice?.name ?? 'iQOO 13'} • ${photo.size}`,
+                        meta: `Inserted from ${activeDevice?.name ?? 'Phone'} • ${photo.size}`,
                       },
                       activeNote?.id
                     );

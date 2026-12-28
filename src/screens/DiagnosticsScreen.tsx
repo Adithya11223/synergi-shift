@@ -25,7 +25,7 @@ export const DiagnosticsScreen: React.FC = () => {
               Network &amp; Device Diagnostics
             </h1>
             <p className="font-body text-body-md text-on-surface-variant">
-              Real-time Wi-Fi 6 tunnel health between {systemInfo.hostname} and {activeDevice?.name ?? 'iQOO 13'}.
+              Real-time Wi-Fi tunnel health between {systemInfo.hostname} and {activeDevice?.name ?? 'paired phone'}.
             </p>
           </div>
         </div>

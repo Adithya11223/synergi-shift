@@ -178,70 +178,80 @@ export const ConnectScreen: React.FC = () => {
             </div>
 
             <div className="flex flex-col gap-gutter-sm">
-              {devices.map((device) => {
-                const isActive = device.status === 'active';
-                return (
-                  <div
-                    key={device.id}
-                    className={`rounded-lg p-gutter-md flex items-center justify-between gap-gutter-md border transition-colors ${
-                      isActive
-                        ? 'bg-surface-container-high border-secondary/40'
-                        : 'bg-surface-container-low border-outline-variant'
-                    }`}
-                  >
-                    <div className="flex items-center gap-gutter-md min-w-0">
-                      <div
-                        className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${
-                          isActive
-                            ? 'bg-secondary-container text-on-secondary-container'
-                            : 'bg-surface-container border border-outline-variant text-on-surface-variant'
-                        }`}
-                      >
-                        <Smartphone className="w-[22px] h-[22px]" />
-                      </div>
-                      <div className="flex flex-col min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-headline text-title-md text-on-surface truncate">
-                            {device.name}
-                          </span>
-                          {isActive && (
-                            <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
-                              Active
-                            </span>
-                          )}
-                          {device.status === 'offline' && (
-                            <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">
-                              Unpaired
-                            </span>
-                          )}
+              {devices.length === 0 ? (
+                <div className="rounded-lg bg-surface-container-low border border-dashed border-outline-variant p-6 text-center flex flex-col items-center gap-2">
+                  <Smartphone className="w-6 h-6 text-on-surface-variant" />
+                  <span className="font-headline text-title-md text-on-surface">No phones connected yet</span>
+                  <span className="font-body text-body-sm text-on-surface-variant max-w-xs">
+                    Scan the QR code on the left with the SYNERGi Shift Android app (or click Open Companion) to link your real device.
+                  </span>
+                </div>
+              ) : (
+                devices.map((device) => {
+                  const isActive = device.status === 'active';
+                  return (
+                    <div
+                      key={device.id}
+                      className={`rounded-lg p-gutter-md flex items-center justify-between gap-gutter-md border transition-colors ${
+                        isActive
+                          ? 'bg-surface-container-high border-secondary/40'
+                          : 'bg-surface-container-low border-outline-variant'
+                      }`}
+                    >
+                      <div className="flex items-center gap-gutter-md min-w-0">
+                        <div
+                          className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${
+                            isActive
+                              ? 'bg-secondary-container text-on-secondary-container'
+                              : 'bg-surface-container border border-outline-variant text-on-surface-variant'
+                          }`}
+                        >
+                          <Smartphone className="w-[22px] h-[22px]" />
                         </div>
-                        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums truncate">
-                          {isActive
-                            ? `${device.speedMbps} Mbps • ${device.battery}% Battery`
-                            : `${device.status === 'offline' ? 'Tap Connect to re-link' : 'Ready on Wi-Fi'} • ${device.lastSeen}`}
-                        </span>
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-headline text-title-md text-on-surface truncate">
+                              {device.name}
+                            </span>
+                            {isActive && (
+                              <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
+                                Active
+                              </span>
+                            )}
+                            {device.status === 'offline' && (
+                              <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">
+                                Unpaired
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums truncate">
+                            {isActive
+                              ? `${device.ip} • ${device.battery}% Battery`
+                              : `${device.status === 'offline' ? 'Tap Connect to re-link' : 'Ready on Wi-Fi'} • ${device.lastSeen}`}
+                          </span>
+                        </div>
                       </div>
+                      {isActive ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('mirror')}
+                          className="px-3.5 py-1.5 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm transition-colors shrink-0"
+                        >
+                          Mirror
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => connectDevice(device.id)}
+                          className="px-3.5 py-1.5 rounded-full bg-surface-container border border-outline-variant hover:border-primary text-on-surface font-label text-label-sm transition-colors shrink-0"
+                        >
+                          Connect
+                        </button>
+                      )}
                     </div>
-                    {isActive ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate('mirror')}
-                        className="px-3.5 py-1.5 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm transition-colors shrink-0"
-                      >
-                        Mirror
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => connectDevice(device.id)}
-                        className="px-3.5 py-1.5 rounded-full bg-surface-container border border-outline-variant hover:border-primary text-on-surface font-label text-label-sm transition-colors shrink-0"
-                      >
-                        Connect
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </section>
 
