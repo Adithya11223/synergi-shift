@@ -26,11 +26,12 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
-    version: '2.4.4',
+    version: '2.4.5',
     date: 'Dec 28, 2026',
-    tag: 'v2.4.4',
+    tag: 'v2.4.5',
     latest: true,
     highlights: [
+      'Fixed Android APK CI build error (Kotlin forward reference in MainActivity) — all 5 release downloads live!',
       'FIXED Android 15 (iQOO 13) foreground sync crash: added CHANGE_NETWORK_STATE & CHANGE_WIFI_STATE required for connectedDevice FGS type',
       'FIXED Phone → Laptop system clipboard: incoming clipboard text now writes straight into macOS/Windows OS clipboard (Cmd+V / Ctrl+V works!)',
       'FIXED Laptop → Phone auto clipboard sync: copying on your PC automatically pushes to paired phones',

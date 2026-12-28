@@ -184,15 +184,6 @@ private fun SynergiCompanionApp(
     val incomingSharedText by sharedTextFlow.collectAsState()
     val incomingSharedUri by sharedUriFlow.collectAsState()
 
-    LaunchedEffect(mirrorError) {
-        mirrorError?.let { setMsg(it, true) }
-    }
-    LaunchedEffect(sseError) {
-        if (token != null && !sseConnected && !sseError.isNullOrBlank()) {
-            setMsg("Sync paused: $sseError", true)
-        }
-    }
-
     fun setMsg(msg: String, isError: Boolean = false) {
         statusMsg = msg
         statusIsError = isError
@@ -201,6 +192,15 @@ private fun SynergiCompanionApp(
     fun clearMsg() {
         statusMsg = ""
         statusIsError = false
+    }
+
+    LaunchedEffect(mirrorError) {
+        mirrorError?.let { setMsg(it, true) }
+    }
+    LaunchedEffect(sseError) {
+        if (token != null && !sseConnected && !sseError.isNullOrBlank()) {
+            setMsg("Sync paused: $sseError", true)
+        }
     }
 
     fun startSyncService() {
@@ -398,7 +398,8 @@ private fun SynergiCompanionApp(
     // Handle Android Share Sheet (ACTION_SEND text / photos / files)
     LaunchedEffect(incomingSharedText, token) {
         val text = incomingSharedText ?: return@LaunchedEffect
-        val tok = token ?: run {
+        val tok = token
+        if (tok == null) {
             setMsg("Pair with your laptop first to share text.", true)
             return@LaunchedEffect
         }
