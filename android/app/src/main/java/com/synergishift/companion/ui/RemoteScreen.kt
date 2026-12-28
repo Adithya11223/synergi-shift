@@ -128,13 +128,13 @@ fun RemoteScreen(
                                 accumX += dragAmount.x
                                 accumY += dragAmount.y
                                 val now = System.currentTimeMillis()
-                                if (now - lastSentMs > 45 && (kotlin.math.abs(accumX) > 2f || kotlin.math.abs(accumY) > 2f)) {
+                                if (now - lastSentMs >= 16 && (kotlin.math.abs(accumX) >= 1f || kotlin.math.abs(accumY) >= 1f)) {
                                     lastSentMs = now
                                     onSendCommand(
                                         JSONObject()
                                             .put("action", "move")
-                                            .put("dx", accumX.toInt())
-                                            .put("dy", accumY.toInt())
+                                            .put("dx", (accumX * 1.65f).toInt())
+                                            .put("dy", (accumY * 1.65f).toInt())
                                     )
                                     accumX = 0f
                                     accumY = 0f

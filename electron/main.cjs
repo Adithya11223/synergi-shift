@@ -5,12 +5,14 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { startLanServer } = require('./lan-server.cjs');
+const { createRemoteController } = require('./remote-control.cjs');
 
 let mainWindow = null;
 let floatingMirrorWindow = null;
 let tray = null;
 let trayMenu = null;
 let lanServer = null;
+let remoteCtrl = null;
 let clipboardTimer = null;
 let lastClipboardText = '';
 let isQuitting = false;
@@ -357,10 +359,14 @@ function startClipboardWatcher() {
 }
 
 app.whenReady().then(() => {
+  remoteCtrl = createRemoteController();
   lanServer = startLanServer({
     port: 47820,
     downloadDir: activeDownloadDir,
     onEvent: (event) => {
+      if (event && event.type === 'remote') {
+        remoteCtrl?.handle(event.payload);
+      }
       mainWindow?.webContents.send('synergi:phone-event', event);
       if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {
         floatingMirrorWindow.webContents.send('synergi:phone-event', event);
@@ -382,6 +388,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   isQuitting = true;
   if (clipboardTimer) clearInterval(clipboardTimer);
+  remoteCtrl?.dispose();
   lanServer?.close();
 });
 

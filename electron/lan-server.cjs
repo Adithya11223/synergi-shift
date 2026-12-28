@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.5.5',
+      version: '2.5.6',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1754,6 +1754,10 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         } else if (action === 'text') {
           const text = String(body.text || '').slice(0, 4000);
           if (text) {
+            broadcastDesktop({
+              type: 'remote',
+              payload: { action: 'text', text, deviceName: dev?.deviceName || 'Android Phone' },
+            });
             broadcastDesktop({
               type: 'clipboard',
               payload: { content: text },
