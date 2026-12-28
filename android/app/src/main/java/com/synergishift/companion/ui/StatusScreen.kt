@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.sp
 fun StatusScreen(
     computerName: String,
     computerIp: String,
+    sseConnected: Boolean,
     isMirroring: Boolean,
+    mirrorFramesSent: Int,
     notifSyncEnabled: Boolean,
     onOpenSettings: () -> Unit,
     onOpenTransfer: () -> Unit,
@@ -69,11 +71,12 @@ fun StatusScreen(
                 BrandLogoMark(sizeDp = 36)
                 Text("SYNERGi Shift", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = SynergiColors.Ink)
             }
+            // Live Badge reflects real SSE link state
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LiveBadge(label = "Live", active = true)
+                LiveBadge(label = if (sseConnected) "Live" else "Syncing", active = sseConnected)
                 CircleIconButton(
                     icon = Icons.Outlined.Settings,
                     contentDescription = "Settings",
@@ -171,7 +174,7 @@ fun StatusScreen(
                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
                     CapabilityRow(
                         title = "Screen Mirroring",
-                        status = if (isMirroring) "Live • Stop" else "Start",
+                        status = if (isMirroring) "Live ($mirrorFramesSent) • Stop" else "Start",
                         statusColor = if (isMirroring) SynergiColors.Error else SynergiColors.Primary,
                         onClick = onToggleMirror,
                     )

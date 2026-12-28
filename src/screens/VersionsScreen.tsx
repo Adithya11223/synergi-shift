@@ -26,10 +26,22 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.4',
+    date: 'Dec 28, 2026',
+    tag: 'v2.4.4',
+    latest: true,
+    highlights: [
+      'FIXED Android 15 (iQOO 13) foreground sync crash: added CHANGE_NETWORK_STATE & CHANGE_WIFI_STATE required for connectedDevice FGS type',
+      'FIXED Phone → Laptop system clipboard: incoming clipboard text now writes straight into macOS/Windows OS clipboard (Cmd+V / Ctrl+V works!)',
+      'FIXED Laptop → Phone auto clipboard sync: copying on your PC automatically pushes to paired phones',
+      'Added Android Share Sheet target (ACTION_SEND) + auto-clipboard sync when opening SYNERGi Shift after copying',
+      'Fixed Screen Mirroring even dimensions, buffer rewind, and live frame count / real error surfacing',
+    ],
+  },
+  {
     version: '2.4.3',
     date: 'Dec 28, 2026',
     tag: 'v2.4.3',
-    latest: true,
     highlights: [
       'Android APK completely rebuilt to match ALL 10 Stitch mobile UI screens (Connect, CameraX QR Scanner, 6-digit Pairing Code, Onboarding, Status, Quick Share, Webcam, Remote Trackpad, Notification Sync, Settings)',
       'Removed raw Laptop URL / Device Name / PIN form from Android Connect home screen — clean QR-first Stitch flow!',

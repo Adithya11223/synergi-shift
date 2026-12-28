@@ -257,7 +257,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.3',
+    version: '2.4.4',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -410,17 +410,27 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } else if (event.type === 'clipboard' && event.payload?.content) {
         const text = String(event.payload.content);
         const isUrl = /^https?:\/\//i.test(text.trim());
-        setClipboard((prev) => [
-          {
-            id: `c-${Date.now()}`,
-            kind: isUrl ? 'url' : 'text',
-            source: 'From Phone',
-            timeLabel: nowHHMM(),
-            content: text,
-          },
-          ...prev,
-        ]);
-        pushToast('Clipboard synced from phone', 'success');
+        // Actually write into the Windows/macOS system clipboard (avoid echoing back!)
+        lastLocalClipboardRef.current = text;
+        if (window.synergi?.isElectron) {
+          window.synergi.writeClipboardText(text).catch(() => {});
+        } else if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        setClipboard((prev) => {
+          if (prev[0]?.content === text) return prev;
+          return [
+            {
+              id: `c-${Date.now()}`,
+              kind: isUrl ? 'url' : 'text',
+              source: 'From Phone',
+              timeLabel: nowHHMM(),
+              content: text,
+            },
+            ...prev.slice(0, 29),
+          ];
+        });
+        pushToast('Copied from phone to laptop clipboard!', 'success');
       } else if (event.type === 'notification' && event.payload?.body) {
         setNotifications((prev) => [
           {
@@ -550,6 +560,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const offClip = window.synergi.onClipboardChange((text) => {
       if (!text || text === lastLocalClipboardRef.current) return;
       if (!settings.autoSyncClipboard) return;
+      lastLocalClipboardRef.current = text;
       const isUrl = /^https?:\/\//i.test(text.trim());
       setClipboard((prev) => {
         if (prev[0]?.content === text) return prev;
@@ -564,6 +575,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ...prev.slice(0, 29),
         ];
       });
+      // Automatically push laptop clipboard changes to paired phones
+      pushToPhone('clipboard', { content: text });
     });
 
     const offPhone = window.synergi.onPhoneEvent(handlePhoneEvent);
@@ -572,7 +585,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       offClip?.();
       offPhone?.();
     };
-  }, [settings.autoSyncClipboard, handlePhoneEvent]);
+  }, [settings.autoSyncClipboard, handlePhoneEvent, pushToPhone]);
 
   // Persist core user state
   useEffect(() => {

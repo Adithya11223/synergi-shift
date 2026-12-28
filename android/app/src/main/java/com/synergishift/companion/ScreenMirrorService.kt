@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Properly follows Android 14/15 requirements:
  * 1) Calls startForeground with FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION first.
  * 2) Registers MediaProjection.Callback before createVirtualDisplay.
+ * 3) Uses even dimensions and surfaces real errors via lastError StateFlow.
  */
 class ScreenMirrorService : Service() {
     companion object {
@@ -51,7 +52,15 @@ class ScreenMirrorService : Service() {
         private val _isMirroring = MutableStateFlow(false)
         val isMirroring = _isMirroring.asStateFlow()
 
+        private val _framesSent = MutableStateFlow(0)
+        val framesSent = _framesSent.asStateFlow()
+
+        private val _lastError = MutableStateFlow<String?>(null)
+        val lastError = _lastError.asStateFlow()
+
         fun start(ctx: Context, resultCode: Int, data: Intent) {
+            _lastError.value = null
+            _framesSent.value = 0
             val intent = Intent(ctx, ScreenMirrorService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_RESULT_CODE, resultCode)
@@ -107,7 +116,10 @@ class ScreenMirrorService : Service() {
                 stopSelf()
             }
             ACTION_START -> {
-                startForegroundCompat()
+                if (!startForegroundCompat()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
                 val data: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
@@ -117,6 +129,7 @@ class ScreenMirrorService : Service() {
                 if (resultCode == Activity.RESULT_OK && data != null) {
                     beginCapture(resultCode, data)
                 } else {
+                    _lastError.value = "Screen capture permission was not granted."
                     stopSelf()
                 }
             }
@@ -124,7 +137,7 @@ class ScreenMirrorService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startForegroundCompat() {
+    private fun startForegroundCompat(): Boolean {
         val stopPending = PendingIntent.getService(
             this,
             10,
@@ -139,10 +152,16 @@ class ScreenMirrorService : Service() {
             .addAction(0, "Stop", stopPending)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+            true
+        } catch (e: Exception) {
+            _lastError.value = "Mirror service blocked by Android: ${e.message}"
+            false
         }
     }
 
@@ -153,89 +172,113 @@ class ScreenMirrorService : Service() {
         val srcW = metrics.widthPixels.coerceAtLeast(360)
         val srcH = metrics.heightPixels.coerceAtLeast(640)
         val scale = (540f / srcW.toFloat()).coerceAtMost(1f)
-        val targetW = (srcW * scale).toInt().coerceAtLeast(240)
-        val targetH = (srcH * scale).toInt().coerceAtLeast(320)
-        val dpi = metrics.densityDpi
+        // Always round to even dimensions for GPU/ImageReader compatibility
+        val targetW = ((srcW * scale).toInt().coerceAtLeast(240) / 2) * 2
+        val targetH = ((srcH * scale).toInt().coerceAtLeast(320) / 2) * 2
+        val dpi = metrics.densityDpi.coerceAtLeast(160)
 
-        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val projection = mpm.getMediaProjection(resultCode, data) ?: run {
-            stopSelf()
-            return
-        }
-        mediaProjection = projection
-        projection.registerCallback(projectionCallback, Handler(Looper.getMainLooper()))
-
-        val thread = HandlerThread("SynergiMirrorCapture").apply { start() }
-        val handler = Handler(thread.looper)
-        bgThread = thread
-        bgHandler = handler
-
-        val reader = ImageReader.newInstance(targetW, targetH, PixelFormat.RGBA_8888, 2)
-        imageReader = reader
-
-        reader.setOnImageAvailableListener({ r ->
-            val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
-            val now = System.currentTimeMillis()
-            if (now - lastSentMs < 155 || !uploading.compareAndSet(false, true)) {
-                image.close()
-                return@setOnImageAvailableListener
+        try {
+            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val projection = mpm.getMediaProjection(resultCode, data) ?: run {
+                _lastError.value = "Android denied MediaProjection session."
+                stopSelf()
+                return
             }
-            lastSentMs = now
-            val jpegBytes = try {
-                val plane = image.planes[0]
-                val buffer = plane.buffer
-                val pixelStride = plane.pixelStride
-                val rowStride = plane.rowStride
-                val rowPadding = rowStride - pixelStride * targetW
-                val paddedW = targetW + rowPadding / pixelStride
-                val bmp = Bitmap.createBitmap(paddedW, targetH, Bitmap.Config.ARGB_8888)
-                bmp.copyPixelsFromBuffer(buffer)
-                val cropped = if (paddedW != targetW) {
-                    Bitmap.createBitmap(bmp, 0, 0, targetW, targetH).also { bmp.recycle() }
-                } else bmp
-                val baos = ByteArrayOutputStream()
-                cropped.compress(Bitmap.CompressFormat.JPEG, 62, baos)
-                cropped.recycle()
-                baos.toByteArray()
-            } catch (_: Exception) {
-                null
-            } finally {
-                image.close()
-            }
+            mediaProjection = projection
+            projection.registerCallback(projectionCallback, Handler(Looper.getMainLooper()))
 
-            if (jpegBytes == null) {
-                uploading.set(false)
-                return@setOnImageAvailableListener
-            }
+            val thread = HandlerThread("SynergiMirrorCapture").apply { start() }
+            val handler = Handler(thread.looper)
+            bgThread = thread
+            bgHandler = handler
 
-            val host = SessionStore.getHostUrl(this)
-            val tok = SessionStore.getToken(this)
-            val devName = SessionStore.getDeviceName(this)
-            if (host.isBlank() || tok.isNullOrBlank()) {
-                uploading.set(false)
-                return@setOnImageAvailableListener
-            }
+            val reader = ImageReader.newInstance(targetW, targetH, PixelFormat.RGBA_8888, 2)
+            imageReader = reader
 
-            scope.launch {
-                try {
-                    SynergiApi.sendStreamFrame(host, tok, "screen", jpegBytes, targetW, targetH, devName)
-                } finally {
-                    uploading.set(false)
+            reader.setOnImageAvailableListener({ r ->
+                val image = try {
+                    r.acquireLatestImage()
+                } catch (_: Exception) {
+                    null
+                } ?: return@setOnImageAvailableListener
+
+                val now = System.currentTimeMillis()
+                if (now - lastSentMs < 155 || !uploading.compareAndSet(false, true)) {
+                    image.close()
+                    return@setOnImageAvailableListener
                 }
-            }
-        }, handler)
+                lastSentMs = now
 
-        virtualDisplay = projection.createVirtualDisplay(
-            "SynergiShiftMirror",
-            targetW,
-            targetH,
-            dpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader.surface,
-            null,
-            handler,
-        )
-        _isMirroring.value = true
+                val jpegBytes = try {
+                    val plane = image.planes[0]
+                    val buffer = plane.buffer
+                    buffer.rewind()
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val rowPadding = (rowStride - pixelStride * image.width).coerceAtLeast(0)
+                    val paddedW = image.width + (rowPadding / pixelStride)
+                    val bmp = Bitmap.createBitmap(paddedW, image.height, Bitmap.Config.ARGB_8888)
+                    bmp.copyPixelsFromBuffer(buffer)
+                    val cropped = if (paddedW != image.width) {
+                        Bitmap.createBitmap(bmp, 0, 0, image.width, image.height).also { bmp.recycle() }
+                    } else bmp
+                    val baos = ByteArrayOutputStream()
+                    cropped.compress(Bitmap.CompressFormat.JPEG, 60, baos)
+                    cropped.recycle()
+                    baos.toByteArray()
+                } catch (e: Exception) {
+                    _lastError.value = "Frame capture error: ${e.message}"
+                    null
+                } finally {
+                    image.close()
+                }
+
+                if (jpegBytes == null) {
+                    uploading.set(false)
+                    return@setOnImageAvailableListener
+                }
+
+                val host = SessionStore.getHostUrl(this)
+                val tok = SessionStore.getToken(this)
+                val devName = SessionStore.getDeviceName(this)
+                if (host.isBlank() || tok.isNullOrBlank()) {
+                    _lastError.value = "Not paired with laptop."
+                    uploading.set(false)
+                    return@setOnImageAvailableListener
+                }
+
+                scope.launch {
+                    try {
+                        val res = SynergiApi.sendStreamFrame(host, tok, "screen", jpegBytes, targetW, targetH, devName)
+                        if (res.ok) {
+                            _framesSent.value = _framesSent.value + 1
+                            _lastError.value = null
+                        } else {
+                            _lastError.value = "Mirror upload failed: ${res.error}"
+                        }
+                    } finally {
+                        uploading.set(false)
+                    }
+                }
+            }, handler)
+
+            virtualDisplay = projection.createVirtualDisplay(
+                "SynergiShiftMirror",
+                targetW,
+                targetH,
+                dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                reader.surface,
+                null,
+                handler,
+            )
+            _isMirroring.value = true
+            _lastError.value = null
+        } catch (e: Exception) {
+            _lastError.value = "Mirror start failed: ${e.message}"
+            stopMirroring()
+            stopSelf()
+        }
     }
 
     private fun stopMirroring() {

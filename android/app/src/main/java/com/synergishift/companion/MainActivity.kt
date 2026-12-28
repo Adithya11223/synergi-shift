@@ -50,9 +50,16 @@ private enum class MobileRoute {
 }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private val pendingSharedText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        private val pendingSharedUri = kotlinx.coroutines.flow.MutableStateFlow<Uri?>(null)
+        private var lastAutoClip = ""
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        handleShareIntent(intent)
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
@@ -69,15 +76,79 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = SynergiColors.Surface,
                 ) {
-                    SynergiCompanionApp()
+                    SynergiCompanionApp(
+                        sharedTextFlow = pendingSharedText,
+                        sharedUriFlow = pendingSharedUri,
+                    )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        // Android 10-15 allows clipboard reading when the app gains foreground focus.
+        // Auto-sync newly copied phone clipboard items straight to the laptop!
+        val tok = SessionStore.getToken(this) ?: return
+        val host = SessionStore.getHostUrl(this)
+        if (host.isBlank()) return
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+            if (clip.isNotEmpty() && clip != lastAutoClip) {
+                lastAutoClip = clip
+                Thread {
+                    try {
+                        val url = java.net.URL("${host.trimEnd('/')}/api/clipboard")
+                        val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 4000
+                            readTimeout = 4000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("x-synergi-token", tok)
+                        }
+                        val body = org.json.JSONObject().put("content", clip).toString().toByteArray(Charsets.UTF_8)
+                        conn.outputStream.use { it.write(body) }
+                        conn.responseCode
+                        conn.disconnect()
+                    } catch (_: Exception) {
+                    }
+                }.start()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+        if (!text.isNullOrBlank()) {
+            pendingSharedText.value = text
+            return
+        }
+        val streamUri: Uri? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        if (streamUri != null) {
+            pendingSharedUri.value = streamUri
         }
     }
 }
 
 @Composable
-private fun SynergiCompanionApp() {
+private fun SynergiCompanionApp(
+    sharedTextFlow: kotlinx.coroutines.flow.MutableStateFlow<String?>,
+    sharedUriFlow: kotlinx.coroutines.flow.MutableStateFlow<Uri?>,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -104,8 +175,23 @@ private fun SynergiCompanionApp() {
     var updateInfo by remember { mutableStateOf<AndroidUpdateInfo?>(null) }
 
     val isMirroring by ScreenMirrorService.isMirroring.collectAsState()
+    val mirrorFrames by ScreenMirrorService.framesSent.collectAsState()
+    val mirrorError by ScreenMirrorService.lastError.collectAsState()
+    val sseConnected by SynergiForegroundService.isConnected.collectAsState()
+    val sseError by SynergiForegroundService.lastError.collectAsState()
     val activeTransfer by TransferTracker.active.collectAsState()
     val transferHistory by TransferTracker.history.collectAsState()
+    val incomingSharedText by sharedTextFlow.collectAsState()
+    val incomingSharedUri by sharedUriFlow.collectAsState()
+
+    LaunchedEffect(mirrorError) {
+        mirrorError?.let { setMsg(it, true) }
+    }
+    LaunchedEffect(sseError) {
+        if (token != null && !sseConnected && !sseError.isNullOrBlank()) {
+            setMsg("Sync paused: $sseError", true)
+        }
+    }
 
     fun setMsg(msg: String, isError: Boolean = false) {
         statusMsg = msg
@@ -186,19 +272,7 @@ private fun SynergiCompanionApp() {
                 startSyncService()
                 clearMsg()
                 route = MobileRoute.Status
-
-                // Prompt overlay permission once ONLY on Dynamic Island–supported phones
-                if (DynamicIslandProfiles.resolve(deviceName) != null && !Settings.canDrawOverlays(ctx)) {
-                    try {
-                        ctx.startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${ctx.packageName}"),
-                            )
-                        )
-                    } catch (_: Exception) {
-                    }
-                }
+                setMsg("Connected to $pcHostname! Open SYNERGi Shift whenever you want clipboard or screen sync.")
             } else {
                 setMsg(res.error ?: "Could not connect. Check Wi-Fi & PIN.", true)
             }
@@ -319,6 +393,29 @@ private fun SynergiCompanionApp() {
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) sendUriToPc(uri)
+    }
+
+    // Handle Android Share Sheet (ACTION_SEND text / photos / files)
+    LaunchedEffect(incomingSharedText, token) {
+        val text = incomingSharedText ?: return@LaunchedEffect
+        val tok = token ?: run {
+            setMsg("Pair with your laptop first to share text.", true)
+            return@LaunchedEffect
+        }
+        sharedTextFlow.value = null
+        val res = SynergiApi.sendClipboard(hostUrl, tok, text)
+        if (res.ok) setMsg("Shared text copied to ${pairedComputer?.name ?: "laptop"}!")
+        else setMsg(res.error ?: "Failed to share text.", true)
+    }
+    LaunchedEffect(incomingSharedUri, token) {
+        val uri = incomingSharedUri ?: return@LaunchedEffect
+        if (token == null) {
+            setMsg("Pair with your laptop first to share files.", true)
+            return@LaunchedEffect
+        }
+        sharedUriFlow.value = null
+        route = MobileRoute.Transfer
+        sendUriToPc(uri)
     }
 
     // Real MediaProjection launcher for live Android Screen Mirroring
@@ -470,7 +567,9 @@ private fun SynergiCompanionApp() {
         MobileRoute.Status -> StatusScreen(
             computerName = pcName,
             computerIp = pcIp,
+            sseConnected = sseConnected,
             isMirroring = isMirroring,
+            mirrorFramesSent = mirrorFrames,
             notifSyncEnabled = SessionStore.isNotifSyncEnabled(ctx),
             onOpenSettings = {
                 clearMsg()

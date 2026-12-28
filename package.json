@@ -1,6 +1,6 @@
 {
   "name": "synergi-shift-desktop",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "description": "SYNERGi Shift — Android & Windows/macOS Continuity Workspace (built from SyncKit Android UI Kit)",
   "author": "SYNERGi Shift",
   "main": "electron/main.cjs",

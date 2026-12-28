@@ -21,6 +21,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +47,12 @@ class SynergiForegroundService : Service() {
         private const val INBOX_CHANNEL_ID = "synergi_shift_inbox"
         private const val NOTIF_ID = 2401
         private var inboxNotifCounter = 2500
+
+        private val _isConnected = MutableStateFlow(false)
+        val isConnected = _isConnected.asStateFlow()
+
+        private val _lastError = MutableStateFlow<String?>(null)
+        val lastError = _lastError.asStateFlow()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -72,10 +80,19 @@ class SynergiForegroundService : Service() {
             .setOngoing(true)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        } catch (e: Exception) {
+            // Do not silently kill the SSE loop if an OEM restricts the typed FGS
+            try {
+                startForeground(NOTIF_ID, notif)
+            } catch (inner: Exception) {
+                _lastError.value = "Sync service restriction: ${inner.message ?: e.message}"
+            }
         }
 
         startSseLoop()
@@ -89,19 +106,25 @@ class SynergiForegroundService : Service() {
                 val host = SessionStore.getHostUrl(this@SynergiForegroundService)
                 val token = SessionStore.getToken(this@SynergiForegroundService)
                 if (host.isBlank() || token.isNullOrBlank()) {
-                    delay(2500)
+                    _isConnected.value = false
+                    delay(2000)
                     continue
                 }
                 var conn: HttpURLConnection? = null
                 try {
-                    val url = URL("${host.trimEnd('/')}/api/phone-events?token=${java.net.URLEncoder.encode(token, "UTF-8")}")
+                    val encoded = java.net.URLEncoder.encode(token, "UTF-8")
+                    val url = URL("${host.trimEnd('/')}/api/phone-events?token=$encoded")
                     conn = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = 8000
-                        readTimeout = 60000
+                        readTimeout = 45000
                         setRequestProperty("Accept", "text/event-stream")
+                        setRequestProperty("Cache-Control", "no-cache")
                     }
-                    if (conn.responseCode == 200) {
+                    val code = conn.responseCode
+                    if (code == 200) {
+                        _isConnected.value = true
+                        _lastError.value = null
                         BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
                             var line: String?
                             while (isActive) {
@@ -115,20 +138,26 @@ class SynergiForegroundService : Service() {
                                 }
                             }
                         }
-                    } else if (conn.responseCode == 401) {
+                    } else if (code == 401) {
+                        _isConnected.value = false
+                        _lastError.value = "Pairing expired — please scan the QR code again."
                         SessionStore.clearSession(this@SynergiForegroundService)
                         stopSelf()
                         return@launch
+                    } else {
+                        _isConnected.value = false
+                        _lastError.value = "Laptop returned HTTP $code"
                     }
-                } catch (_: Exception) {
-                    // Retry softly
+                } catch (e: Exception) {
+                    _isConnected.value = false
+                    _lastError.value = e.message ?: "Lost connection to laptop"
                 } finally {
                     try {
                         conn?.disconnect()
                     } catch (_: Exception) {
                     }
                 }
-                delay(3500)
+                delay(2500)
             }
         }
     }
@@ -232,17 +261,21 @@ class SynergiForegroundService : Service() {
     }
 
     private fun notifyUser(title: String, text: String) {
-        val nm = getSystemService(NotificationManager::class.java)
-        val n = NotificationCompat.Builder(this, INBOX_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(inboxNotifCounter++, n)
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            val n = NotificationCompat.Builder(this, INBOX_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(inboxNotifCounter++, n)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onDestroy() {
+        _isConnected.value = false
         sseJob?.cancel()
         scope.cancel()
         super.onDestroy()

@@ -681,16 +681,20 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
 
   const getInfo = () => {
     const activeTokens = new Set(phoneClients.values());
+    const now = Date.now();
     const connectedDevices = [];
     for (const [tok, dev] of validTokens.entries()) {
+      const recentlyActive = dev.lastSeenAt && (now - dev.lastSeenAt < 30000);
       connectedDevices.push({
         id: `live-${tok}`,
         name: dev.deviceName,
         ip: dev.ip,
-        connected: activeTokens.has(tok),
+        connected: activeTokens.has(tok) || Boolean(recentlyActive),
         pairedAt: dev.pairedAt,
+        lastSeenAt: dev.lastSeenAt || dev.pairedAt,
       });
     }
+    const connectedCount = connectedDevices.filter((d) => d.connected).length;
     return {
       hostname,
       platform: process.platform,
@@ -698,12 +702,12 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.3',
+      version: '2.4.4',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
       pairedCount: validTokens.size,
-      connectedCount: activeTokens.size,
+      connectedCount,
       connectedDevices,
     };
   };
@@ -971,6 +975,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       res.end(JSON.stringify({ error: 'Not paired yet' }));
       return;
     }
+    const devRecord = validTokens.get(token);
+    if (devRecord) devRecord.lastSeenAt = Date.now();
 
     if (req.method === 'GET' && url.pathname === '/api/session') {
       const dev = validTokens.get(token);
