@@ -346,9 +346,9 @@ export const MirrorScreen: React.FC = () => {
   const isWideView = manualRotate || streamIsLandscape;
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0 h-full items-stretch">
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-5 min-w-0 w-full h-full items-stretch overflow-x-hidden">
       {/* Center Stage: Resizable Edge-to-Edge Phone Frame + Non-Overlapping Control Dock */}
-      <section ref={stageRef} className="xl:col-span-8 flex flex-col items-center justify-center gap-3 min-h-0 min-w-0 overflow-hidden">
+      <section ref={stageRef} className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[320px] min-w-0 overflow-hidden">
         <div className={`flex items-center justify-center gap-3 min-h-0 ${isWideView ? 'flex-col' : 'flex-row'}`}>
           <div
             style={{ width: boxDims.w, height: boxDims.h }}
@@ -598,8 +598,8 @@ export const MirrorScreen: React.FC = () => {
         </div>
       </section>
 
-      {/* Right-Side Panel (scrollable cleanly so nothing ever overflows!) */}
-      <aside className="xl:col-span-4 flex flex-col gap-3.5 min-w-0 overflow-y-auto pr-1">
+      {/* Right-Side Panel — fixed width on desktop, full width stacked below on smaller screens (ZERO clipping!) */}
+      <aside className="w-full lg:w-[300px] xl:w-[348px] shrink-0 flex flex-col gap-3.5 min-w-0 overflow-y-auto overflow-x-hidden pr-0.5">
         {/* Quality (SD / HD / FHD) + Refresh Rate (30 / 60 / 90 / 120 FPS) */}
         <div className="glass-panel border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between">

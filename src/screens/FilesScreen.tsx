@@ -480,7 +480,7 @@ export const FilesScreen: React.FC = () => {
       {/* Main 2-Pane Stitch Layout: Fixed 220px Category Rail | Full-Width Drop-Enabled Grid */}
       <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0">
         {/* Left Category Rail with Bottom Storage Bar (never truncates labels!) */}
-        <aside className="w-full lg:w-[224px] shrink-0 glass-panel border border-outline-variant/45 rounded-lg p-3 flex flex-col justify-between gap-3 overflow-y-auto">
+        <aside className="w-full lg:w-[196px] xl:w-[224px] shrink-0 glass-panel border border-outline-variant/45 rounded-lg p-2.5 lg:p-3 flex flex-col justify-between gap-3 overflow-y-auto">
           <div className="flex flex-col gap-1">
             <span className="px-2.5 pb-1.5 font-label text-label-sm text-on-surface-variant">Categories</span>
             {CATEGORIES.map(({ key, label, icon: Icon }) => {

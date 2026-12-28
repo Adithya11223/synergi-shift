@@ -46,8 +46,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
-    minWidth: 1024,
-    minHeight: 700,
+    minWidth: 820,
+    minHeight: 580,
     title: 'SYNERGi Shift Desktop',
     backgroundColor: '#E8EEF7',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,

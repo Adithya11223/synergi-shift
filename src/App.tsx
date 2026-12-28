@@ -59,9 +59,9 @@ const WorkspaceShell: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex">
+    <div className="h-screen w-screen overflow-hidden flex min-w-0">
       <Sidebar />
-      <main className="flex-1 h-full overflow-y-auto p-gutter-xl min-w-0 flex flex-col gap-gutter-md">
+      <main className="flex-1 h-full overflow-y-auto overflow-x-hidden p-4 sm:p-5 lg:p-gutter-xl min-w-0 flex flex-col gap-gutter-md">
         {availableUpdate && (
           <div className="glass-panel border border-outline-variant/60 rounded-lg px-4 py-3 flex items-center justify-between gap-3 flex-wrap screen-enter">
             <div className="flex flex-col">

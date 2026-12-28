@@ -31,21 +31,21 @@ export const Sidebar: React.FC = () => {
   const isElectron = Boolean(window.synergi?.isElectron);
 
   return (
-    <aside className="w-[240px] h-full glass-sidebar border-r border-outline-variant/45 flex flex-col justify-between p-4 shrink-0 select-none">
+    <aside className="w-[72px] lg:w-[232px] h-full glass-sidebar border-r border-outline-variant/45 flex flex-col justify-between p-2.5 lg:p-4 shrink-0 select-none transition-[width] duration-200">
       <div className="flex flex-col gap-5">
-        {/* macOS native traffic light area */}
-        {isElectron && window.synergi?.platform === 'darwin' && <div className="h-5 app-drag -mx-4 -mt-4" />}
+        {isElectron && window.synergi?.platform === 'darwin' && <div className="h-5 app-drag -mx-2.5 lg:-mx-4 -mt-2.5 lg:-mt-4" />}
 
         {/* Brand Header — keeps original horizontal-arrows SYNERGi Shift icon */}
         <button
           type="button"
           onClick={() => navigate('connect')}
-          className="flex items-center gap-3 px-2 pt-1 text-left group app-no-drag"
+          title="SYNERGi Shift"
+          className="flex items-center justify-center lg:justify-start gap-3 px-0 lg:px-2 pt-1 text-left group app-no-drag"
         >
           <div className="w-9 h-9 rounded-[10px] bg-primary-container text-on-primary-container flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(27,104,113,0.28)] group-hover:bg-primary group-hover:scale-105 transition-transform">
             <ArrowLeftRight className="w-[18px] h-[18px]" />
           </div>
-          <div className="flex flex-col min-w-0">
+          <div className="hidden lg:flex flex-col min-w-0">
             <span className="font-headline text-[15px] font-semibold text-on-surface leading-tight truncate">
               SYNERGi Shift
             </span>
@@ -55,7 +55,7 @@ export const Sidebar: React.FC = () => {
           </div>
         </button>
 
-        {/* Primary Navigation */}
+        {/* Primary Navigation — auto-collapses cleanly on narrow windows */}
         <nav aria-label="Sidebar Navigation" className="flex flex-col gap-1">
           {NAV_ITEMS.map(({ route: itemRoute, label, icon: Icon, matches }) => {
             const active = matches.includes(route);
@@ -63,21 +63,22 @@ export const Sidebar: React.FC = () => {
               <button
                 key={itemRoute}
                 type="button"
+                title={label}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigate(itemRoute)}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] font-label text-[13px] ${
+                className={`relative w-full flex items-center justify-center lg:justify-between gap-2.5 px-0 lg:px-3 py-2.5 lg:py-2 rounded-[10px] font-label text-[13px] ${
                   active
                     ? 'bg-primary-container text-on-primary-container shadow-[0_6px_16px_rgba(27,104,113,0.24)]'
                     : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/75'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon className="w-[17px] h-[17px] shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                  <span className="hidden lg:inline truncate">{label}</span>
                 </span>
                 {itemRoute === 'files' && activeTransfersCount > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full font-mono text-[10.5px] leading-none tabular-nums ${
+                    className={`hidden lg:inline px-1.5 py-0.5 rounded-full font-mono text-[10.5px] leading-none tabular-nums ${
                       active ? 'bg-white/25 text-white' : 'bg-secondary-container text-on-secondary-container'
                     }`}
                   >
@@ -86,7 +87,7 @@ export const Sidebar: React.FC = () => {
                 )}
                 {itemRoute === 'mirror' && unreadNotificationsCount > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full font-mono text-[10.5px] leading-none tabular-nums ${
+                    className={`hidden lg:inline px-1.5 py-0.5 rounded-full font-mono text-[10.5px] leading-none tabular-nums ${
                       active ? 'bg-white/25 text-white' : 'bg-primary-container/15 text-primary'
                     }`}
                   >
@@ -99,15 +100,16 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      {/* Bottom Controls: Light / Dark Switch + Connected Phone Card */}
+      {/* Bottom Controls */}
       <div className="flex flex-col gap-2.5">
         <div
           role="group"
           aria-label="Appearance"
-          className="p-1 rounded-full bg-surface-container-high/80 border border-outline-variant/40 grid grid-cols-2 gap-1"
+          className="p-1 rounded-full bg-surface-container-high/80 border border-outline-variant/40 grid grid-cols-1 lg:grid-cols-2 gap-1"
         >
           <button
             type="button"
+            title="Light Mode"
             onClick={() => setThemeMode('light')}
             className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full font-label text-[11.5px] ${
               resolvedTheme === 'light'
@@ -116,10 +118,11 @@ export const Sidebar: React.FC = () => {
             }`}
           >
             <Sun className="w-3.5 h-3.5" />
-            Light
+            <span className="hidden lg:inline">Light</span>
           </button>
           <button
             type="button"
+            title="Dark Mode"
             onClick={() => setThemeMode('dark')}
             className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full font-label text-[11.5px] ${
               resolvedTheme === 'dark'
@@ -128,15 +131,16 @@ export const Sidebar: React.FC = () => {
             }`}
           >
             <Moon className="w-3.5 h-3.5" />
-            Dark
+            <span className="hidden lg:inline">Dark</span>
           </button>
         </div>
 
         <button
           type="button"
+          title={activeDevice ? `${activeDevice.name} • Settings` : 'Settings'}
           onClick={() => navigate('settings')}
           aria-current={route === 'settings' ? 'page' : undefined}
-          className={`w-full text-left rounded-[12px] p-2.5 flex items-center gap-2.5 border spring-card ${
+          className={`w-full text-left rounded-[12px] p-2 lg:p-2.5 flex items-center justify-center lg:justify-start gap-2.5 border spring-card ${
             route === 'settings'
               ? 'bg-surface-container border-primary/50 shadow-sm'
               : 'bg-surface-container/75 border-outline-variant/40 hover:border-primary/40'
@@ -151,7 +155,7 @@ export const Sidebar: React.FC = () => {
           >
             <Smartphone className="w-[18px] h-[18px]" />
           </div>
-          <div className="flex flex-col min-w-0">
+          <div className="hidden lg:flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${

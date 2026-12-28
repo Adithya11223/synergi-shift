@@ -209,7 +209,7 @@ export const ConnectScreen: React.FC = () => {
   const [showQrOverride, setShowQrOverride] = useState(false);
 
   return (
-    <div className="flex flex-col gap-7 max-w-6xl w-full">
+    <div className="flex flex-col gap-7 max-w-6xl w-full mx-auto">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex flex-col gap-0.5">
           <h1 className="font-headline text-headline-lg text-on-surface">Home</h1>

@@ -40,7 +40,7 @@ export const SettingsScreen: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-6 max-w-3xl w-full">
+    <div className="flex flex-col gap-6 max-w-3xl w-full mx-auto">
       <header className="flex flex-col gap-0.5">
         <h1 className="font-headline text-headline-lg text-on-surface">Settings</h1>
         <p className="font-body text-body-md text-on-surface-variant">
