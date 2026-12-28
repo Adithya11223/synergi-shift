@@ -28,6 +28,23 @@ class SynergiNotificationListener : NotificationListenerService() {
     companion object {
         private val replyActions = ConcurrentHashMap<String, ReplyHandle>()
         private val recentDedup = ConcurrentHashMap<String, Long>()
+        @Volatile var latestCallerName: String? = null
+        @Volatile var latestCallerNumber: String? = null
+        @Volatile private var callAnswerAction: Notification.Action? = null
+        @Volatile private var callDeclineAction: Notification.Action? = null
+        @Volatile private var activeCallKey: String? = null
+
+        fun triggerCallAnswer(): Boolean = runCatching {
+            val act = callAnswerAction ?: return false
+            act.actionIntent.send()
+            true
+        }.getOrDefault(false)
+
+        fun triggerCallDecline(): Boolean = runCatching {
+            val act = callDeclineAction ?: return false
+            act.actionIntent.send()
+            true
+        }.getOrDefault(false)
 
         fun sendDirectReply(ctx: Context, notifKey: String, replyText: String): Boolean {
             if (notifKey.isBlank() || replyText.isBlank()) return false
@@ -57,12 +74,39 @@ class SynergiNotificationListener : NotificationListenerService() {
         val n = sbn.notification ?: return
         // Skip group summary duplicates and noisy background foreground-service indicators
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
-        if (n.category == Notification.CATEGORY_SERVICE || n.category == Notification.CATEGORY_TRANSPORT) return
 
         val extras = n.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
         val text = (if (bigText.isNotEmpty()) bigText else extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty())
+
+        // Detect live incoming/active call notifications (carrier + dialer + WhatsApp/VoIP calls)
+        if (n.category == Notification.CATEGORY_CALL) {
+            latestCallerName = title.ifBlank { "Incoming Call" }
+            latestCallerNumber = text
+            activeCallKey = sbn.key
+            callAnswerAction = null
+            callDeclineAction = null
+            n.actions?.forEach { act ->
+                val label = act.title?.toString()?.lowercase().orEmpty()
+                if (label.contains("answer") || label.contains("accept") || label.contains("pick")) {
+                    callAnswerAction = act
+                } else if (label.contains("decline") || label.contains("hang") || label.contains("reject") || label.contains("end")) {
+                    callDeclineAction = act
+                }
+            }
+            val lowerText = text.lowercase()
+            val callState = when {
+                callAnswerAction != null || lowerText.contains("incoming") || lowerText.contains("ringing") -> "ringing"
+                else -> "active"
+            }
+            scope.launch {
+                SynergiApi.sendCallState(host, token, callState, latestCallerName ?: "Incoming Call", text, SessionStore.getDeviceName(this@SynergiNotificationListener))
+            }
+            return
+        }
+
+        if (n.category == Notification.CATEGORY_SERVICE || n.category == Notification.CATEGORY_TRANSPORT) return
         if (title.isEmpty() && text.isEmpty()) return
 
         // Skip noisy OS screen-recording indicator notifications for our own mirror session
@@ -117,6 +161,20 @@ class SynergiNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         replyActions.remove(sbn.key)
+        if (sbn.key == activeCallKey) {
+            activeCallKey = null
+            callAnswerAction = null
+            callDeclineAction = null
+            latestCallerName = null
+            latestCallerNumber = null
+            val token = SessionStore.getToken(this)
+            val host = SessionStore.getHostUrl(this)
+            if (!token.isNullOrBlank() && host.isNotBlank()) {
+                scope.launch {
+                    SynergiApi.sendCallState(host, token, "idle", "", "", SessionStore.getDeviceName(this@SynergiNotificationListener))
+                }
+            }
+        }
     }
 
     private fun findReplyAction(notification: Notification): Pair<Notification.Action, RemoteInput>? {

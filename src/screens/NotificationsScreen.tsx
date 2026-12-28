@@ -62,6 +62,11 @@ export const NotificationsScreen: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
         {/* Notification Stream */}
         <section className="lg:col-span-8 flex flex-col gap-gutter-md">
+          <div className="px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/65 text-[12.5px] text-on-surface-variant flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              Notifications received on your unlocked phone appear here live. If no notifications arrive, check and turn on notifications for <strong className="text-on-surface">SYNERGi Shift</strong> in your phone &amp; computer System Settings.
+            </span>
+          </div>
           {visible.length === 0 ? (
             <div className="glass-panel border border-dashed border-outline-variant rounded-xl p-12 text-center text-on-surface-variant flex flex-col items-center gap-3">
               <span className="font-headline text-title-md text-on-surface">No notifications yet</span>
@@ -121,7 +126,7 @@ export const NotificationsScreen: React.FC = () => {
                 )}
 
                 {notif.canReply ? (
-                  <div className="flex items-center gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm flex-wrap sm:flex-nowrap">
                     <input
                       type="text"
                       value={replies[notif.id] ?? ''}
@@ -133,8 +138,15 @@ export const NotificationsScreen: React.FC = () => {
                         }
                       }}
                       placeholder="Reply from Laptop..."
-                      className="flex-1 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant focus:border-primary focus:outline-none font-body text-body-md text-on-surface placeholder:text-on-surface-variant"
+                      className="flex-1 min-w-[160px] px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant focus:border-primary focus:outline-none font-body text-body-md text-on-surface placeholder:text-on-surface-variant"
                     />
+                    <button
+                      type="button"
+                      onClick={() => navigate('mirror')}
+                      className="px-3.5 py-2 rounded-full bg-surface-container-low border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface transition-colors whitespace-nowrap"
+                    >
+                      Mirror
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -151,10 +163,13 @@ export const NotificationsScreen: React.FC = () => {
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => pushToast(`Opened "${notif.title}" on ${activeDevice?.name ?? 'phone'}`, 'info')}
+                      onClick={() => {
+                        pushToast(`Opening Mirror to operate "${notif.title}"`, 'info');
+                        navigate('mirror');
+                      }}
                       className="px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant hover:border-primary font-label text-label-sm text-on-surface"
                     >
-                      Open on Phone
+                      View in Mirror
                     </button>
                     <button
                       type="button"

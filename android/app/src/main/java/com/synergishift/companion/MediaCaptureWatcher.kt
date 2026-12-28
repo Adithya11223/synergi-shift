@@ -135,8 +135,8 @@ class MediaCaptureWatcher(
                     seenIds.add(id)
 
                     val addedSec = if (dateIdx >= 0) c.getLong(dateIdx) else 0L
-                    // Only fire for freshly created images (within last 25 seconds)
-                    if (addedSec > 0 && nowSec - addedSec > 25) continue
+                    // Only fire for freshly created images (within last 45 seconds for HDR camera shots)
+                    if (addedSec > 0 && nowSec - addedSec > 45) continue
 
                     val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else "image_$id.jpg"
                     val sizeBytes = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L

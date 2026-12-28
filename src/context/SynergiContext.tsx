@@ -183,11 +183,29 @@ interface SynergiContextValue {
   liveTransfer: LiveTransferProgress | null;
   mediaPopup: MediaPopupItem | null;
   dismissMediaPopup: () => void;
+  callState: CallHandoffState | null;
+  sendCallAction: (action: 'answer' | 'hangup') => Promise<void>;
+  syncWebcamConfig: (patch: {
+    camera?: 'front' | 'back';
+    orientation?: 'auto' | 'portrait' | 'landscape';
+    resolution?: 480 | 720 | 1080;
+    fps?: 30 | 60;
+    bitrate?: 'low' | 'medium' | 'high';
+    mirror?: boolean;
+  }) => Promise<void>;
   mirrorStatus: MirrorStatusAck | null;
   availableUpdate: AvailableUpdate | null;
   checkingUpdate: boolean;
   checkForUpdates: (manual?: boolean) => Promise<void>;
   dismissUpdateBanner: () => void;
+}
+
+export interface CallHandoffState {
+  state: 'ringing' | 'active' | 'idle';
+  caller: string;
+  number: string;
+  deviceName: string;
+  timestamp: number;
 }
 
 export interface MirrorStatusAck {
@@ -287,6 +305,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   });
   const [liveTransfer, setLiveTransfer] = useState<LiveTransferProgress | null>(null);
   const [mediaPopup, setMediaPopup] = useState<MediaPopupItem | null>(null);
+  const [callState, setCallState] = useState<CallHandoffState | null>(null);
+  const noteSyncTimerRef = useRef<number | null>(null);
   const dismissMediaPopup = useCallback(() => setMediaPopup(null), []);
   const [mirrorStatus, setMirrorStatus] = useState<MirrorStatusAck | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
@@ -300,7 +320,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.5.8',
+    version: '2.6.0',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -578,18 +598,49 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ...prev,
         ]);
         pushToast(`Received ${event.payload.name} from phone`, 'success');
+      } else if (event.type === 'call-state' && event.payload) {
+        const st = event.payload.state;
+        if (st === 'idle') {
+          setCallState(null);
+        } else {
+          setCallState({
+            state: st === 'active' ? 'active' : 'ringing',
+            caller: String(event.payload.caller || 'Incoming Call'),
+            number: String(event.payload.number || ''),
+            deviceName: String(event.payload.deviceName || 'Android Phone'),
+            timestamp: Number(event.payload.timestamp || Date.now()),
+          });
+        }
       } else if (event.type === 'note' && event.payload?.title) {
-        const note: SyncedNote = {
-          id: `n-${Date.now()}`,
-          title: event.payload.title,
-          body: event.payload.body || '',
-          updatedLabel: 'Just now',
-          updatedAt: Date.now(),
-          attachments: [],
-        };
-        setNotes((prev) => [note, ...prev]);
-        setActiveNoteId(note.id);
-        pushToast(`Synced note "${note.title}" from phone`, 'success');
+        const incomingId = String(event.payload.noteId || '').trim();
+        const isSilent = Boolean(event.payload.silent);
+        setNotes((prev) => {
+          const existingIdx = incomingId ? prev.findIndex((n) => n.id === incomingId) : -1;
+          if (existingIdx >= 0) {
+            const updated = [...prev];
+            updated[existingIdx] = {
+              ...updated[existingIdx],
+              title: event.payload.title,
+              body: event.payload.body || '',
+              updatedLabel: 'Just now',
+              updatedAt: Date.now(),
+            };
+            return updated;
+          }
+          const note: SyncedNote = {
+            id: incomingId || `n-${Date.now()}`,
+            title: event.payload.title,
+            body: event.payload.body || '',
+            updatedLabel: 'Just now',
+            updatedAt: Date.now(),
+            attachments: [],
+          };
+          setActiveNoteId(note.id);
+          return [note, ...prev];
+        });
+        if (!isSilent) {
+          pushToast(`Synced note "${event.payload.title}" from phone`, 'success');
+        }
       }
     },
     [pushToast, systemInfo.serverPort]
@@ -1276,11 +1327,102 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pushToast('Created new synced note', 'success');
   }, [pushToast]);
 
-  const updateNote = useCallback((id: string, patch: Partial<Pick<SyncedNote, 'title' | 'body'>>) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, ...patch, updatedLabel: 'Just now', updatedAt: Date.now() } : n))
-    );
-  }, []);
+  const updateNote = useCallback(
+    (id: string, patch: Partial<Pick<SyncedNote, 'title' | 'body'>>) => {
+      let latestTitle = '';
+      let latestBody = '';
+      setNotes((prev) =>
+        prev.map((n) => {
+          if (n.id !== id) return n;
+          const next = { ...n, ...patch, updatedLabel: 'Just now', updatedAt: Date.now() };
+          latestTitle = next.title;
+          latestBody = next.body;
+          return next;
+        })
+      );
+      if (noteSyncTimerRef.current) window.clearTimeout(noteSyncTimerRef.current);
+      noteSyncTimerRef.current = window.setTimeout(() => {
+        if (!latestTitle.trim() && !latestBody.trim()) return;
+        const port = systemInfo.serverPort || 47820;
+        void fetch(`http://127.0.0.1:${port}/api/push`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            type: 'note',
+            payload: { noteId: id, title: latestTitle || 'Untitled Note', body: latestBody, silent: true },
+          }),
+        }).catch(() => {});
+      }, 500);
+    },
+    [systemInfo.serverPort]
+  );
+
+  const sendCallAction = useCallback(
+    async (action: 'answer' | 'hangup') => {
+      const port = systemInfo.serverPort || 47820;
+      try {
+        await fetch(`http://127.0.0.1:${port}/api/call-action`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action }),
+        });
+        if (action === 'hangup') setCallState(null);
+        else {
+          setCallState((prev) => (prev ? { ...prev, state: 'active' } : null));
+        }
+      } catch {
+        pushToast('Could not reach phone for call control.', 'error');
+      }
+    },
+    [systemInfo.serverPort, pushToast]
+  );
+
+  const syncWebcamConfig = useCallback(
+    async (patch: {
+      camera?: 'front' | 'back';
+      orientation?: 'auto' | 'portrait' | 'landscape';
+      resolution?: 480 | 720 | 1080;
+      fps?: 30 | 60;
+      bitrate?: 'low' | 'medium' | 'high';
+      mirror?: boolean;
+    }) => {
+      const nextCamera = patch.camera ?? (settings.webcamLens === 'front' ? 'front' : 'back');
+      const nextOrientation = patch.orientation ?? settings.webcamOrientation ?? 'landscape';
+      const nextResolution = patch.resolution ?? settings.webcamResolution ?? 720;
+      const nextFps = patch.fps ?? settings.webcamFps ?? 30;
+      const nextBitrate = patch.bitrate ?? settings.webcamBitrate ?? 'medium';
+      const nextMirror = patch.mirror ?? settings.webcamMirror ?? false;
+
+      setSettings((prev) => ({
+        ...prev,
+        webcamLens: nextCamera === 'front' ? 'front' : '50mp',
+        webcamOrientation: nextOrientation,
+        webcamResolution: nextResolution,
+        webcamFps: nextFps,
+        webcamBitrate: nextBitrate,
+        webcamMirror: nextMirror,
+      }));
+
+      const port = systemInfo.serverPort || 47820;
+      try {
+        await fetch(`http://127.0.0.1:${port}/api/webcam/config`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            camera: nextCamera,
+            orientation: nextOrientation,
+            resolution: nextResolution,
+            fps: nextFps,
+            bitrate: nextBitrate,
+            mirror: nextMirror,
+          }),
+        });
+      } catch {
+        // silent fallback if offline
+      }
+    },
+    [settings, systemInfo.serverPort]
+  );
 
   const deleteNote = useCallback(
     (id: string) => {
@@ -1345,7 +1487,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const sendNoteToPhone = useCallback(
     async (note: SyncedNote) => {
       await copyTextToClipboard(`${note.title}\n\n${note.body}`, 'Note copied & pushed to phone');
-      await pushToPhone('note', { title: note.title, body: note.body });
+      await pushToPhone('note', { noteId: note.id, title: note.title, body: note.body, silent: false });
     },
     [copyTextToClipboard, pushToPhone]
   );
@@ -1643,6 +1785,9 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     liveTransfer,
     mediaPopup,
     dismissMediaPopup,
+    callState,
+    sendCallAction,
+    syncWebcamConfig,
     mirrorStatus,
     availableUpdate,
     checkingUpdate,

@@ -132,6 +132,11 @@ export interface AppSettings {
   mirrorAudioOutput: 'laptop' | 'phone' | 'both';
   pinMirrorOnTop: boolean;
   webcamLens: '50mp' | 'wide' | 'front';
+  webcamOrientation?: 'auto' | 'portrait' | 'landscape';
+  webcamResolution?: 480 | 720 | 1080;
+  webcamFps?: 30 | 60;
+  webcamBitrate?: 'low' | 'medium' | 'high';
+  webcamMirror?: boolean;
   webcamMic: 'phone' | 'laptop';
   webcamAutoFrame: boolean;
   webcamBlur: boolean;

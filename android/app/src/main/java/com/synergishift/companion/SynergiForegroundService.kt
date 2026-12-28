@@ -66,6 +66,7 @@ class SynergiForegroundService : Service() {
     private var batteryJob: Job? = null
     private var fileServer: PhoneFileServer? = null
     private var mediaWatcher: MediaCaptureWatcher? = null
+    private var callManager: SynergiCallManager? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -184,6 +185,9 @@ class SynergiForegroundService : Service() {
         }
         if (mediaWatcher == null) {
             mediaWatcher = MediaCaptureWatcher(this, scope).also { it.start() }
+        }
+        if (callManager == null) {
+            callManager = SynergiCallManager(this, scope).also { it.start() }
         }
         acquireKeepAliveLocks()
         registerNetworkCallback()
@@ -326,7 +330,35 @@ class SynergiForegroundService : Service() {
             "note" -> {
                 val title = payload.optString("title", "Note from PC")
                 val body = payload.optString("body")
-                notifyUser(title, body.take(100))
+                val silent = payload.optBoolean("silent", false)
+                if (!silent) {
+                    notifyUser(title, body.take(100))
+                }
+            }
+            "webcam-config" -> {
+                val prev = WebcamConfigState.config.value
+                WebcamConfigState.update(
+                    WebcamConfig(
+                        camera = if (payload.optString("camera", prev.camera) == "front") "front" else "back",
+                        orientation = payload.optString("orientation", prev.orientation).takeIf { it in listOf("auto", "portrait", "landscape") } ?: prev.orientation,
+                        resolution = payload.optInt("resolution", prev.resolution).takeIf { it in listOf(480, 720, 1080) } ?: prev.resolution,
+                        fps = if (payload.optInt("fps", prev.fps) == 60) 60 else 30,
+                        bitrate = payload.optString("bitrate", prev.bitrate).takeIf { it in listOf("low", "medium", "high") } ?: prev.bitrate,
+                        mirror = payload.optBoolean("mirror", prev.mirror),
+                    )
+                )
+            }
+            "call-action" -> {
+                val act = payload.optString("action")
+                withContext(Dispatchers.Main) {
+                    if (act == "answer") {
+                        val ok = SynergiCallManager.answerCall(this@SynergiForegroundService)
+                        if (!ok) notifyUser("Call Handoff", "Please answer the call on your phone (grant Phone permission to answer from PC).")
+                    } else if (act == "hangup") {
+                        val ok = SynergiCallManager.endCall(this@SynergiForegroundService)
+                        if (!ok) notifyUser("Call Handoff", "Please end the call on your phone.")
+                    }
+                }
             }
             "reply" -> {
                 val text = payload.optString("text").trim()
@@ -466,6 +498,8 @@ class SynergiForegroundService : Service() {
         unregisterNetworkCallback()
         releaseKeepAliveLocks()
         batteryJob?.cancel()
+        callManager?.stop()
+        callManager = null
         mediaWatcher?.stop()
         mediaWatcher = null
         fileServer?.stop()

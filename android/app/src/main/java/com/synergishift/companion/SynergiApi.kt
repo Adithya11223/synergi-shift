@@ -165,8 +165,44 @@ object SynergiApi {
     suspend fun sendClipboard(baseUrl: String, token: String, content: String): ApiResult =
         postJson(baseUrl, "/api/clipboard", JSONObject().put("content", content), token)
 
-    suspend fun sendNote(baseUrl: String, token: String, title: String, body: String): ApiResult =
-        postJson(baseUrl, "/api/note", JSONObject().put("title", title).put("body", body), token)
+    suspend fun sendNote(
+        baseUrl: String,
+        token: String,
+        title: String,
+        body: String,
+        noteId: String = "",
+        silent: Boolean = false,
+    ): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/note",
+            JSONObject()
+                .put("title", title)
+                .put("body", body)
+                .put("noteId", noteId)
+                .put("silent", silent),
+            token,
+        )
+
+    suspend fun sendCallState(
+        baseUrl: String,
+        token: String,
+        state: String,
+        caller: String,
+        number: String,
+        deviceName: String,
+    ): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/call-state",
+            JSONObject()
+                .put("state", state)
+                .put("caller", caller)
+                .put("number", number)
+                .put("deviceName", deviceName),
+            token,
+            readTimeoutMs = 4000,
+        )
 
     suspend fun sendNotification(
         baseUrl: String,

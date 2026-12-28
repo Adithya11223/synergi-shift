@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.5.8',
+      version: '2.6.0',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1158,6 +1158,51 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         const delivered = pushToPhones({ type: body.type || 'info', payload: body.payload || {} });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, delivered }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/webcam/config') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const payload = {
+          camera: body.camera === 'front' ? 'front' : 'back',
+          orientation: ['auto', 'portrait', 'landscape'].includes(body.orientation) ? body.orientation : 'landscape',
+          resolution: [480, 720, 1080].includes(Number(body.resolution)) ? Number(body.resolution) : 720,
+          fps: Number(body.fps) === 60 ? 60 : 30,
+          bitrate: ['low', 'medium', 'high'].includes(body.bitrate) ? body.bitrate : 'medium',
+          mirror: Boolean(body.mirror),
+        };
+        const delivered = pushToPhones({ type: 'webcam-config', payload });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, delivered, config: payload }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/call-action') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const action = body.action === 'answer' ? 'answer' : 'hangup';
+        const delivered = pushToPhones({ type: 'call-action', payload: { action } });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, delivered, action }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
@@ -1547,7 +1592,32 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         }
         broadcastDesktop({
           type: 'note',
-          payload: { title, body: String(body.body || '') },
+          payload: {
+            noteId: String(body.noteId || ''),
+            title,
+            body: String(body.body || ''),
+            updatedAt: Number(body.updatedAt || Date.now()),
+            silent: Boolean(body.silent),
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/call-state') {
+        const body = await readBodyJson(req);
+        const dev = validTokens.get(token);
+        const state = ['ringing', 'active', 'idle'].includes(body.state) ? body.state : 'idle';
+        broadcastDesktop({
+          type: 'call-state',
+          payload: {
+            state,
+            caller: String(body.caller || '').trim() || 'Unknown caller',
+            number: String(body.number || '').trim(),
+            deviceName: String(body.deviceName || dev?.deviceName || 'Android Phone'),
+            timestamp: Date.now(),
+          },
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));

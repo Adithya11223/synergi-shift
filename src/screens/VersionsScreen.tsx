@@ -26,10 +26,22 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.6.0',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.0',
+    latest: true,
+    highlights: [
+      'Full Camera Sharing (Phone as Webcam): Front/Back camera, Orientation (Auto/Portrait/Landscape), 480p / 720p / 1080p resolution, 30 / 60 FPS frame rate, Low / Medium / High bitrate & Picture Mirroring synced live with Android',
+      'Call Handoff popup on desktop: incoming & active phone calls sync live with caller name/number and Answer / Hang up controls',
+      'Notifications Handoff upgrade: direct View in Mirror button + System Settings tip when notifications are missing',
+      'Image Handoff expanded window (45s) for HDR camera shots alongside instant screenshots with Copy & Save',
+      'Continuous two-way Notes sync: live debounced updates across laptop and phone without creating duplicates',
+    ],
+  },
+  {
     version: '2.5.8',
     date: 'Dec 29, 2026',
     tag: 'v2.5.8',
-    latest: true,
     highlights: [
       'Fixes 30-second screen-off disconnect on Android (WakeLock + Wi-Fi Low-Latency Lock + ConnectivityManager auto-reconnect)',
       'Silent session reconnect on brief Wi-Fi drops or laptop restarts without losing pairing',
