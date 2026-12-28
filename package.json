@@ -66,6 +66,7 @@
         }
       ],
       "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
       "artifactName": "SynergiShift-${version}-win-${arch}-${target}.${ext}"
     },
     "nsis": {

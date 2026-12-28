@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           $log = "eb-build.log"
-          npx electron-builder --win nsis portable --x64 -c.win.signAndEditExecutable=false --publish never 2>&1 | Tee-Object -FilePath $log
+          npx electron-builder --win nsis portable --x64 --publish never 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) {
             $tail = (Get-Content $log -Tail 30) -join " | "
             Write-Host "::error::$tail"
