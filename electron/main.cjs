@@ -246,6 +246,62 @@ function registerIpc() {
     return { ok: true, removed: lanServer ? lanServer.forgetDevice(idOrName) : false };
   });
 
+  // Pre-cache phone file for instant native OS drag-out (Finder / Explorer / Desktop / WhatsApp)
+  const dragCacheDir = path.join(os.tmpdir(), 'synergi-shift-drag');
+  const dragCacheMap = new Map();
+
+  async function downloadPhoneFileToCache(item) {
+    if (!item || !item.name) return null;
+    const key = `${item.uriId || 0}:${item.type || ''}:${item.path || ''}:${item.name}`;
+    const existing = dragCacheMap.get(key);
+    if (existing && fs.existsSync(existing)) return existing;
+
+    fs.mkdirSync(dragCacheDir, { recursive: true });
+    const safeName = path.basename(String(item.name)).replace(/[<>:"/\\|?*]/g, '_');
+    const targetPath = path.join(dragCacheDir, safeName);
+    const port = lanServer ? lanServer.getInfo().serverPort : 47820;
+    const qs = new URLSearchParams();
+    if (item.uriId > 0) qs.set('id', String(item.uriId));
+    if (item.type) qs.set('type', item.type);
+    if (item.path) qs.set('path', item.path);
+    qs.set('name', item.name);
+
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/phone-fs/download?${qs.toString()}`, {
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      fs.writeFileSync(targetPath, buf);
+      dragCacheMap.set(key, targetPath);
+      return targetPath;
+    } catch {
+      return null;
+    }
+  }
+
+  ipcMain.handle('synergi:prepare-drag-file', async (_evt, item) => {
+    const filePath = await downloadPhoneFileToCache(item);
+    return { ok: Boolean(filePath), filePath };
+  });
+
+  ipcMain.on('synergi:start-native-drag', (evt, item) => {
+    const key = `${item?.uriId || 0}:${item?.type || ''}:${item?.path || ''}:${item?.name || ''}`;
+    const filePath = dragCacheMap.get(key);
+    if (!filePath || !fs.existsSync(filePath)) return;
+
+    const fallbackIcon = path.join(__dirname, '..', 'build', 'tray.png');
+    let icon = nativeImage.createEmpty();
+    if (fs.existsSync(fallbackIcon)) {
+      icon = nativeImage.createFromPath(fallbackIcon).resize({ width: 32, height: 32 });
+    }
+    try {
+      evt.sender.startDrag({ file: filePath, icon });
+    } catch {
+      // Ignore if OS rejects drag
+    }
+  });
+
   ipcMain.handle('synergi:is-floating-mirror-open', () =>
     Boolean(floatingMirrorWindow && !floatingMirrorWindow.isDestroyed())
   );

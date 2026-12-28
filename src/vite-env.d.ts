@@ -30,6 +30,8 @@ export interface SynergiDesktopAPI {
   setLaunchAtLogin: (enabled: boolean) => Promise<boolean>;
   setMinimizeToTray: (enabled: boolean) => Promise<boolean>;
   forgetDevice: (idOrName: string) => Promise<{ ok: boolean; removed: boolean }>;
+  prepareDragFile: (item: { name: string; uriId: number; type: string; path: string }) => Promise<{ ok: boolean; filePath?: string | null }>;
+  startNativeDrag: (item: { name: string; uriId: number; type: string; path: string }) => void;
   openFloatingMirror: () => Promise<boolean>;
   isFloatingMirrorOpen: () => Promise<boolean>;
   resizeFloatingMirror: (width: number, height: number) => Promise<boolean>;

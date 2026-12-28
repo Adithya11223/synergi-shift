@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('synergi', {
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke('synergi:set-launch-at-login', enabled),
   setMinimizeToTray: (enabled) => ipcRenderer.invoke('synergi:set-minimize-to-tray', enabled),
   forgetDevice: (idOrName) => ipcRenderer.invoke('synergi:forget-device', idOrName),
+  prepareDragFile: (item) => ipcRenderer.invoke('synergi:prepare-drag-file', item),
+  startNativeDrag: (item) => ipcRenderer.send('synergi:start-native-drag', item),
   openFloatingMirror: () => ipcRenderer.invoke('synergi:open-floating-mirror'),
   isFloatingMirrorOpen: () => ipcRenderer.invoke('synergi:is-floating-mirror-open'),
   resizeFloatingMirror: (width, height) => ipcRenderer.invoke('synergi:resize-floating-mirror', { width, height }),

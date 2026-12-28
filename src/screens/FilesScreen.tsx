@@ -114,7 +114,25 @@ export const FilesScreen: React.FC = () => {
   const [saveDragOver, setSaveDragOver] = useState(false);
   const [draggingPhoneItem, setDraggingPhoneItem] = useState(false);
   const [savingName, setSavingName] = useState<string | null>(null);
+  const preparedKeysRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const dragKeyOf = (item: RemoteItem) => `${item.uriId || 0}:${item.type || ''}:${item.path || ''}:${item.name}`;
+
+  const prefetchForNativeDrag = (item: RemoteItem) => {
+    if (!window.synergi?.prepareDragFile || item.kind === 'folder') return;
+    if (item.sizeBytes > 40 * 1024 * 1024) return; // skip huge videos on hover prefetch
+    const k = dragKeyOf(item);
+    if (preparedKeysRef.current.has(k)) return;
+    window.synergi.prepareDragFile({
+      name: item.name,
+      uriId: item.uriId,
+      type: item.type,
+      path: item.path,
+    }).then((res) => {
+      if (res?.ok) preparedKeysRef.current.add(k);
+    }).catch(() => {});
+  };
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -260,11 +278,23 @@ export const FilesScreen: React.FC = () => {
 
   const handlePhoneItemDragStart = (e: React.DragEvent, item: RemoteItem) => {
     setDraggingPhoneItem(true);
+    const k = dragKeyOf(item);
+    // Real native OS drag-out (works straight into Desktop, Finder, Explorer, WhatsApp, Mail, Chrome!)
+    if (window.synergi?.startNativeDrag && preparedKeysRef.current.has(k)) {
+      e.preventDefault();
+      window.synergi.startNativeDrag({
+        name: item.name,
+        uriId: item.uriId,
+        type: item.type,
+        path: item.path,
+      });
+      window.setTimeout(() => setDraggingPhoneItem(false), 300);
+      return;
+    }
     const payload = selectedIds.has(item.id) && selectedIds.size > 1
       ? items.filter((i) => selectedIds.has(i.id) && i.kind !== 'folder')
       : [item];
     e.dataTransfer.setData('application/x-synergi-phone-item', JSON.stringify(payload));
-    // Also attach DownloadURL so Chromium/Electron supports natural drag-out to Desktop / Finder / Explorer!
     const url = fileStreamUrl(item);
     e.dataTransfer.setData('DownloadURL', `${item.mime || 'application/octet-stream'}:${item.name}:${url}`);
     e.dataTransfer.setData('text/plain', url);
@@ -590,6 +620,8 @@ export const FilesScreen: React.FC = () => {
                     <article
                       key={item.id}
                       draggable={item.kind !== 'folder'}
+                      onPointerEnter={() => prefetchForNativeDrag(item)}
+                      onPointerDown={() => prefetchForNativeDrag(item)}
                       onDragStart={(e) => handlePhoneItemDragStart(e, item)}
                       onDragEnd={() => {
                         setDraggingPhoneItem(false);
