@@ -116,7 +116,7 @@ export const MediaCapturePopup: React.FC = () => {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="fixed bottom-5 right-5 z-50 w-[332px] rounded-2xl glass-panel border border-primary/35 shadow-[0_22px_54px_rgba(11,28,48,0.20)] overflow-hidden flex flex-col transition-all duration-200"
+      className="fixed top-5 right-5 z-50 w-[332px] rounded-xl glass-panel border border-outline-variant/55 shadow-[0_24px_60px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col toast-enter"
     >
       {/* Top Mint / Azure Header Strip */}
       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-surface-container/90 border-b border-outline-variant/70">
@@ -131,7 +131,7 @@ export const MediaCapturePopup: React.FC = () => {
             {isScreenshot ? <Camera className="w-3 h-3" /> : <Download className="w-3 h-3" />}
             {badgeLabel}
           </span>
-          <span className="font-mono text-[11px] text-on-surface-variant truncate">
+          <span className="font-body text-[11px] text-on-surface-variant truncate">
             {mediaPopup.deviceName}
           </span>
         </div>
@@ -171,7 +171,7 @@ export const MediaCapturePopup: React.FC = () => {
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 py-2 rounded-DEFAULT bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm shadow-sm"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? 'Copied!' : 'Copy'}</span>
@@ -179,10 +179,10 @@ export const MediaCapturePopup: React.FC = () => {
           <button
             type="button"
             onClick={() => (saved ? openDownloadFolder() : handleSave())}
-            className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full border font-label text-label-sm transition-colors ${
+            className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-DEFAULT border font-label text-label-sm ${
               saved
                 ? 'bg-secondary-container border-secondary/35 text-on-secondary-container'
-                : 'bg-surface-container-high border-outline-variant hover:border-secondary text-on-surface'
+                : 'bg-surface-container-high border-outline-variant/60 hover:border-secondary text-on-surface'
             }`}
           >
             {saved ? <FolderOpen className="w-4 h-4" /> : <Download className="w-4 h-4 text-secondary" />}

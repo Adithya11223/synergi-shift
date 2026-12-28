@@ -4,163 +4,279 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SYNERGi Shift — Download for Windows, macOS &amp; Android</title>
-  <meta name="description" content="Download SYNERGi Shift v2.5.0 for Windows, macOS, and Android. Fast local Wi-Fi file transfer, clipboard sync, notes, camera streaming, and auto-fit Dynamic Island progress." />
+  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Fast direct file sharing, clipboard sync, screen mirror, and instant screenshot pop-ups." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=DM+Sans:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #E8EEF7;
-      --surface: #F2F5FB;
-      --card: rgba(255, 255, 255, 0.90);
-      --line: #C1C6D5;
-      --ink: #0B1C30;
-      --muted: #414753;
-      --pri: #0066CC;
-      --pri-d: #004E9F;
-      --sec: #006C4A;
-      --sec-bg: #82F5C1;
+      color-scheme: light;
+      --bg: #F1FBFF;
+      --surface: rgba(255, 255, 255, 0.86);
+      --surface-solid: #FFFFFF;
+      --surface-low: #E6F6FC;
+      --line: rgba(158, 182, 190, 0.55);
+      --ink: #1F363D;
+      --muted: #4C636A;
+      --pri: #1B6871;
+      --pri-d: #14525A;
+      --sec: #006D30;
+      --sec-bg: #D2F5DC;
+      --sec-ink: #00441D;
+      --shadow: 0 20px 50px rgba(27, 104, 113, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --ambient-1: rgba(169, 238, 247, 0.65);
+      --ambient-2: rgba(149, 248, 167, 0.36);
+      --ambient-3: rgba(56, 189, 248, 0.22);
+    }
+    html.dark {
+      color-scheme: dark;
+      --bg: #061013;
+      --surface: rgba(11, 29, 34, 0.82);
+      --surface-solid: #0B1D22;
+      --surface-low: #0F242B;
+      --line: rgba(156, 207, 214, 0.16);
+      --ink: #D1EAF2;
+      --muted: #97AFB7;
+      --pri: #265A60;
+      --pri-d: #1B6871;
+      --sec: #79DB8D;
+      --sec-bg: #0E4426;
+      --sec-ink: #A5F5B8;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --ambient-1: rgba(27, 104, 113, 0.36);
+      --ambient-2: rgba(0, 109, 48, 0.22);
+      --ambient-3: rgba(56, 189, 248, 0.12);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
+      font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
       color: var(--ink);
       min-height: 100vh;
+      overflow-x: hidden;
       background:
-        radial-gradient(ellipse 80% 55% at 15% 0%, rgba(0, 102, 204, 0.11), transparent 60%),
-        radial-gradient(ellipse 70% 45% at 90% 95%, rgba(130, 245, 193, 0.28), transparent 60%),
+        radial-gradient(ellipse 75% 50% at 10% 0%, var(--ambient-1), transparent 60%),
+        radial-gradient(ellipse 65% 50% at 92% 18%, var(--ambient-3), transparent 58%),
+        radial-gradient(ellipse 70% 45% at 85% 96%, var(--ambient-2), transparent 60%),
         var(--bg);
+      transition: background-color 240ms ease, color 220ms ease;
     }
+
+    /* Decorative subtle grid aura */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(27, 104, 113, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(27, 104, 113, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 78%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 78%);
+    }
+
     .nav-wrap {
       position: sticky;
       top: 0;
-      z-index: 20;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      background: rgba(242, 245, 251, 0.78);
-      border-bottom: 1px solid rgba(193, 198, 213, 0.75);
+      z-index: 30;
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
     }
     .nav {
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 14px 20px;
+      padding: 14px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
     .logo {
-      width: 38px; height: 38px; border-radius: 11px;
-      background: linear-gradient(135deg, #0066CC, #004E9F);
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, #1B6871, #0066CC);
       color: #fff; display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 17px;
-      box-shadow: 0 8px 20px rgba(0, 102, 204, 0.25);
+      box-shadow: 0 10px 22px rgba(27, 104, 113, 0.30);
     }
-    .brand-name { font-weight: 700; font-size: 17px; letter-spacing: -0.3px; }
-    .brand-sub { font-family: "Red Hat Mono", monospace; font-size: 11px; color: var(--muted); }
-    .nav-links { display: flex; align-items: center; gap: 18px; }
-    .nav-links a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; }
-    .nav-links a:hover { color: var(--pri); }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 52px 20px 64px; display: flex; flex-direction: column; gap: 48px; }
+    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: -0.3px; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); }
+    .nav-right { display: flex; align-items: center; gap: 20px; }
+    .nav-links { display: flex; align-items: center; gap: 20px; }
+    .nav-links a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; transition: color 150ms ease; }
+    .nav-links a:hover { color: var(--ink); }
+    .theme-btn {
+      height: 36px; padding: 0 13px; border-radius: 999px;
+      background: var(--surface-low); border: 1px solid var(--line);
+      color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 150ms ease;
+    }
+    .theme-btn:hover { border-color: var(--pri); transform: translateY(-1px); }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 64px 22px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 64px;
+    }
 
     /* Hero */
-    .hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 720px; margin: 0 auto; }
+    .hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; max-width: 760px; margin: 0 auto; }
     .pill {
-      display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px;
-      border-radius: 999px; background: var(--sec-bg); color: #004B32;
-      font-family: "Red Hat Mono", monospace; font-size: 12px; font-weight: 500;
-      border: 1px solid rgba(0, 108, 74, 0.25);
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 15px;
+      border-radius: 999px; background: var(--sec-bg); color: var(--sec-ink);
+      font-family: "DM Mono", monospace; font-size: 12px; font-weight: 500;
+      border: 1px solid rgba(0, 109, 48, 0.22);
+      box-shadow: 0 8px 20px rgba(0, 109, 48, 0.08);
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sec); }
-    h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -1.4px; margin: 0; font-weight: 800; }
-    h1 span { color: var(--pri); }
-    .hero p { font-size: 17px; line-height: 1.55; color: var(--muted); margin: 0; max-width: 600px; }
-    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sec); animation: pulse 2.2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.85); opacity: 0.6; } }
+    h1 {
+      font-family: "DM Sans", sans-serif;
+      font-size: clamp(38px, 5.6vw, 60px);
+      line-height: 1.04;
+      letter-spacing: -1.8px;
+      margin: 0;
+      font-weight: 800;
+    }
+    h1 span {
+      background: linear-gradient(120deg, #1B6871, #0077B6, #009B72);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    html.dark h1 span {
+      background: linear-gradient(120deg, #9CCFD6, #58C7F3, #79DB8D);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero p { font-size: 17.5px; line-height: 1.58; color: var(--muted); margin: 0; max-width: 600px; }
+    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 13px 22px; border-radius: 999px; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      padding: 13px 24px; border-radius: 999px; text-decoration: none;
       font: inherit; font-weight: 600; font-size: 14.5px; cursor: pointer;
-      border: 1px solid transparent; transition: transform 120ms ease, background 140ms ease, border-color 140ms ease;
+      border: 1px solid transparent;
+      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease;
     }
-    .btn:active { transform: scale(0.985); }
-    .btn-pri { background: var(--pri); color: #fff; box-shadow: 0 10px 24px rgba(0, 102, 204, 0.24); }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: scale(0.97); }
+    .btn-pri { background: var(--pri); color: #fff; box-shadow: 0 14px 28px rgba(27, 104, 113, 0.28); }
     .btn-pri:hover { background: var(--pri-d); }
-    .btn-sec { background: rgba(255,255,255,0.92); color: var(--ink); border-color: var(--line); }
-    .btn-sec:hover { border-color: var(--pri); color: var(--pri); }
-    .btn-mint { background: var(--sec); color: #fff; box-shadow: 0 10px 24px rgba(0, 108, 74, 0.2); }
-    .btn-mint:hover { opacity: 0.92; }
-    .mono { font-family: "Red Hat Mono", monospace; font-size: 12px; color: var(--muted); }
+    .btn-sec { background: var(--surface-solid); color: var(--ink); border-color: var(--line); }
+    .btn-sec:hover { border-color: var(--pri); }
+    .btn-mint { background: #006D30; color: #fff; box-shadow: 0 14px 28px rgba(0, 109, 48, 0.24); }
+    .btn-mint:hover { background: #005826; }
+    .mono { font-family: "DM Mono", monospace; font-size: 12px; color: var(--muted); }
 
-    /* Dynamic Island mini showcase */
+    /* Showcase Strip */
+    .showcase-row {
+      display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 8px;
+    }
     .island-demo {
-      background: #0B1C30; color: #fff; border-radius: 999px;
-      padding: 10px 18px; display: inline-flex; align-items: center; gap: 16px;
-      box-shadow: 0 18px 40px rgba(11, 28, 48, 0.22); border: 1px solid rgba(255,255,255,0.14);
-      font-family: "Red Hat Mono", monospace; font-size: 12.5px; margin-top: 4px;
+      background: #0B1D22; color: #fff; border-radius: 999px;
+      padding: 10px 20px; display: inline-flex; align-items: center; gap: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22); border: 1px solid rgba(255,255,255,0.14);
+      font-family: "DM Mono", monospace; font-size: 12.5px;
     }
-    .island-hole { width: 13px; height: 13px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px rgba(255,255,255,0.15); }
-    .island-pct { color: #82F5C1; font-weight: 600; }
+    .island-hole { width: 12px; height: 12px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px rgba(255,255,255,0.15); }
+    .island-pct { color: #79DB8D; font-weight: 500; }
 
-    /* Download cards */
-    .section-head { text-align: center; display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
-    .section-head h2 { font-size: 28px; letter-spacing: -0.6px; margin: 0; }
-    .section-head p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    /* Section Header */
+    .section-head { text-align: center; display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(26px, 3.2vw, 34px); letter-spacing: -0.8px; margin: 0; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 15px; }
 
-    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+    /* Download Cards */
+    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
     .card {
-      background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--line); border-radius: 22px; padding: 26px;
-      display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 16px 40px rgba(11, 28, 48, 0.06);
+      background: var(--surface);
+      backdrop-filter: blur(24px) saturate(145%);
+      -webkit-backdrop-filter: blur(24px) saturate(145%);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: var(--shadow);
+      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 180ms ease;
     }
+    .card:hover { transform: translateY(-4px); }
     .card.rec {
       border-color: var(--pri);
-      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.14), 0 20px 46px rgba(11, 28, 48, 0.1);
+      box-shadow: 0 0 0 2px rgba(27, 104, 113, 0.22), var(--shadow);
     }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .os-icon {
-      width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
-      font-size: 22px; background: var(--surface); border: 1px solid var(--line);
+      width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.08);
     }
-    .os-icon.win { background: rgba(0, 102, 204, 0.1); color: var(--pri); border-color: rgba(0, 102, 204, 0.2); }
-    .os-icon.mac { background: #0B1C30; color: #fff; border-color: #0B1C30; }
-    .os-icon.and { background: var(--sec-bg); color: #004B32; border-color: rgba(0, 108, 74, 0.25); }
-    .rec-tag { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(0, 102, 204, 0.1); color: var(--pri); display: none; }
-    .card h3 { margin: 0; font-size: 20px; letter-spacing: -0.3px; }
-    .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; color: var(--muted); }
-    .checklist li::before { content: "✓"; color: var(--sec); font-weight: 700; margin-right: 8px; }
-    .card-btns { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 6px; }
-    .card-btns .btn { width: 100%; padding: 11px 16px; font-size: 14px; }
+    .os-icon.win { background: linear-gradient(145deg, #EFF8FF, #D6ECFF); color: #0078D4; border: 1px solid rgba(0, 120, 212, 0.18); }
+    html.dark .os-icon.win { background: linear-gradient(145deg, rgba(0,120,212,0.22), rgba(0,120,212,0.10)); color: #60B8FF; border-color: rgba(96,184,255,0.25); }
+    .os-icon.mac { background: linear-gradient(145deg, #1E2A32, #090F12); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.14); }
+    .os-icon.and { background: linear-gradient(145deg, #E2FBE9, #BFF5D0); color: #0B7A3B; border: 1px solid rgba(11, 122, 59, 0.20); }
+    html.dark .os-icon.and { background: linear-gradient(145deg, rgba(61,220,132,0.24), rgba(0,109,48,0.16)); color: #3DDC84; border-color: rgba(61,220,132,0.28); }
+    .rec-tag { font-size: 11.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--sec-bg); color: var(--sec-ink); display: none; }
+    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 22px; letter-spacing: -0.4px; }
+    .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+    .checklist li { display: flex; gap: 9px; align-items: flex-start; }
+    .checklist li::before { content: "✓"; color: var(--sec); font-weight: 700; flex-shrink: 0; }
+    .card-btns { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding-top: 8px; }
+    .card-btns .btn { width: 100%; padding: 12px 18px; font-size: 14px; }
 
     /* Features */
-    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-    .feat { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
-    .feat strong { font-size: 15px; }
-    .feat p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+    .feat {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px;
+      display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow);
+      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .feat:hover { transform: translateY(-3px); }
+    .feat-icon {
+      width: 40px; height: 40px; border-radius: 12px; background: var(--surface-low);
+      color: var(--pri); display: flex; align-items: center; justify-content: center; margin-bottom: 2px;
+    }
+    html.dark .feat-icon { color: #9CCFD6; }
+    .feat strong { font-family: "DM Sans", sans-serif; font-size: 16px; }
+    .feat p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 
     /* Steps */
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-    .step { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; gap: 14px; align-items: flex-start; }
-    .step-num { width: 32px; height: 32px; border-radius: 999px; background: var(--pri); color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .step h4 { margin: 0 0 4px; font-size: 15px; }
-    .step p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+    .step {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px;
+      display: flex; gap: 14px; align-items: flex-start; box-shadow: var(--shadow);
+    }
+    .step-num {
+      width: 34px; height: 34px; border-radius: 999px; background: var(--pri); color: #fff;
+      font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 15px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .step h4 { font-family: "DM Sans", sans-serif; margin: 0 0 4px; font-size: 16px; }
+    .step p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 
-    /* Footer */
     footer {
-      border-top: 1px solid rgba(193, 198, 213, 0.8);
-      padding: 24px 20px 40px;
+      border-top: 1px solid var(--line);
+      padding: 28px 22px 44px;
       text-align: center;
       font-size: 13px;
       color: var(--muted);
     }
-    footer a { color: var(--pri); text-decoration: none; font-weight: 600; }
+    footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
     footer a:hover { text-decoration: underline; }
-    @media (max-width: 640px) {
+
+    @media (max-width: 720px) {
       .nav-links { display: none; }
-      .wrap { padding: 36px 16px 48px; gap: 36px; }
+      .wrap { padding: 40px 16px 56px; gap: 44px; }
     }
   </style>
 </head>
@@ -168,32 +284,47 @@
   <div class="nav-wrap">
     <nav class="nav">
       <a href="#top" class="brand">
-        <div class="logo">⇄</div>
+        <div class="logo" aria-hidden="true">
+          <!-- Exact SYNERGi Shift Horizontal Arrows Logo -->
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 4l4 4-4 4"></path>
+            <path d="M4 8h16"></path>
+            <path d="M8 20l-4-4 4-4"></path>
+            <path d="M20 16H4"></path>
+          </svg>
+        </div>
         <div>
           <div class="brand-name">SYNERGi Shift</div>
-          <div class="brand-sub">Desktop &amp; Android Continuity</div>
+          <div class="brand-sub">Desktop &amp; Android Companion</div>
         </div>
       </a>
-      <div class="nav-links">
-        <a href="#downloads">Downloads</a>
-        <a href="#features">Features</a>
-        <a href="#notes">v2.5.5 Notes</a>
-        <a href="https://github.com/Adithya11223/synergi-shift/releases" target="_blank" rel="noreferrer">GitHub Releases</a>
+      <div class="nav-right">
+        <div class="nav-links">
+          <a href="#downloads">Downloads</a>
+          <a href="#features">Features</a>
+          <a href="#notes">v2.5.5 Notes</a>
+          <a href="https://github.com/Adithya11223/synergi-shift/releases" target="_blank" rel="noreferrer">Releases</a>
+        </div>
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="Switch theme">
+          <span id="themeIcon">◐</span>
+          <span id="themeLabel">Dark</span>
+        </button>
       </div>
     </nav>
   </div>
 
   <main class="wrap" id="top">
-    <!-- Hero -->
     <section class="hero">
-      <span class="pill"><span class="dot"></span>v2.5.5 Latest • Free &amp; Local Wi-Fi</span>
-      <h1>Connect Android &amp; Laptop.<br /><span>Instantly.</span></h1>
-      <p>Fast two-way file transfers, live clipboard &amp; notes sync, phone webcam streaming, and auto-fit Dynamic Island progress — straight over your local Wi-Fi with zero cloud database.</p>
+      <span class="pill"><span class="dot"></span>v2.5.5 Latest • Free &amp; Private</span>
+      <h1>Your Phone &amp; Laptop.<br /><span>One Smooth Flow.</span></h1>
+      <p>Share files, mirror your screen, sync your clipboard, and get instant screenshot Copy &amp; Save pop-ups — direct, fast, and with zero cloud storage.</p>
 
-      <div class="island-demo" aria-hidden="true">
-        <span class="island-pct">↑ 74%</span>
-        <span class="island-hole"></span>
-        <span>118 MB/s</span>
+      <div class="showcase-row" aria-hidden="true">
+        <div class="island-demo">
+          <span class="island-pct">↑ 82%</span>
+          <span class="island-hole"></span>
+          <span>124 MB/s</span>
+        </div>
       </div>
 
       <div class="hero-cta">
@@ -203,39 +334,46 @@
       <div class="mono" id="osHint">Windows 10/11 • macOS (Apple Silicon) • Android 8.0+</div>
     </section>
 
-    <!-- Download Cards -->
     <section id="downloads">
       <div class="section-head">
         <h2>Download for Your Device</h2>
-        <p>Choose your operating system below. No account or subscription required.</p>
+        <p>Pick your platform below. Simple setup, no account needed.</p>
       </div>
 
       <div class="dl-grid">
-        <!-- Windows -->
+        <!-- Windows Card with Official-Style Crisp 4-Pane SVG -->
         <article class="card" id="winCard">
           <div class="card-top">
-            <div class="os-icon win" aria-hidden="true">⊞</div>
+            <div class="os-icon win" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M2 3.5h9v8.5H2V3.5zm10.5 0H22v8.5h-9.5V3.5zM2 13.5h9V21H2v-7.5zm10.5 0H22V21h-9.5v-7.5z"/>
+              </svg>
+            </div>
             <span class="rec-tag" id="winTag">Recommended</span>
           </div>
           <div>
             <h3>Windows</h3>
-            <div class="mono">Windows 10 / 11 • 64-bit (x64) • v2.5.5</div>
+            <div class="mono">Windows 10 &amp; 11 • 64-bit • v2.5.5</div>
           </div>
           <ul class="checklist">
-            <li>Setup Wizard installer (.exe) with shortcuts</li>
-            <li>Auto-configures TCP 47820 Firewall rule</li>
-            <li>System Tray background sync &amp; OTA update alerts</li>
+            <li><span>Clean setup wizard with desktop &amp; Start shortcuts</span></li>
+            <li><span>Light &amp; Dark mode with smooth spring motion</span></li>
+            <li><span>Runs quietly in the tray with automatic update alerts</span></li>
           </ul>
           <div class="card-btns">
-            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.0/SynergiShift-2.5.5-win-x64-nsis.exe">Download .exe Installer</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.0/SynergiShift-2.5.5-win-x64-portable.exe">Portable .exe (No Install)</a>
+            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-nsis.exe">Download for Windows (.exe)</a>
+            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-portable.exe">Portable Version (No Install)</a>
           </div>
         </article>
 
-        <!-- macOS -->
+        <!-- macOS Card with Crisp Apple Silhouette SVG -->
         <article class="card" id="macCard">
           <div class="card-top">
-            <div class="os-icon mac" aria-hidden="true"></div>
+            <div class="os-icon mac" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M16.365 12.66c-.014-2.185 1.784-3.237 1.865-3.288-1.016-1.486-2.597-1.69-3.161-1.714-1.345-.136-2.625.792-3.307.792-.683 0-1.737-.772-2.854-.752-1.468.022-2.822.854-3.577 2.167-1.526 2.646-.39 6.566 1.096 8.712.727 1.05 1.592 2.23 2.728 2.188 1.095-.043 1.509-.708 2.833-.708 1.324 0 1.697.708 2.854.686 1.178-.022 1.924-1.07 2.646-2.125.834-1.22 1.178-2.401 1.198-2.462-.026-.012-2.297-.881-2.321-3.496zM14.19 6.239c.604-.731 1.01-1.749.899-2.764-.87.035-1.924.58-2.548 1.311-.56.647-1.05 1.682-.918 2.677.971.075 1.963-.493 2.567-1.224z"/>
+              </svg>
+            </div>
             <span class="rec-tag" id="macTag">Recommended</span>
           </div>
           <div>
@@ -243,30 +381,34 @@
             <div class="mono">macOS 12+ • Apple Silicon (M1–M4) • v2.5.5</div>
           </div>
           <ul class="checklist">
-            <li>Ad-hoc signed Apple Silicon desktop app</li>
-            <li>If macOS blocks first open: <code>xattr -cr "/Applications/SYNERGi Shift.app"</code></li>
-            <li>Built-in OTA update check &amp; LAN sync server</li>
+            <li><span>Native Apple Silicon desktop workspace (.dmg)</span></li>
+            <li><span>Glossy Light &amp; Dark appearance matching macOS</span></li>
+            <li><span>Built-in update notifications &amp; menu bar mode</span></li>
           </ul>
           <div class="card-btns">
-            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.0/SynergiShift-2.5.5-mac-arm64.dmg">Download for Mac (.dmg)</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/tag/v2.5.5">View SHA-256 Checksums</a>
+            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-mac-arm64.dmg">Download for Mac (.dmg)</a>
+            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/tag/v2.5.5">View Checksums</a>
           </div>
         </article>
 
-        <!-- Android -->
+        <!-- Android Card with Crisp Android Robot Head SVG -->
         <article class="card" id="andCard">
           <div class="card-top">
-            <div class="os-icon and" aria-hidden="true">◉</div>
+            <div class="os-icon and" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m11.405-5.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 9.95c-1.53-.698-3.274-1.092-5.136-1.092s-3.606.394-5.136 1.092L4.841 6.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.688 12.186.343 15.658 0 19.742h24c-.343-4.084-2.688-7.556-6.118-9.421z"/>
+              </svg>
+            </div>
             <span class="rec-tag" id="andTag">Recommended</span>
           </div>
           <div>
             <h3>Android Companion</h3>
-            <div class="mono">Android 8.0+ • QR Scanner &amp; Auto-Find • v2.5.5</div>
+            <div class="mono">Android 8.0+ • Phone Companion • v2.5.5</div>
           </div>
           <ul class="checklist">
-            <li>Built-in QR scanner &amp; Wi-Fi/Hotspot Auto-Find</li>
-            <li>Safe-area layout below Dynamic Island cutout</li>
-            <li>Auto-fit cutout pill, OTA updates &amp; notif sync</li>
+            <li><span>Matching horizontal-arrows SYNERGi Shift app icon</span></li>
+            <li><span>Live 5G/4G signal bars, battery &amp; instant screenshot pop-up</span></li>
+            <li><span>Auto-fit Dynamic Island progress &amp; quick message reply</span></li>
           </ul>
           <div class="card-btns">
             <a class="btn btn-mint" href="https://github.com/Adithya11223/synergi-shift/releases/latest/download/SynergiShift-android.apk">Download Android (.apk)</a>
@@ -276,83 +418,110 @@
       </div>
     </section>
 
-    <!-- How it works -->
     <section>
       <div class="section-head">
         <h2>Ready in 30 Seconds</h2>
-        <p>Direct local Wi-Fi link — your files never touch a third-party cloud.</p>
+        <p>Everything stays private on your own home connection.</p>
       </div>
       <div class="steps">
         <div class="step">
           <div class="step-num">1</div>
           <div>
-            <h4>Install SYNERGi Shift</h4>
-            <p>Download the Windows <code>.exe</code> or macOS <code>.dmg</code> and launch the app on your laptop.</p>
+            <h4>Install on Both Devices</h4>
+            <p>Open the desktop app on your laptop and install the companion app on your Android phone.</p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">2</div>
           <div>
             <h4>Scan the QR Code</h4>
-            <p>Connect your phone to the same Wi-Fi, scan the pairing QR code, and enter the 6-digit PIN.</p>
+            <p>Point your phone camera inside SYNERGi Shift at the code shown on Home.</p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">3</div>
           <div>
-            <h4>Shift Files &amp; Sync Live</h4>
-            <p>Drop files either way, sync clipboard &amp; notes, stream your camera, and watch live % on Dynamic Island.</p>
+            <h4>Use Them as One</h4>
+            <p>Mirror your screen, drag files either way, reply to messages, and copy screenshots instantly.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Features -->
     <section id="features">
       <div class="section-head">
-        <h2>Built for Speed &amp; Privacy</h2>
+        <h2>Crafted for Everyday Clarity</h2>
       </div>
       <div class="feat-grid">
         <div class="feat">
-          <strong>Auto-Fit Dynamic Island</strong>
-          <p>Automatically wraps the exact camera cutout on iQOO 13, Pixel 9 Pro, Galaxy S25 Ultra, OnePlus 13, Xiaomi 15, realme GT 7 Pro &amp; more.</p>
+          <div class="feat-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </div>
+          <strong>Instant Screenshot Pop-up</strong>
+          <p>Take a screenshot or download an image on your phone — a sleek top-right card appears on your laptop with Copy and Save.</p>
         </div>
         <div class="feat">
-          <strong>Two-Way LAN Transfers</strong>
-          <p>Send photos, videos, and documents straight between phone and laptop over local Wi-Fi with real-time progress and MB/s.</p>
+          <div class="feat-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+          </div>
+          <strong>Smooth Screen Mirror</strong>
+          <p>Control your phone right from your laptop with SD, HD, or FHD quality, audio routing, and floating window mode.</p>
         </div>
         <div class="feat">
-          <strong>Clipboard &amp; Synced Notes</strong>
-          <p>Instant copy/paste across devices, pinned clipboard items, note editing, phone photo insertion, and Markdown export.</p>
+          <div class="feat-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+          </div>
+          <strong>Phone File Manager</strong>
+          <p>Browse recent files, photos, videos, documents, and WhatsApp media with instant preview and multi-select download.</p>
         </div>
         <div class="feat">
-          <strong>Mirror &amp; Webcam Stream</strong>
-          <p>Stream your phone camera or screen right into the desktop workspace with snapshot capture and audio routing controls.</p>
+          <div class="feat-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </div>
+          <strong>Light &amp; Dark Themes</strong>
+          <p>Switch seamlessly between Mist Pearl Light and Oceanic Slate Dark with tactile spring animations throughout.</p>
         </div>
       </div>
     </section>
 
-    <!-- Release Notes -->
     <section id="notes" class="card">
       <div class="card-top">
         <h3 style="margin:0;">What’s New in v2.5.5</h3>
-        <span class="mono">Released Dec 29, 2026</span>
+        <span class="mono">Dec 29, 2026</span>
       </div>
       <ul class="checklist">
-        <li>Traditional native desktop redesign (Mist Pearl Light &amp; Oceanic Slate Dark themes) with glossy surfaces and spring animations</li>
-        <li>Light, Dark, and System appearance switcher right in the sidebar and Settings</li>
-        <li>Simplified, calm interface with technical clutter removed (no IP addresses, ports, or raw URLs)</li>
-        <li>Matching horizontal-arrows SYNERGi Shift launcher icon for the Android APK</li>
+        <li><span>Traditional desktop redesign with Light, Dark &amp; System themes and smooth spring animations</span></li>
+        <li><span>Sleek universal front-facing phone card on Home with filled battery bar and live 5G/4G signal bars</span></li>
+        <li><span>Instant top-right desktop pop-up for phone screenshots and image downloads with Copy &amp; Save buttons</span></li>
+        <li><span>Real horizontal-arrows SYNERGi Shift launcher icon packaged across all Android densities</span></li>
+        <li><span>Refreshed download page with crisp Windows, Apple, and Android vector logos</span></li>
       </ul>
     </section>
   </main>
 
   <footer>
-    SYNERGi Shift v2.5.5 • Source &amp; releases hosted on
+    SYNERGi Shift v2.5.5 • Released via
     <a href="https://github.com/Adithya11223/synergi-shift/releases" target="_blank" rel="noreferrer">GitHub Releases</a>
   </footer>
 
   <script>
+    const html = document.documentElement;
+    const themeBtn = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    const themeIcon = document.getElementById('themeIcon');
+    const applyTheme = (dark) => {
+      html.classList.toggle('dark', dark);
+      themeLabel.textContent = dark ? 'Light' : 'Dark';
+      themeIcon.textContent = dark ? '☀' : '☾';
+    };
+    const saved = localStorage.getItem('synergi_site_theme');
+    applyTheme(saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+    themeBtn.addEventListener('click', () => {
+      const next = !html.classList.contains('dark');
+      localStorage.setItem('synergi_site_theme', next ? 'dark' : 'light');
+      applyTheme(next);
+    });
+
     const ua = navigator.userAgent.toLowerCase();
     const primary = document.getElementById('primaryCta');
     const hint = document.getElementById('osHint');
@@ -365,13 +534,13 @@
     } else if (ua.includes('win')) {
       document.getElementById('winCard').classList.add('rec');
       document.getElementById('winTag').style.display = 'inline-block';
-      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.0/SynergiShift-2.5.5-win-x64-nsis.exe';
+      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-nsis.exe';
       primary.textContent = 'Download for Windows (.exe)';
       hint.textContent = 'Detected Windows 64-bit • v2.5.5';
     } else if (ua.includes('mac')) {
       document.getElementById('macCard').classList.add('rec');
       document.getElementById('macTag').style.display = 'inline-block';
-      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.0/SynergiShift-2.5.5-mac-arm64.dmg';
+      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-mac-arm64.dmg';
       primary.textContent = 'Download for macOS (.dmg)';
       hint.textContent = 'Detected macOS Apple Silicon • v2.5.5';
     }
