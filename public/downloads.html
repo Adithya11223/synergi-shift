@@ -109,7 +109,7 @@
     .tunnel-track {
       position: relative;
       z-index: 1;
-      height: 520vh;
+      height: 620vh;
     }
     .tunnel-sticky {
       position: sticky;
@@ -120,7 +120,76 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      perspective: 1400px;
+      perspective: 900px;
+      perspective-origin: 50% 48%;
+      transform-style: preserve-3d;
+    }
+
+    /* 3D Receding Portal Rings & Depth Grid Tunnel */
+    .depth-rings {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transform-style: preserve-3d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 0;
+    }
+    .d-ring {
+      position: absolute;
+      width: min(1160px, 92vw);
+      height: min(680px, 74svh);
+      border-radius: 42px;
+      border: 1px solid rgba(45, 212, 191, 0.22);
+      box-shadow:
+        0 0 60px rgba(45, 212, 191, 0.08),
+        inset 0 0 50px rgba(56, 189, 248, 0.05);
+      will-change: transform, opacity;
+    }
+    html.light .d-ring {
+      border-color: rgba(27, 104, 113, 0.20);
+      box-shadow: 0 0 40px rgba(27, 104, 113, 0.06);
+    }
+    .d-horizon {
+      position: absolute;
+      width: 220%;
+      height: 220%;
+      top: 52%;
+      left: -60%;
+      background-image:
+        linear-gradient(to right, rgba(45, 212, 191, 0.11) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(45, 212, 191, 0.11) 1px, transparent 1px);
+      background-size: 64px 64px;
+      transform: perspective(700px) rotateX(78deg);
+      transform-origin: center top;
+      mask-image: radial-gradient(ellipse 65% 58% at 50% 18%, black 15%, transparent 78%);
+      -webkit-mask-image: radial-gradient(ellipse 65% 58% at 50% 18%, black 15%, transparent 78%);
+      pointer-events: none;
+      opacity: 0.72;
+      will-change: background-position;
+    }
+    .z-scene {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 82px 18px 78px;
+      transform-origin: center center;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+    .z-scene .scene-head,
+    .z-scene .hero-copy {
+      will-change: transform;
+      transform-style: preserve-3d;
+    }
+    .z-scene .app-win,
+    .z-scene .capture-stage {
+      will-change: transform;
     }
 
     /* Fixed subtle chapter HUD at bottom center */
@@ -180,18 +249,6 @@
     }
 
     /* Each Z-layer zooms smoothly from small (far) → crisp 1.0 (center) → huge faded (past camera!) */
-    .z-scene {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 82px 18px 78px;
-      transform-origin: center center;
-      will-change: transform, opacity;
-      pointer-events: none;
-    }
     .z-scene.is-current { pointer-events: auto; }
 
     /* SCENE 0: HERO PORTAL */
@@ -467,6 +524,14 @@
   <!-- Z-AXIS ZOOM TUNNEL: Scroll down to zoom INTO the app, up to zoom OUT -->
   <section class="tunnel-track" id="tunnel">
     <div class="tunnel-sticky">
+      <div class="depth-rings" aria-hidden="true">
+        <div class="d-horizon" id="dHorizon"></div>
+        <div class="d-ring" data-ring="0"></div>
+        <div class="d-ring" data-ring="1"></div>
+        <div class="d-ring" data-ring="2"></div>
+        <div class="d-ring" data-ring="3"></div>
+        <div class="d-ring" data-ring="4"></div>
+      </div>
       <div class="scroll-cue" id="scrollCue">Scroll to zoom inside ↓</div>
 
       <!-- SCENE 0: HERO -->
@@ -810,6 +875,8 @@
     const beam = document.getElementById('scrollBeam');
     const track = document.getElementById('tunnel');
     const cue = document.getElementById('scrollCue');
+    const horizon = document.getElementById('dHorizon');
+    const rings = Array.from(document.querySelectorAll('.d-ring'));
     const scenes = Array.from(document.querySelectorAll('.z-scene'));
     const hudBtns = Array.from(document.querySelectorAll('.hud-btn'));
     const count = scenes.length; // 5 scenes: 0..4
@@ -822,8 +889,16 @@
     window.jumpScene = jumpScene;
 
     let smoothY = window.scrollY;
+    let mx = 0, my = 0, cmx = 0, cmy = 0;
+    window.addEventListener('pointermove', (e) => {
+      mx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 6;
+      my = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * -5;
+    }, { passive: true });
+
     function tick(ts) {
-      smoothY += (window.scrollY - smoothY) * 0.11;
+      smoothY += (window.scrollY - smoothY) * 0.09;
+      cmx += (mx - cmx) * 0.07;
+      cmy += (my - cmy) * 0.07;
       const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       beam.style.transform = `scaleX(${Math.min(1, Math.max(0, smoothY / docMax)).toFixed(4)})`;
 
@@ -832,16 +907,29 @@
       const p = Math.min(1, Math.max(0, rawProg));
       const pos = p * (count - 1); // Continuous 0.00 -> 4.00
       const nearest = Math.round(pos);
-      const breath = Math.sin(ts * 0.0014) * 0.012;
+      const breath = Math.sin(ts * 0.0014) * 0.015;
 
-      cue.style.opacity = pos < 0.25 ? '1' : '0';
+      // Infinite flying tunnel rings + receding grid floor!
+      if (horizon) {
+        const floorShift = ((smoothY * 0.45) % 64).toFixed(1);
+        horizon.style.backgroundPosition = `0px ${floorShift}px`;
+      }
+      rings.forEach((r, idx) => {
+        const phase = ((pos * 0.95) + idx / rings.length) % 1; // 0 (far) -> 1 (past camera)
+        const rz = -1900 + phase * 2450;
+        const rop = Math.sin(phase * Math.PI) * 0.72;
+        const rot = (phase - 0.5) * 6;
+        r.style.transform = `translate3d(${(cmx * phase * -1.4).toFixed(1)}px, ${(cmy * phase * -1.1).toFixed(1)}px, ${rz.toFixed(0)}px) rotateZ(${rot.toFixed(2)}deg)`;
+        r.style.opacity = rop.toFixed(3);
+      });
+
+      cue.style.opacity = pos < 0.22 ? '1' : '0';
       hudBtns.forEach((b, i) => b.classList.toggle('active', i === nearest));
 
       scenes.forEach((el, i) => {
-        // delta = 0 when perfectly centered; <0 coming from deep Z; >0 zooming past camera!
-        const d = pos - i;
+        const d = pos - i; // <0 far away in Z; 0 dead center; >0 rushing past eyes!
         const absD = Math.abs(d);
-        if (absD > 1.25) {
+        if (absD > 1.35) {
           el.style.opacity = '0';
           el.style.visibility = 'hidden';
           el.classList.remove('is-current');
@@ -850,15 +938,24 @@
         el.style.visibility = 'visible';
         el.classList.toggle('is-current', absD < 0.45);
 
-        // Smooth exponential Z-zoom curve: 0.48 (far) → 1.0 (center) → 2.05 (past user!)
-        const scale = (d < 0 ? 1 + d * 0.48 : 1 + Math.pow(d, 1.35) * 1.1) + breath;
-        const opacity = Math.max(0, 1 - Math.pow(absD / 0.85, 1.8));
-        const blurPx = absD > 0.28 ? ((absD - 0.28) * 10).toFixed(1) : '0';
-        const shiftY = (d * -26).toFixed(1);
+        // Deep dramatic 3D perspective Z-travel!
+        const z = d < 0 ? d * 1450 : d * 920;
+        const scale = (d < 0 ? Math.max(0.28, 1 + d * 0.56) : 1 + Math.pow(d, 1.25) * 1.45) + breath;
+        const opacity = Math.max(0, 1 - Math.pow(absD / 0.88, 1.7));
+        const blurPx = absD > 0.22 ? ((absD - 0.22) * 11).toFixed(1) : '0';
+        const shiftY = (d * -34).toFixed(1);
+        const tiltX = (d * 8 + cmy * 0.75).toFixed(2);
+        const tiltY = (cmx * 0.85).toFixed(2);
 
-        el.style.transform = `translate3d(0, ${shiftY}px, 0) scale(${Math.max(0.35, scale).toFixed(4)})`;
+        el.style.transform = `translate3d(0, ${shiftY}px, ${z.toFixed(0)}px) scale(${scale.toFixed(4)}) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
         el.style.opacity = opacity.toFixed(3);
         el.style.filter = blurPx === '0' ? 'none' : `blur(${blurPx}px)`;
+
+        // Inner parallax depth separation: heading floats closer than the window!
+        const head = el.querySelector('.scene-head, .hero-copy');
+        const win = el.querySelector('.app-win, .capture-stage');
+        if (head) head.style.transform = `translate3d(0, ${(d * -24).toFixed(1)}px, 75px)`;
+        if (win) win.style.transform = `translate3d(0, ${(d * 14).toFixed(1)}px, -40px) rotateX(${(-d * 4).toFixed(2)}deg)`;
       });
 
       requestAnimationFrame(tick);
