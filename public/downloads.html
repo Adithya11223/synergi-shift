@@ -2,44 +2,44 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SYNERGi Shift — Phone &amp; Laptop. One Smooth Flow.</title>
-  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Fast direct file transfer, screen mirroring, live 5G/battery sync, and instant screenshot Copy & Save pop-ups." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SYNERGi Shift — Phone &amp; Laptop. Breathing as One.</title>
+  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Smooth 3D continuity for screen mirroring, live 5G & battery sync, file transfers, and instant screenshot Copy & Save pop-ups." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=DM+Sans:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
-      --bg: #050D10;
-      --bg-2: #08151A;
-      --surface: rgba(11, 29, 35, 0.72);
-      --surface-solid: #0C2027;
-      --line: rgba(156, 207, 214, 0.14);
-      --ink: #E6F6FA;
+      --bg: #040B0E;
+      --bg-2: #071318;
+      --surface: rgba(11, 29, 36, 0.68);
+      --surface-strong: rgba(12, 34, 42, 0.88);
+      --line: rgba(156, 207, 214, 0.16);
+      --ink: #EBF8FC;
       --muted: #8FAAB3;
       --teal: #2DD4BF;
       --cyan: #38BDF8;
       --mint: #79DB8D;
       --btn-bg: #1B6871;
-      --btn-hover: #227C87;
-      --shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+      --shadow: 0 38px 96px rgba(0, 0, 0, 0.62);
+      --glare: rgba(255, 255, 255, 0.14);
     }
     html.light {
       color-scheme: light;
-      --bg: #F1FBFF;
-      --bg-2: #E4F5FB;
-      --surface: rgba(255, 255, 255, 0.80);
-      --surface-solid: #FFFFFF;
+      --bg: #EFFAFF;
+      --bg-2: #E2F4FB;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-strong: rgba(255, 255, 255, 0.94);
       --line: rgba(27, 104, 113, 0.16);
-      --ink: #13282E;
-      --muted: #4C636A;
+      --ink: #10252C;
+      --muted: #4A646B;
       --teal: #0F766E;
       --cyan: #0284C7;
       --mint: #006D30;
       --btn-bg: #1B6871;
-      --btn-hover: #14525A;
-      --shadow: 0 24px 60px rgba(27, 104, 113, 0.14);
+      --shadow: 0 28px 72px rgba(27, 104, 113, 0.16);
+      --glare: rgba(255, 255, 255, 0.55);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -48,381 +48,543 @@
       font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--ink);
-      overflow-x: hidden;
-      transition: background-color 280ms ease, color 240ms ease;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 360ms ease, color 280ms ease;
+    }
+
+    /* Living Breathing Ambient Heart (global subtle pulse) */
+    .heart-aura {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .aura-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      will-change: transform, opacity;
+    }
+    .aura-1 {
+      width: min(760px, 110vw); height: min(760px, 110vw);
+      top: -220px; left: -120px;
+      background: radial-gradient(circle, rgba(45, 212, 191, 0.24), transparent 68%);
+      animation: breatheOne 7.5s ease-in-out infinite;
+    }
+    .aura-2 {
+      width: min(680px, 100vw); height: min(680px, 100vw);
+      bottom: -240px; right: -120px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.20), transparent 68%);
+      animation: breatheTwo 9s ease-in-out infinite;
+    }
+    .aura-3 {
+      width: min(520px, 85vw); height: min(520px, 85vw);
+      top: 40%; left: 50%; transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(121, 219, 141, 0.14), transparent 68%);
+      animation: breathePulse 5.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+    @keyframes breatheOne {
+      0%, 100% { transform: scale(1) translate3d(0, 0, 0); opacity: 0.72; }
+      45% { transform: scale(1.16) translate3d(24px, 18px, 0); opacity: 1; }
+    }
+    @keyframes breatheTwo {
+      0%, 100% { transform: scale(1) translate3d(0, 0, 0); opacity: 0.65; }
+      50% { transform: scale(1.18) translate3d(-28px, -22px, 0); opacity: 0.96; }
+    }
+    @keyframes breathePulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.45; }
+      18% { transform: translate(-50%, -50%) scale(1.10); opacity: 0.85; }
+      32% { transform: translate(-50%, -50%) scale(1.01); opacity: 0.62; }
+      48% { transform: translate(-50%, -50%) scale(1.18); opacity: 0.92; }
+    }
+    @keyframes softFloat {
+      0%, 100% { transform: translate3d(0, 0px, var(--z, 0px)); }
+      50% { transform: translate3d(0, -9px, var(--z, 0px)); }
+    }
+    @keyframes sheenSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      48%, 100% { transform: translateX(240%) skewX(-22deg); }
     }
 
     /* Scroll progress beam */
     #scrollBeam {
       position: fixed;
-      top: 0;
-      left: 0;
-      height: 3px;
-      width: 100%;
-      transform-origin: left center;
-      transform: scaleX(0);
+      top: 0; left: 0; height: 3px; width: 100%;
+      transform-origin: left center; transform: scaleX(0);
       background: linear-gradient(90deg, #2DD4BF, #38BDF8, #79DB8D);
-      z-index: 60;
-      box-shadow: 0 0 14px rgba(45, 212, 191, 0.7);
+      z-index: 80;
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.75);
     }
 
     /* Sticky Glass Nav */
     .nav-wrap {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      z-index: 50;
-      backdrop-filter: blur(22px) saturate(145%);
-      -webkit-backdrop-filter: blur(22px) saturate(145%);
-      background: color-mix(in srgb, var(--bg) 74%, transparent);
+      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      background: color-mix(in srgb, var(--bg) 72%, transparent);
       border-bottom: 1px solid var(--line);
     }
     .nav {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 13px 22px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
+      max-width: 1220px; margin: 0 auto;
+      padding: 12px max(16px, env(safe-area-inset-left));
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; min-width: 0; }
     .logo {
-      width: 38px; height: 38px; border-radius: 11px;
+      width: 36px; height: 36px; border-radius: 10px;
       background: linear-gradient(135deg, #1B6871, #0066CC);
       color: #fff; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 10px 24px rgba(27, 104, 113, 0.40);
+      box-shadow: 0 8px 22px rgba(45, 212, 191, 0.34);
+      flex-shrink: 0;
     }
-    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 16.5px; letter-spacing: -0.3px; }
-    .nav-right { display: flex; align-items: center; gap: 18px; }
-    .nav-links { display: flex; align-items: center; gap: 20px; }
-    .nav-links a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; transition: color 150ms ease; }
+    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -0.3px; white-space: nowrap; }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .nav-links { display: flex; align-items: center; gap: 18px; margin-right: 6px; }
+    .nav-links a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; transition: color 180ms ease; }
     .nav-links a:hover { color: var(--ink); }
     .theme-btn {
-      height: 34px; padding: 0 12px; border-radius: 999px;
+      height: 36px; padding: 0 13px; border-radius: 999px;
       background: var(--surface); border: 1px solid var(--line);
       color: var(--ink); font: inherit; font-size: 12px; font-weight: 600;
       display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+      white-space: nowrap;
+      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 180ms ease;
+    }
+    .theme-btn:hover { transform: scale(1.04); border-color: var(--teal); }
+    .nav-dl {
+      height: 36px; padding: 0 14px; border-radius: 999px; text-decoration: none;
+      background: linear-gradient(135deg, var(--btn-bg), #0284C7);
+      color: #fff; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; white-space: nowrap;
     }
 
     /* Buttons */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-      padding: 13px 26px; border-radius: 999px; text-decoration: none;
+      min-height: 46px; padding: 12px 24px; border-radius: 999px; text-decoration: none;
       font: inherit; font-weight: 600; font-size: 14.5px; cursor: pointer;
       border: 1px solid transparent;
-      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 220ms ease;
+      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 180ms ease, border-color 180ms ease, box-shadow 240ms ease;
     }
-    .btn:hover { transform: translateY(-2px); }
-    .btn:active { transform: scale(0.97); }
+    .btn:hover { transform: translateY(-2px) scale(1.015); }
+    .btn:active { transform: scale(0.965); }
     .btn-pri {
-      background: linear-gradient(135deg, var(--btn-bg), #0284C7);
+      background: linear-gradient(135deg, #1B6871, #0284C7);
       color: #fff;
-      box-shadow: 0 14px 36px rgba(45, 212, 191, 0.28);
+      box-shadow: 0 14px 36px rgba(45, 212, 191, 0.30);
     }
-    .btn-pri:hover { filter: brightness(1.08); }
-    .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); backdrop-filter: blur(12px); }
+    .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); backdrop-filter: blur(14px); }
     .btn-ghost:hover { border-color: var(--teal); }
-    .btn-mint { background: #006D30; color: #fff; box-shadow: 0 14px 32px rgba(0, 109, 48, 0.30); }
+    .btn-mint { background: linear-gradient(135deg, #006D30, #059669); color: #fff; box-shadow: 0 14px 32px rgba(0, 109, 48, 0.30); }
 
-    /* HERO — Cinematic Full-Bleed Parallax */
-    .hero {
-      position: relative;
-      min-height: 100svh;
-      padding: 120px 22px 72px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 28px;
-      text-align: center;
-      overflow: hidden;
+    .grad {
+      background: linear-gradient(115deg, #2DD4BF 0%, #38BDF8 48%, #79DB8D 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .hero::before {
-      content: "";
-      position: absolute;
-      width: 900px; height: 900px;
-      top: -260px; left: 50%; transform: translateX(-50%);
-      background: radial-gradient(circle, rgba(45, 212, 191, 0.20) 0%, rgba(56, 189, 248, 0.08) 40%, transparent 72%);
-      filter: blur(40px);
-      pointer-events: none;
+
+    /* HERO */
+    .hero {
+      position: relative; z-index: 1;
+      min-height: 100svh;
+      padding: 104px 18px 64px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 22px; text-align: center;
     }
     .eyebrow {
-      position: relative;
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 15px; border-radius: 999px;
+      padding: 6px 14px; border-radius: 999px;
       background: rgba(121, 219, 141, 0.12);
-      border: 1px solid rgba(121, 219, 141, 0.30);
-      color: var(--mint);
-      font-family: "DM Mono", monospace; font-size: 12px;
+      border: 1px solid rgba(121, 219, 141, 0.32);
+      color: var(--mint); font-family: "DM Mono", monospace; font-size: 11.5px;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: pulse 2.1s ease-in-out infinite; }
-    @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.8); opacity: 0.5; } }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: heartbeatDot 1.9s ease-in-out infinite; }
+    @keyframes heartbeatDot {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(121, 219, 141, 0.55); }
+      25% { transform: scale(1.25); box-shadow: 0 0 0 6px rgba(121, 219, 141, 0); }
+      50% { transform: scale(1.05); }
+    }
     .hero h1 {
-      position: relative;
       font-family: "DM Sans", sans-serif;
-      font-size: clamp(42px, 7vw, 84px);
-      font-weight: 800;
-      letter-spacing: -2.8px;
-      line-height: 0.98;
-      margin: 0;
-      max-width: 980px;
-    }
-    .grad {
-      background: linear-gradient(115deg, #2DD4BF 0%, #38BDF8 50%, #79DB8D 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      font-size: clamp(36px, 6.8vw, 82px);
+      font-weight: 800; letter-spacing: -0.04em; line-height: 0.99;
+      margin: 0; max-width: 960px;
     }
     .hero p {
-      position: relative;
-      margin: 0;
-      font-size: clamp(16px, 1.8vw, 20px);
-      line-height: 1.5;
-      color: var(--muted);
-      max-width: 620px;
+      margin: 0; font-size: clamp(15px, 1.7vw, 19px); line-height: 1.54;
+      color: var(--muted); max-width: 600px;
     }
-    .hero-cta { position: relative; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: 100%; }
 
-    /* Hero parallax device frame */
     .hero-stage {
-      position: relative;
-      width: min(1060px, 100%);
-      margin-top: 12px;
-      perspective: 1400px;
+      width: min(1040px, 100%);
+      margin-top: 10px;
+      perspective: 1800px;
     }
-    .hero-visual {
+    .hero-card3d {
       position: relative;
-      border-radius: 26px;
+      border-radius: clamp(18px, 3vw, 28px);
       overflow: hidden;
-      border: 1px solid rgba(156, 207, 214, 0.22);
-      box-shadow: var(--shadow), 0 0 80px rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(156, 207, 214, 0.24);
+      box-shadow: var(--shadow), 0 0 90px rgba(45, 212, 191, 0.16);
       transform-style: preserve-3d;
       will-change: transform, opacity;
       background: #061013;
     }
-    .hero-visual img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
-
-    /* Floating live pill overlaid on hero */
-    .island-float {
-      position: absolute;
-      bottom: 22px; left: 50%;
-      transform: translateX(-50%);
-      background: rgba(6, 16, 19, 0.86);
-      backdrop-filter: blur(18px);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 999px;
-      padding: 10px 20px;
-      display: inline-flex; align-items: center; gap: 18px;
-      font-family: "DM Mono", monospace; font-size: 12.5px;
-      box-shadow: 0 20px 44px rgba(0,0,0,0.45);
-      will-change: transform;
+    .hero-card3d::after {
+      content: "";
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,0.16) 50%, transparent 65%);
+      animation: sheenSweep 6.8s ease-in-out infinite;
     }
-    .island-hole { width: 11px; height: 11px; border-radius: 50%; background: #000; ring: 1px solid rgba(255,255,255,0.2); box-shadow: 0 0 0 2px rgba(255,255,255,0.16); }
+    .hero-card3d img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
 
-    /* SCROLL-SCRUBBED PINNED STORY (Sonic Lamb style!) */
+    /* Subtle breathing status pill overlaid on hero */
+    .island-float {
+      position: absolute; bottom: 18px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 16, 19, 0.86); backdrop-filter: blur(18px);
+      color: #fff; border: 1px solid rgba(255,255,255,0.20);
+      border-radius: 999px; padding: 9px 18px;
+      display: inline-flex; align-items: center; gap: 16px;
+      font-family: "DM Mono", monospace; font-size: 12px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.48);
+      white-space: nowrap;
+    }
+    .island-hole { width: 11px; height: 11px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
+
+    /* =====================================================================
+       PINNED 3D BREATHING 4-CHAPTER STAGE (Sonic Lamb-Inspired Inertia!)
+       ===================================================================== */
     .story-track {
-      position: relative;
-      height: 360vh;
+      position: relative; z-index: 1;
+      height: 400vh;
     }
     .story-sticky {
-      position: sticky;
-      top: 0;
+      position: sticky; top: 0;
       height: 100svh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 76px 22px 24px;
-      overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      padding: 72px 20px 24px;
     }
     .story-inner {
-      width: min(1180px, 100%);
+      width: min(1220px, 100%);
       display: grid;
-      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.32fr);
-      gap: 44px;
+      grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.36fr);
+      gap: 48px;
       align-items: center;
     }
     .story-copy { display: flex; flex-direction: column; gap: 22px; }
     .chapter-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     .ch-pill {
-      padding: 6px 13px;
-      border-radius: 999px;
-      font-family: "DM Mono", monospace;
-      font-size: 11.5px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      color: var(--muted);
-      cursor: pointer;
-      transition: all 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      padding: 7px 14px; border-radius: 999px;
+      font-family: "DM Mono", monospace; font-size: 11.5px;
+      background: var(--surface); border: 1px solid var(--line);
+      color: var(--muted); cursor: pointer;
+      transition: all 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     .ch-pill.active {
       background: linear-gradient(135deg, #1B6871, #0284C7);
-      border-color: transparent;
-      color: #fff;
-      transform: scale(1.05);
-      box-shadow: 0 10px 24px rgba(45, 212, 191, 0.28);
+      border-color: transparent; color: #fff;
+      transform: scale(1.06);
+      box-shadow: 0 10px 28px rgba(45, 212, 191, 0.32);
     }
-    .chapter-text { position: relative; min-height: 180px; }
+    .progress-dots { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+    .p-track { width: 100%; max-width: 240px; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
+    .p-fill { height: 100%; width: 25%; border-radius: 999px; background: linear-gradient(90deg, #2DD4BF, #38BDF8, #79DB8D); transform-origin: left; will-change: transform; }
+
+    .chapter-text { position: relative; min-height: 196px; }
     .ch-panel {
       position: absolute; inset: 0;
       opacity: 0;
-      transform: translateY(28px);
+      transform: translate3d(0, 32px, 0) scale(0.98);
       pointer-events: none;
-      transition: opacity 380ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
       display: flex; flex-direction: column; gap: 12px;
     }
-    .ch-panel.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .ch-panel.active { opacity: 1; transform: translate3d(0, 0, 0) scale(1); pointer-events: auto; }
     .ch-panel h2 {
       font-family: "DM Sans", sans-serif;
-      font-size: clamp(30px, 3.8vw, 48px);
-      line-height: 1.04;
-      letter-spacing: -1.4px;
-      margin: 0;
+      font-size: clamp(28px, 3.8vw, 48px);
+      line-height: 1.03; letter-spacing: -0.035em; margin: 0;
     }
-    .ch-panel p { margin: 0; font-size: 16px; line-height: 1.58; color: var(--muted); }
-    .ch-stat {
-      display: inline-flex; align-items: center; gap: 10px;
-      font-family: "DM Mono", monospace; font-size: 12.5px; color: var(--teal);
-      margin-top: 6px;
-    }
+    .ch-panel p { margin: 0; font-size: clamp(14.5px, 1.3vw, 16.5px); line-height: 1.56; color: var(--muted); }
+    .ch-stat { display: inline-flex; align-items: center; gap: 8px; font-family: "DM Mono", monospace; font-size: 12px; color: var(--teal); margin-top: 4px; }
 
-    /* Pinned 3D Scroll Media Stage */
+    /* Real 3D Perspective Stage + Cursor Spotlight + Floating Depth Badges */
+    .stage-3d-wrap {
+      position: relative;
+      perspective: 1600px;
+      padding: 18px 0;
+    }
     .story-stage {
       position: relative;
       aspect-ratio: 16 / 10;
       border-radius: 26px;
-      overflow: hidden;
-      border: 1px solid rgba(156, 207, 214, 0.22);
-      background: #061013;
-      box-shadow: var(--shadow), 0 0 90px rgba(45, 212, 191, 0.14);
-      perspective: 1200px;
+      transform-style: preserve-3d;
       will-change: transform;
+    }
+    .stage-card-shell {
+      position: relative;
+      width: 100%; height: 100%;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(156, 207, 214, 0.28);
+      background: #061013;
+      box-shadow: var(--shadow), 0 0 110px rgba(45, 212, 191, 0.16);
+      animation: breatheStage 6.5s ease-in-out infinite;
+    }
+    @keyframes breatheStage {
+      0%, 100% { box-shadow: 0 38px 96px rgba(0,0,0,0.58), 0 0 54px rgba(45, 212, 191, 0.12); }
+      50% { box-shadow: 0 46px 110px rgba(0,0,0,0.64), 0 0 98px rgba(45, 212, 191, 0.28); }
+    }
+    .stage-glare {
+      position: absolute; inset: 0; pointer-events: none; z-index: 6;
+      background: radial-gradient(circle 280px at var(--mx, 50%) var(--my, 35%), var(--glare), transparent 65%);
+      opacity: 0.72;
+      transition: opacity 250ms ease;
     }
     .stage-slide {
       position: absolute; inset: 0;
       opacity: 0;
-      transform: scale(1.09);
-      transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform: scale(1.10) translateZ(-20px);
+      transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1), transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
       will-change: opacity, transform;
     }
-    .stage-slide.active { opacity: 1; transform: scale(1); }
+    .stage-slide.active { opacity: 1; transform: scale(1) translateZ(0); }
     .stage-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    /* Crop out top macOS bar & bottom dock on real Home screenshot so it looks crisp! */
+    .stage-slide img.crop-app { object-position: center 44%; transform: scale(1.06); }
 
-    /* Animated Demo Slide 4: Top-Right Copy/Save Screenshot Pop-up! */
+    /* Floating 3D Depth Satellite Chips (true translateZ pop!) */
+    .sat-layer {
+      position: absolute; inset: 0;
+      pointer-events: none;
+      transform-style: preserve-3d;
+      z-index: 10;
+    }
+    .sat-chip {
+      position: absolute;
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: var(--surface-strong);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid rgba(156, 207, 214, 0.30);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.40);
+      color: var(--ink);
+      font-family: "DM Mono", monospace;
+      font-size: 11.5px;
+      display: inline-flex; align-items: center; gap: 8px;
+      opacity: 0;
+      --z: 56px;
+      transform: translate3d(0, 24px, var(--z)) scale(0.86);
+      transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .sat-chip.show {
+      opacity: 1;
+      transform: translate3d(0, 0, var(--z)) scale(1);
+      animation: softFloat 5.2s ease-in-out infinite;
+    }
+    .sat-chip.tl { top: -16px; left: 22px; --z: 60px; }
+    .sat-chip.br { bottom: -16px; right: 22px; --z: 70px; animation-delay: -1.8s; }
+    .sat-chip .s-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); }
+    .sat-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+    .sat-bars span { width: 3px; border-radius: 1px; background: var(--mint); }
+
+    /* Animated Demo Slide 4: Top-Right Pop-up */
     .popup-demo-bg {
       width: 100%; height: 100%;
       background:
-        radial-gradient(ellipse 80% 60% at 25% 25%, rgba(45, 212, 191, 0.35), transparent 60%),
-        radial-gradient(ellipse 70% 55% at 80% 80%, rgba(56, 189, 248, 0.30), transparent 60%),
+        radial-gradient(ellipse 80% 60% at 20% 25%, rgba(45, 212, 191, 0.38), transparent 62%),
+        radial-gradient(ellipse 70% 55% at 85% 80%, rgba(56, 189, 248, 0.34), transparent 60%),
         #07151A;
       position: relative;
-      display: flex; align-items: center; justify-content: center;
-      padding: 24px;
     }
     .mock-popup {
-      position: absolute;
-      top: 24px; right: 24px;
-      width: min(300px, calc(100% - 48px));
+      position: absolute; top: 22px; right: 22px;
+      width: min(296px, calc(100% - 44px));
       border-radius: 18px;
-      background: rgba(11, 29, 34, 0.90);
-      backdrop-filter: blur(20px);
-      border: 1px solid rgba(156, 207, 214, 0.25);
-      box-shadow: 0 24px 56px rgba(0,0,0,0.55);
+      background: rgba(11, 29, 34, 0.92); backdrop-filter: blur(22px);
+      border: 1px solid rgba(156, 207, 214, 0.28);
+      box-shadow: 0 28px 64px rgba(0,0,0,0.55);
       overflow: hidden;
-      transform: translateY(-20px) scale(0.95);
-      transition: transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform: translate3d(24px, -24px, 40px) scale(0.92);
+      transition: transform 720ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .stage-slide.active .mock-popup { transform: translateY(0) scale(1); }
+    .stage-slide.active .mock-popup { transform: translate3d(0, 0, 40px) scale(1); }
     .mp-head { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #97AFB7; border-bottom: 1px solid rgba(255,255,255,0.08); }
     .mp-badge { background: rgba(121, 219, 141, 0.16); color: #79DB8D; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
-    .mp-thumb { margin: 10px; height: 116px; border-radius: 11px; background: linear-gradient(135deg, #0D474D, #0284C7, #79DB8D); display: flex; align-items: center; justify-content: center; font-family: "DM Sans", sans-serif; font-weight: 700; color: rgba(255,255,255,0.92); letter-spacing: -0.3px; }
+    .mp-thumb { margin: 10px; height: 110px; border-radius: 11px; background: linear-gradient(135deg, #0D474D, #0284C7, #79DB8D); display: flex; align-items: center; justify-content: center; font-family: "DM Sans", sans-serif; font-weight: 700; color: #fff; font-size: 14px; }
     .mp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 12px; }
     .mp-btn { text-align: center; padding: 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: #1B6871; color: #fff; }
-    .mp-btn.alt { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); }
-    .popup-caption { font-family: "DM Sans", sans-serif; font-size: clamp(18px, 2vw, 24px); color: rgba(255,255,255,0.75); max-width: 280px; text-align: left; position: absolute; left: 28px; bottom: 28px; }
+    .mp-btn.alt { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); }
+    .popup-caption { font-family: "DM Sans", sans-serif; font-size: clamp(16px, 1.8vw, 22px); color: rgba(255,255,255,0.82); max-width: 260px; position: absolute; left: 26px; bottom: 26px; line-height: 1.3; }
 
-    /* Regular Sections + Scroll Reveal */
-    .section { max-width: 1180px; margin: 0 auto; padding: 88px 22px; }
+    /* Regular Sections + Reversible Scroll Reveals */
+    .section { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; padding: 84px 20px; }
     .section-head { text-align: center; display: flex; flex-direction: column; gap: 10px; margin-bottom: 42px; }
-    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(30px, 4vw, 48px); letter-spacing: -1.4px; margin: 0; }
-    .section-head p { margin: 0; color: var(--muted); font-size: 16px; max-width: 580px; align-self: center; }
+    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(28px, 4.2vw, 50px); letter-spacing: -0.035em; margin: 0; line-height: 1.05; }
+    .section-head p { margin: 0; color: var(--muted); font-size: clamp(14.5px, 1.4vw, 16.5px); max-width: 580px; align-self: center; }
 
     .reveal {
       opacity: 0;
-      transform: translateY(34px) scale(0.975);
-      transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translate3d(0, 38px, 0) scale(0.96);
+      transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
       will-change: opacity, transform;
     }
-    .reveal.in { opacity: 1; transform: translateY(0) scale(1); }
+    .reveal.in { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 
-    /* Download Cards */
-    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
-    .card {
+    /* 3D Sample Pages Showcase (Desktop + Mobile Trio!) */
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 22px;
+      perspective: 1400px;
+    }
+    .sample-card {
       background: var(--surface);
-      backdrop-filter: blur(24px) saturate(145%);
-      -webkit-backdrop-filter: blur(24px) saturate(145%);
+      backdrop-filter: blur(22px);
       border: 1px solid var(--line);
       border-radius: 26px;
-      padding: 30px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+      padding: 20px;
       box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 14px;
+      transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease;
     }
+    .sample-card:hover { transform: translateY(-8px) rotateX(2deg); border-color: var(--teal); }
+    .sample-label { font-family: "DM Mono", monospace; font-size: 11px; color: var(--teal); }
+    .sample-card h3 { font-family: "DM Sans", sans-serif; font-size: 19px; margin: 0; }
+    .sample-card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.48; }
+
+    /* Pure-CSS 3D Mini Mobile Screens inside Sample Cards */
+    .mini-phone-stage {
+      height: 220px; border-radius: 18px;
+      background: radial-gradient(circle at 50% 35%, rgba(45, 212, 191, 0.24), transparent 68%), #071419;
+      display: flex; align-items: center; justify-content: center; gap: 14px;
+      overflow: hidden; position: relative; padding: 14px;
+    }
+    .m-phone {
+      width: 92px; height: 184px; border-radius: 20px;
+      background: linear-gradient(180deg, #354751, #111A20);
+      padding: 3px;
+      box-shadow: 0 20px 36px rgba(0,0,0,0.48);
+      animation: softFloat 5.6s ease-in-out infinite;
+    }
+    .m-phone.tilt-l { transform: rotate(-7deg) translateY(8px); animation-delay: -1.4s; }
+    .m-phone.tilt-r { transform: rotate(7deg) translateY(8px); animation-delay: -2.8s; }
+    .m-screen {
+      width: 100%; height: 100%; border-radius: 17px;
+      padding: 9px 7px; display: flex; flex-direction: column; justify-content: space-between;
+      background: linear-gradient(160deg, #09262C, #061318);
+      color: #fff; font-size: 7.5px; position: relative; overflow: hidden;
+    }
+    .m-screen.light-s { background: linear-gradient(160deg, #F1FBFF, #DEF1F8); color: #1F363D; }
+    .m-notch { width: 28px; height: 7px; border-radius: 99px; background: #000; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 4.5px; color: #79DB8D; }
+    .m-pill-bar { width: 46%; height: 3px; border-radius: 99px; background: currentColor; opacity: 0.4; margin: 0 auto; }
+    .m-card-row { border-radius: 7px; background: rgba(255,255,255,0.10); padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+    .m-screen.light-s .m-card-row { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .m-line { height: 4px; border-radius: 99px; background: currentColor; opacity: 0.25; }
+    .m-line.teal { background: #2DD4BF; opacity: 0.85; width: 65%; }
+    .m-qr { width: 46px; height: 46px; border-radius: 7px; background: #fff; margin: auto; padding: 5px; display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; }
+    .m-qr span { background: #1B6871; border-radius: 1px; }
+    .m-qr span.w { background: transparent; }
+
+    /* Sample Desktop Light Preview Card */
+    .mini-desk-light {
+      height: 220px; border-radius: 18px;
+      background: linear-gradient(145deg, #F1FBFF, #D8EFF7);
+      border: 1px solid rgba(27, 104, 113, 0.16);
+      padding: 14px; display: grid; grid-template-columns: 58px 1fr; gap: 10px;
+      box-shadow: inset 0 1px 0 #fff;
+    }
+    .md-side { background: rgba(255,255,255,0.72); border-radius: 10px; padding: 8px 6px; display: flex; flex-direction: column; gap: 6px; }
+    .md-pill { height: 9px; border-radius: 4px; background: rgba(27, 104, 113, 0.14); }
+    .md-pill.on { background: #1B6871; }
+    .md-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .md-box { background: #fff; border-radius: 10px; border: 1px solid rgba(27, 104, 113, 0.10); padding: 10px; display: flex; flex-direction: column; justify-content: space-between; }
+    .md-wave { height: 84px; border-radius: 8px; background: linear-gradient(135deg, #0D474D, #2DD4BF, #38BDF8); }
+
+    /* Download Cards */
+    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 22px; }
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(24px) saturate(150%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border: 1px solid var(--line);
+      border-radius: 26px; padding: 28px;
+      display: flex; flex-direction: column; gap: 16px;
+      box-shadow: var(--shadow);
+      transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease;
+    }
+    .card:hover { transform: translateY(-6px); border-color: var(--teal); }
     .card.rec { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), var(--shadow); }
     .card-top { display: flex; align-items: center; justify-content: space-between; }
-    .os-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+    .os-icon { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
     .os-icon.win { background: rgba(0, 120, 212, 0.16); color: #60B8FF; border: 1px solid rgba(96, 184, 255, 0.28); }
     html.light .os-icon.win { color: #0078D4; }
     .os-icon.mac { background: #101A20; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.18); }
     .os-icon.and { background: rgba(61, 220, 132, 0.16); color: #3DDC84; border: 1px solid rgba(61, 220, 132, 0.30); }
     html.light .os-icon.and { color: #0B7A3B; }
-    .rec-tag { font-size: 11.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: rgba(121, 219, 141, 0.18); color: var(--mint); display: none; }
-    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 24px; letter-spacing: -0.5px; }
-    .mono { font-family: "DM Mono", monospace; font-size: 12px; color: var(--muted); }
-    .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--muted); }
+    .rec-tag { font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: rgba(121, 219, 141, 0.18); color: var(--mint); display: none; }
+    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 23px; letter-spacing: -0.4px; }
+    .mono { font-family: "DM Mono", monospace; font-size: 11.5px; color: var(--muted); }
+    .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--muted); }
     .checklist li { display: flex; gap: 9px; }
     .checklist li::before { content: "✓"; color: var(--mint); font-weight: 700; flex-shrink: 0; }
     .card-btns { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding-top: 8px; }
-    .card-btns .btn { width: 100%; padding: 12px 18px; font-size: 14px; }
-
-    /* Bento Feature Strip */
-    .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
-    .b-card {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 24px;
-      display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow);
-    }
-    .b-num { font-family: "DM Mono", monospace; font-size: 12px; color: var(--teal); }
-    .b-card h3 { font-family: "DM Sans", sans-serif; margin: 0; font-size: 19px; }
-    .b-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+    .card-btns .btn { width: 100%; }
 
     footer {
+      position: relative; z-index: 1;
       border-top: 1px solid var(--line);
-      padding: 34px 22px 48px;
-      text-align: center;
-      font-size: 13px;
-      color: var(--muted);
+      padding: 32px 20px max(40px, env(safe-area-inset-bottom));
+      text-align: center; font-size: 13px; color: var(--muted);
     }
     footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
 
+    /* Mobile-First Polish */
     @media (max-width: 900px) {
       .nav-links { display: none; }
-      .story-track { height: 320vh; }
-      .story-inner { grid-template-columns: 1fr; gap: 22px; }
-      .chapter-text { min-height: 132px; }
-      .island-float { display: none; }
+      .story-track { height: 340vh; }
+      .story-sticky { padding: 70px 16px 18px; }
+      .story-inner { grid-template-columns: 1fr; gap: 18px; }
+      .chapter-text { min-height: 126px; }
+      .chapter-tabs { gap: 6px; }
+      .ch-pill { padding: 6px 11px; font-size: 11px; }
+      .sat-chip.tl { top: -10px; left: 8px; font-size: 10px; padding: 6px 10px; }
+      .sat-chip.br { bottom: -10px; right: 8px; font-size: 10px; padding: 6px 10px; }
       .popup-caption { display: none; }
+      .mock-popup { top: 14px; right: 14px; width: calc(100% - 28px); }
+      .island-float { font-size: 11px; padding: 7px 14px; bottom: 12px; }
+      .section { padding: 60px 16px; }
+    }
+    @media (max-width: 480px) {
+      .nav-dl { display: none; }
+      .hero { padding-top: 90px; }
+      .hero-cta .btn { width: 100%; }
+      .story-stage { aspect-ratio: 4 / 3; }
+      .m-phone { width: 78px; height: 156px; }
+      .m-phone.tilt-l, .m-phone.tilt-r { display: block; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .aura-orb, .dot, .sat-chip.show, .m-phone, .stage-card-shell, .hero-card3d::after { animation: none !important; }
     }
   </style>
 </head>
 <body>
   <div id="scrollBeam" aria-hidden="true"></div>
+  <div class="heart-aura" aria-hidden="true">
+    <div class="aura-orb aura-1"></div>
+    <div class="aura-orb aura-2"></div>
+    <div class="aura-orb aura-3"></div>
+  </div>
 
   <div class="nav-wrap">
     <nav class="nav">
       <a href="#top" class="brand">
         <div class="logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M16 4l4 4-4 4"></path><path d="M4 8h16"></path>
             <path d="M8 20l-4-4 4-4"></path><path d="M20 16H4"></path>
           </svg>
@@ -432,14 +594,14 @@
       <div class="nav-right">
         <div class="nav-links">
           <a href="#experience">Experience</a>
-          <a href="#features">Highlights</a>
+          <a href="#samples">Samples</a>
           <a href="#downloads">Download</a>
           <a href="https://github.com/Adithya11223/synergi-shift/releases" target="_blank" rel="noreferrer">Releases</a>
         </div>
-        <button id="themeToggle" class="theme-btn" type="button">
-          <span id="themeIcon">☀</span>
-          <span id="themeLabel">Light</span>
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="Switch theme">
+          <span id="themeIcon">☀</span><span id="themeLabel">Light</span>
         </button>
+        <a class="nav-dl" href="#downloads">Get App</a>
       </div>
     </nav>
   </div>
@@ -447,17 +609,17 @@
   <!-- HERO -->
   <section class="hero" id="top">
     <span class="eyebrow"><span class="dot"></span>v2.5.5 • Windows, macOS &amp; Android</span>
-    <h1>Your Phone &amp; Laptop.<br /><span class="grad">One Smooth Flow.</span></h1>
-    <p>Scroll to explore instant screen mirroring, live 5G &amp; battery sync, rapid file transfers, and top-right screenshot pop-ups — direct and private.</p>
+    <h1>Your Phone &amp; Laptop.<br /><span class="grad">Breathing as One.</span></h1>
+    <p>Smooth 3D continuity with live 5G &amp; battery sync, ultra-fluid screen mirroring, effortless file sharing, and instant top-right screenshot pop-ups.</p>
     <div class="hero-cta">
       <a id="primaryCta" class="btn btn-pri" href="#downloads">Download SYNERGi Shift</a>
-      <a class="btn btn-ghost" href="#experience">See It In Motion ↓</a>
+      <a class="btn btn-ghost" href="#experience">Feel It In 3D ↓</a>
     </div>
     <div class="hero-stage">
-      <div class="hero-visual" id="heroVisual">
-        <img src="./showcase/hero-sync.jpg" alt="SYNERGi Shift connecting laptop and Android phone" />
+      <div class="hero-card3d" id="heroCard">
+        <img src="./showcase/hero-sync.jpg" alt="SYNERGi Shift linking laptop and Android smartphone" />
         <div class="island-float" id="heroIsland">
-          <span style="color:#79DB8D;">↑ 86%</span>
+          <span style="color:#79DB8D;">↑ 88%</span>
           <span class="island-hole"></span>
           <span>124 MB/s</span>
         </div>
@@ -465,7 +627,7 @@
     </div>
   </section>
 
-  <!-- SONIC-LAMB STYLE PINNED SCROLL-SCRUBBED STORY -->
+  <!-- PINNED 3D BREATHING 4-CHAPTER STORY -->
   <section class="story-track" id="experience">
     <div class="story-sticky">
       <div class="story-inner">
@@ -476,55 +638,84 @@
             <button type="button" class="ch-pill" data-ch="2">03 Files</button>
             <button type="button" class="ch-pill" data-ch="3">04 Capture</button>
           </div>
+          <div class="progress-dots" aria-hidden="true">
+            <div class="p-track"><div class="p-fill" id="storyProgressFill"></div></div>
+          </div>
 
           <div class="chapter-text">
             <div class="ch-panel active" data-panel="0">
               <h2>Knows your phone.<br /><span class="grad">At a glance.</span></h2>
-              <p>Traditional desktop design with Light &amp; Dark mode, live 5G/4G signal bars, filled battery indicator, and automatic reconnect — zero technical clutter.</p>
-              <span class="ch-stat">● Instant pair • Real About Phone name</span>
+              <p>A calm, traditional desktop experience in Light &amp; Dark mode with live 5G/4G signal bars, filled battery capsule, and your real About Phone name.</p>
+              <span class="ch-stat">● Auto-reconnect • Zero technical clutter</span>
             </div>
             <div class="ch-panel" data-panel="1">
-              <h2>Ultra-fluid<br /><span class="grad">Screen Mirror.</span></h2>
-              <p>Switch between SD, HD, and FHD, up to 120 FPS smoothness, Laptop or Phone audio routing, floating resizable window, and live message replies.</p>
-              <span class="ch-stat">● Up to 120 FPS • Touch &amp; Audio</span>
+              <h2>Silk-smooth<br /><span class="grad">Screen Mirror.</span></h2>
+              <p>Choose SD, HD, or FHD with up to 120 FPS smoothness, switch audio between Laptop and Phone, pop out a floating window, and reply to chats live.</p>
+              <span class="ch-stat">● Touch control • Live sound routing</span>
             </div>
             <div class="ch-panel" data-panel="2">
-              <h2>Every file.<br /><span class="grad">Right beside you.</span></h2>
-              <p>Browse recent files, photos, videos, documents, and WhatsApp media with instant preview, multi-select, and smooth drag-and-drop transfers.</p>
-              <span class="ch-stat">● Direct transfer • Zero cloud limit</span>
+              <h2>Every file.<br /><span class="grad">Floating close.</span></h2>
+              <p>Preview photos &amp; videos instantly, select multiple items at once, and drag files effortlessly between phone and laptop with no cloud limits.</p>
+              <span class="ch-stat">● Direct speed • Multi-select batch save</span>
             </div>
             <div class="ch-panel" data-panel="3">
-              <h2>Snap on phone.<br /><span class="grad">Paste on laptop.</span></h2>
-              <p>Take a screenshot or save an image on Android — a sleek top-right card glides in immediately with one-click Copy and Save.</p>
-              <span class="ch-stat">● Top-right card • Copy &amp; Save</span>
+              <h2>Snap on phone.<br /><span class="grad">Paste instantly.</span></h2>
+              <p>Take a screenshot or download an image on Android and a sleek card glides in at the top right of your laptop with one-click Copy and Save.</p>
+              <span class="ch-stat">● Instant Copy &amp; Save pop-up</span>
             </div>
           </div>
         </div>
 
-        <div class="story-stage" id="storyStage">
-          <div class="stage-slide active" data-slide="0">
-            <img src="./showcase/home-dark.jpg" alt="SYNERGi Shift Dark Mode Home interface" />
-          </div>
-          <div class="stage-slide" data-slide="1">
-            <img src="./showcase/mirror-stage.jpg" alt="SYNERGi Shift Screen Mirror showcase" />
-          </div>
-          <div class="stage-slide" data-slide="2">
-            <img src="./showcase/files-glow.jpg" alt="SYNERGi Shift floating file transfer layers" />
-          </div>
-          <div class="stage-slide" data-slide="3">
-            <div class="popup-demo-bg">
-              <div class="mock-popup">
-                <div class="mp-head">
-                  <span class="mp-badge">New Screenshot</span>
-                  <span>iQOO 13</span>
-                </div>
-                <div class="mp-thumb">Screenshot_2026.jpg</div>
-                <div class="mp-actions">
-                  <div class="mp-btn">Copy</div>
-                  <div class="mp-btn alt">Save</div>
+        <div class="stage-3d-wrap" id="stageWrap">
+          <div class="story-stage" id="storyStage">
+            <div class="stage-card-shell">
+              <div class="stage-glare" id="stageGlare"></div>
+
+              <div class="stage-slide active" data-slide="0">
+                <img class="crop-app" src="./showcase/home-dark.jpg" alt="SYNERGi Shift Dark Mode Home Screen" />
+              </div>
+              <div class="stage-slide" data-slide="1">
+                <img src="./showcase/mirror-stage.jpg" alt="SYNERGi Shift Screen Mirror showcase" loading="lazy" decoding="async" />
+              </div>
+              <div class="stage-slide" data-slide="2">
+                <img src="./showcase/files-glow.jpg" alt="SYNERGi Shift floating file showcase" loading="lazy" decoding="async" />
+              </div>
+              <div class="stage-slide" data-slide="3">
+                <div class="popup-demo-bg">
+                  <div class="mock-popup">
+                    <div class="mp-head">
+                      <span class="mp-badge">New Screenshot</span>
+                      <span>iQOO 13</span>
+                    </div>
+                    <div class="mp-thumb">Screenshot_2026.jpg</div>
+                    <div class="mp-actions">
+                      <div class="mp-btn">Copy</div>
+                      <div class="mp-btn alt">Save</div>
+                    </div>
+                  </div>
+                  <div class="popup-caption">Appears smoothly at the top right — ready to paste.</div>
                 </div>
               </div>
-              <div class="popup-caption">Appears automatically at the top right — ready to paste.</div>
+            </div>
+
+            <!-- True 3D floating depth pills synced to each chapter -->
+            <div class="sat-layer">
+              <div class="sat-chip tl show" data-sat="0">
+                <span class="sat-bars"><span style="height:4px"></span><span style="height:6.5px"></span><span style="height:9px"></span><span style="height:12px"></span></span>
+                <span>5G • Connected</span>
+              </div>
+              <div class="sat-chip br show" data-sat="0">
+                <span class="s-dot"></span><span>90% Battery</span>
+              </div>
+
+              <div class="sat-chip tl" data-sat="1"><span>FHD • 120 FPS</span></div>
+              <div class="sat-chip br" data-sat="1"><span class="s-dot"></span><span>Audio on Laptop</span></div>
+
+              <div class="sat-chip tl" data-sat="2"><span>124 MB/s Direct</span></div>
+              <div class="sat-chip br" data-sat="2"><span class="s-dot"></span><span>Multi-Select Ready</span></div>
+
+              <div class="sat-chip tl" data-sat="3"><span>Screenshot Detected</span></div>
+              <div class="sat-chip br" data-sat="3"><span class="s-dot"></span><span>Copied to Clipboard</span></div>
             </div>
           </div>
         </div>
@@ -532,17 +723,71 @@
     </div>
   </section>
 
-  <!-- HIGHLIGHTS BENTO -->
-  <section class="section" id="features">
+  <!-- APP SAMPLES SHOWCASE (Desktop Light + Mobile Companion Screens!) -->
+  <section class="section" id="samples">
     <div class="section-head reveal">
-      <h2>Built to feel <span class="grad">effortless.</span></h2>
-      <p>Every detail tuned for clarity, speed, and calm everyday use.</p>
+      <h2>Crafted for <span class="grad">every screen.</span></h2>
+      <p>Clean, calm, and consistent across desktop Light &amp; Dark modes and Android.</p>
     </div>
-    <div class="bento">
-      <div class="b-card reveal"><span class="b-num">01</span><h3>Dynamic Island Pill</h3><p>Live send/receive percentage hugs your phone camera cutout automatically.</p></div>
-      <div class="b-card reveal"><span class="b-num">02</span><h3>Direct WhatsApp Reply</h3><p>Reply to incoming chats straight from your laptop without picking up your phone.</p></div>
-      <div class="b-card reveal"><span class="b-num">03</span><h3>Shared Clipboard</h3><p>Copy text or links on one device and paste immediately on the other.</p></div>
-      <div class="b-card reveal"><span class="b-num">04</span><h3>Light &amp; Dark Themes</h3><p>Mist Pearl Light and Oceanic Slate Dark modes with crisp spring motion.</p></div>
+    <div class="samples-grid">
+      <div class="sample-card reveal">
+        <div class="mini-phone-stage">
+          <div class="m-phone tilt-l">
+            <div class="m-screen light-s">
+              <div class="m-notch">↑74%</div>
+              <div class="m-qr"><span></span><span class="w"></span><span></span><span class="w"></span><span></span><span class="w"></span><span></span><span class="w"></span><span></span></div>
+              <div class="m-pill-bar"></div>
+            </div>
+          </div>
+          <div class="m-phone">
+            <div class="m-screen">
+              <div class="m-notch">82%</div>
+              <div class="m-card-row"><div class="m-line teal"></div><div class="m-line"></div></div>
+              <div class="m-card-row"><div class="m-line" style="width:80%"></div><div class="m-line teal"></div></div>
+              <div class="m-pill-bar"></div>
+            </div>
+          </div>
+          <div class="m-phone tilt-r">
+            <div class="m-screen light-s">
+              <div class="m-notch">5G</div>
+              <div class="m-card-row"><div class="m-line teal"></div><div class="m-line"></div></div>
+              <div class="m-card-row"><div class="m-line"></div><div class="m-line" style="width:55%"></div></div>
+              <div class="m-pill-bar"></div>
+            </div>
+          </div>
+        </div>
+        <span class="sample-label">ANDROID COMPANION</span>
+        <h3>Dynamic Island &amp; Quick Pair</h3>
+        <p>Matches the Mist Pearl &amp; Deep Teal aesthetic with automatic camera-cutout transfer progress and clean touch screens.</p>
+      </div>
+
+      <div class="sample-card reveal">
+        <div class="mini-desk-light">
+          <div class="md-side">
+            <div class="md-pill on"></div>
+            <div class="md-pill"></div>
+            <div class="md-pill"></div>
+            <div class="md-pill"></div>
+            <div class="md-pill"></div>
+          </div>
+          <div class="md-main">
+            <div class="md-box">
+              <div class="m-line teal" style="width:70%"></div>
+              <div class="md-wave"></div>
+              <div class="m-line" style="width:85%"></div>
+            </div>
+            <div class="md-box">
+              <div class="m-line" style="width:55%"></div>
+              <div class="m-line teal" style="width:90%"></div>
+              <div class="m-line" style="width:75%"></div>
+              <div class="m-line" style="width:60%"></div>
+            </div>
+          </div>
+        </div>
+        <span class="sample-label">DESKTOP LIGHT MODE</span>
+        <h3>Calm Mist Pearl Workspace</h3>
+        <p>Soft glossy cards, crisp hairline dividers, and generous breathing room built for effortless daytime focus.</p>
+      </div>
     </div>
   </section>
 
@@ -556,20 +801,15 @@
       <article class="card reveal" id="winCard">
         <div class="card-top">
           <div class="os-icon win" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M2 3.5h9v8.5H2V3.5zm10.5 0H22v8.5h-9.5V3.5zM2 13.5h9V21H2v-7.5zm10.5 0H22V21h-9.5v-7.5z"/>
-            </svg>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M2 3.5h9v8.5H2V3.5zm10.5 0H22v8.5h-9.5V3.5zM2 13.5h9V21H2v-7.5zm10.5 0H22V21h-9.5v-7.5z"/></svg>
           </div>
           <span class="rec-tag" id="winTag">Recommended</span>
         </div>
-        <div>
-          <h3>Windows</h3>
-          <div class="mono">Windows 10 &amp; 11 • 64-bit • v2.5.5</div>
-        </div>
+        <div><h3>Windows</h3><div class="mono">Windows 10 &amp; 11 • 64-bit • v2.5.5</div></div>
         <ul class="checklist">
-          <li>Clean setup wizard &amp; system tray sync</li>
+          <li>Clean setup wizard &amp; tray sync</li>
           <li>Light &amp; Dark mode with spring motion</li>
-          <li>Automatic update notifications</li>
+          <li>Automatic update alerts</li>
         </ul>
         <div class="card-btns">
           <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-win-x64-nsis.exe">Download Installer (.exe)</a>
@@ -580,20 +820,15 @@
       <article class="card reveal" id="macCard">
         <div class="card-top">
           <div class="os-icon mac" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M16.365 12.66c-.014-2.185 1.784-3.237 1.865-3.288-1.016-1.486-2.597-1.69-3.161-1.714-1.345-.136-2.625.792-3.307.792-.683 0-1.737-.772-2.854-.752-1.468.022-2.822.854-3.577 2.167-1.526 2.646-.39 6.566 1.096 8.712.727 1.05 1.592 2.23 2.728 2.188 1.095-.043 1.509-.708 2.833-.708 1.324 0 1.697.708 2.854.686 1.178-.022 1.924-1.07 2.646-2.125.834-1.22 1.178-2.401 1.198-2.462-.026-.012-2.297-.881-2.321-3.496zM14.19 6.239c.604-.731 1.01-1.749.899-2.764-.87.035-1.924.58-2.548 1.311-.56.647-1.05 1.682-.918 2.677.971.075 1.963-.493 2.567-1.224z"/>
-            </svg>
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 12.66c-.014-2.185 1.784-3.237 1.865-3.288-1.016-1.486-2.597-1.69-3.161-1.714-1.345-.136-2.625.792-3.307.792-.683 0-1.737-.772-2.854-.752-1.468.022-2.822.854-3.577 2.167-1.526 2.646-.39 6.566 1.096 8.712.727 1.05 1.592 2.23 2.728 2.188 1.095-.043 1.509-.708 2.833-.708 1.324 0 1.697.708 2.854.686 1.178-.022 1.924-1.07 2.646-2.125.834-1.22 1.178-2.401 1.198-2.462-.026-.012-2.297-.881-2.321-3.496zM14.19 6.239c.604-.731 1.01-1.749.899-2.764-.87.035-1.924.58-2.548 1.311-.56.647-1.05 1.682-.918 2.677.971.075 1.963-.493 2.567-1.224z"/></svg>
           </div>
           <span class="rec-tag" id="macTag">Recommended</span>
         </div>
-        <div>
-          <h3>macOS</h3>
-          <div class="mono">macOS 12+ • Apple Silicon • v2.5.5</div>
-        </div>
+        <div><h3>macOS</h3><div class="mono">macOS 12+ • Apple Silicon • v2.5.5</div></div>
         <ul class="checklist">
-          <li>Native Apple Silicon desktop app (.dmg)</li>
-          <li>Menu bar mode &amp; glossy dark/light themes</li>
-          <li>Instant screenshot Copy &amp; Save pop-ups</li>
+          <li>Native Apple Silicon app (.dmg)</li>
+          <li>Menu bar mode &amp; Light/Dark themes</li>
+          <li>Top-right screenshot Copy &amp; Save</li>
         </ul>
         <div class="card-btns">
           <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.5.5/SynergiShift-2.5.5-mac-arm64.dmg">Download for Mac (.dmg)</a>
@@ -604,20 +839,15 @@
       <article class="card reveal" id="andCard">
         <div class="card-top">
           <div class="os-icon and" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m11.405-5.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 9.95c-1.53-.698-3.274-1.092-5.136-1.092s-3.606.394-5.136 1.092L4.841 6.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.688 12.186.343 15.658 0 19.742h24c-.343-4.084-2.688-7.556-6.118-9.421z"/>
-            </svg>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m11.405-5.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 9.95c-1.53-.698-3.274-1.092-5.136-1.092s-3.606.394-5.136 1.092L4.841 6.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.688 12.186.343 15.658 0 19.742h24c-.343-4.084-2.688-7.556-6.118-9.421z"/></svg>
           </div>
           <span class="rec-tag" id="andTag">Recommended</span>
         </div>
-        <div>
-          <h3>Android</h3>
-          <div class="mono">Android 8.0+ • Companion APK • v2.5.5</div>
-        </div>
+        <div><h3>Android</h3><div class="mono">Android 8.0+ • Companion APK • v2.5.5</div></div>
         <ul class="checklist">
-          <li>Real horizontal-arrows SYNERGi Shift logo</li>
-          <li>Live 5G/4G signal bars &amp; battery sync</li>
-          <li>Auto-fit Dynamic Island progress pill</li>
+          <li>Real horizontal-arrows app icon</li>
+          <li>Live 5G/4G signal bars &amp; battery</li>
+          <li>Auto-fit Dynamic Island progress</li>
         </ul>
         <div class="card-btns">
           <a class="btn btn-mint" href="https://github.com/Adithya11223/synergi-shift/releases/latest/download/SynergiShift-android.apk">Download Android (.apk)</a>
@@ -633,7 +863,7 @@
   </footer>
 
   <script>
-    // Theme toggle (Dark-first flagship default)
+    // Theme toggle
     const html = document.documentElement;
     const tBtn = document.getElementById('themeToggle');
     const tLabel = document.getElementById('themeLabel');
@@ -644,15 +874,14 @@
       tLabel.textContent = isLight ? 'Dark' : 'Light';
       tIcon.textContent = isLight ? '☾' : '☀';
     };
-    const savedTheme = localStorage.getItem('synergi_site_theme');
-    setLight(savedTheme === 'light');
+    setLight(localStorage.getItem('synergi_site_theme') === 'light');
     tBtn.addEventListener('click', () => {
-      const nextLight = !html.classList.contains('light');
-      localStorage.setItem('synergi_site_theme', nextLight ? 'light' : 'dark');
-      setLight(nextLight);
+      const next = !html.classList.contains('light');
+      localStorage.setItem('synergi_site_theme', next ? 'light' : 'dark');
+      setLight(next);
     });
 
-    // OS recommendation detection
+    // OS detection
     const ua = navigator.userAgent.toLowerCase();
     const primary = document.getElementById('primaryCta');
     const hint = document.getElementById('osHint');
@@ -676,16 +905,24 @@
       hint.textContent = 'Detected macOS Apple Silicon • v2.5.5';
     }
 
-    // Continuous GPU Scroll Choreography (works scrolling both DOWN & UP!)
+    // Damped Inertial 3D Scroll Loop (butter-smooth forward & reverse!)
     const beam = document.getElementById('scrollBeam');
-    const heroVisual = document.getElementById('heroVisual');
+    const heroCard = document.getElementById('heroCard');
     const heroIsland = document.getElementById('heroIsland');
     const track = document.getElementById('experience');
+    const stageWrap = document.getElementById('stageWrap');
     const stage = document.getElementById('storyStage');
+    const glare = document.getElementById('stageGlare');
+    const progressFill = document.getElementById('storyProgressFill');
     const pills = Array.from(document.querySelectorAll('.ch-pill'));
     const panels = Array.from(document.querySelectorAll('.ch-panel'));
     const slides = Array.from(document.querySelectorAll('.stage-slide'));
+    const sats = Array.from(document.querySelectorAll('.sat-chip'));
+
     let activeChapter = 0;
+    let smoothY = window.scrollY;
+    let targetMouseX = 0, targetMouseY = 0;
+    let curMouseX = 0, curMouseY = 0;
 
     function setChapter(idx) {
       if (idx === activeChapter) return;
@@ -693,6 +930,7 @@
       pills.forEach((p, i) => p.classList.toggle('active', i === idx));
       panels.forEach((p, i) => p.classList.toggle('active', i === idx));
       slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      sats.forEach((c) => c.classList.toggle('show', Number(c.dataset.sat) === idx));
     }
 
     pills.forEach((pill, idx) => {
@@ -700,52 +938,66 @@
         const rect = track.getBoundingClientRect();
         const top = window.scrollY + rect.top;
         const max = Math.max(1, track.offsetHeight - window.innerHeight);
-        window.scrollTo({ top: top + (max * (idx + 0.15)) / 4, behavior: 'smooth' });
+        window.scrollTo({ top: top + (max * (idx + 0.16)) / 4, behavior: 'smooth' });
       });
     });
 
-    let ticking = false;
-    function onScroll() {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const y = window.scrollY;
-        const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        beam.style.transform = `scaleX(${Math.min(1, y / docMax)})`;
+    stageWrap.addEventListener('pointermove', (e) => {
+      const r = stageWrap.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / Math.max(1, r.width);
+      const ny = (e.clientY - r.top) / Math.max(1, r.height);
+      targetMouseX = (nx - 0.5) * 10;
+      targetMouseY = (ny - 0.5) * -8;
+      glare.style.setProperty('--mx', `${(nx * 100).toFixed(1)}%`);
+      glare.style.setProperty('--my', `${(ny * 100).toFixed(1)}%`);
+    });
+    stageWrap.addEventListener('pointerleave', () => { targetMouseX = 0; targetMouseY = 0; });
 
-        // Hero 3D parallax lift + gentle scale
-        const hp = Math.min(1, Math.max(0, y / Math.max(1, window.innerHeight)));
-        heroVisual.style.transform = `translate3d(0, ${-hp * 48}px, 0) scale(${1 - hp * 0.06}) rotateX(${hp * 8}deg)`;
-        heroVisual.style.opacity = String(1 - hp * 0.35);
-        if (heroIsland) {
-          heroIsland.style.transform = `translate3d(-50%, ${-hp * 26}px, 0) scale(${1 + hp * 0.06})`;
-        }
+    function loop(ts) {
+      const targetY = window.scrollY;
+      smoothY += (targetY - smoothY) * 0.10;
+      curMouseX += (targetMouseX - curMouseX) * 0.08;
+      curMouseY += (targetMouseY - curMouseY) * 0.08;
 
-        // Pinned scroll-scrubbed 4-chapter stage
-        const rect = track.getBoundingClientRect();
-        const total = Math.max(1, track.offsetHeight - window.innerHeight);
-        const prog = Math.min(1, Math.max(0, -rect.top / total));
-        const ch = Math.min(3, Math.floor(prog * 4));
-        setChapter(ch);
+      const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      beam.style.transform = `scaleX(${Math.min(1, Math.max(0, smoothY / docMax)).toFixed(4)})`;
 
-        // Smooth tilt & breathe tied continuously to scroll velocity/position
-        const local = (prog * 4) % 1;
-        const tiltY = (local - 0.5) * -5;
-        const breathe = 0.985 + Math.sin(local * Math.PI) * 0.025;
-        stage.style.transform = `perspective(1200px) rotateY(${tiltY.toFixed(2)}deg) scale(${breathe.toFixed(3)})`;
-        ticking = false;
-      });
+      // Slow organic breathing wave
+      const breath = Math.sin(ts * 0.00125);
+      const breathScale = 1 + breath * 0.012;
+
+      // Hero 3D lift + breathing depth
+      const hp = Math.min(1, Math.max(0, smoothY / Math.max(1, window.innerHeight)));
+      heroCard.style.transform = `translate3d(0, ${(-hp * 56 + breath * 5).toFixed(1)}px, 0) scale(${((1 - hp * 0.07) * breathScale).toFixed(4)}) rotateX(${(hp * 10 + breath * 0.8).toFixed(2)}deg)`;
+      heroCard.style.opacity = String(Math.max(0.42, 1 - hp * 0.42).toFixed(3));
+      if (heroIsland) {
+        heroIsland.style.transform = `translate3d(-50%, ${(-hp * 24 - breath * 4).toFixed(1)}px, 40px) scale(${(1 + hp * 0.05).toFixed(3)})`;
+      }
+
+      // Pinned 3D 4-chapter scroll stage
+      const trackTop = track.offsetTop;
+      const trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
+      const prog = Math.min(1, Math.max(0, (smoothY - trackTop) / trackSpan));
+      progressFill.style.transform = `scaleX(${Math.max(0.06, prog).toFixed(4)})`;
+      setChapter(Math.min(3, Math.floor(prog * 4)));
+
+      const local = (prog * 4) % 1;
+      const scrollTiltY = (local - 0.5) * -9;
+      const scrollTiltX = Math.sin(local * Math.PI) * 3.5;
+      const stageScale = 0.96 + Math.sin(local * Math.PI) * 0.045 + breath * 0.01;
+      stage.style.transform = `rotateX(${(scrollTiltX + curMouseY + breath * 1.1).toFixed(2)}deg) rotateY(${(scrollTiltY + curMouseX).toFixed(2)}deg) scale(${stageScale.toFixed(4)})`;
+
+      requestAnimationFrame(loop);
     }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    requestAnimationFrame(loop);
 
-    // Reversible IntersectionObserver (replays cleanly scrolling up & down!)
+    // Reversible staggered scroll reveals
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
         if (e.isIntersecting) e.target.classList.add('in');
         else if (e.boundingClientRect.top > window.innerHeight) e.target.classList.remove('in');
       });
-    }, { threshold: 0.14 });
+    }, { threshold: 0.12 });
     document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
   </script>
 </body>
