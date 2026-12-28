@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.5.0',
+      version: '2.5.1',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1368,10 +1368,14 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           type: 'paired',
           payload: {
             deviceId: record.deviceId,
-            deviceName: record.deviceName,
+            deviceName: deviceName || record.deviceName,
+            model: String(body.deviceModel || ''),
+            manufacturer: String(body.manufacturer || ''),
             ip: clientIp,
             battery: typeof body.battery === 'number' ? body.battery : null,
             charging: Boolean(body.charging),
+            signalBars: typeof body.signalBars === 'number' ? body.signalBars : null,
+            networkType: String(body.networkType || ''),
             islandProfile: record.islandProfile,
             reconnected: true,
           },
@@ -1407,10 +1411,14 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           type: 'paired',
           payload: {
             deviceId: record.deviceId,
-            deviceName: record.deviceName,
+            deviceName,
+            model: String(body.deviceModel || ''),
+            manufacturer: String(body.manufacturer || ''),
             ip: clientIp,
             battery: typeof body.battery === 'number' ? body.battery : null,
             charging: Boolean(body.charging),
+            signalBars: typeof body.signalBars === 'number' ? body.signalBars : null,
+            networkType: String(body.networkType || ''),
             islandProfile: record.islandProfile,
           },
         });
@@ -1470,6 +1478,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         if (dev && Number.isFinite(level) && level >= 0 && level <= 100) {
           dev.battery = Math.round(level);
           dev.charging = Boolean(body.charging);
+          dev.signalBars = typeof body.signalBars === 'number' ? Math.max(0, Math.min(4, Math.round(body.signalBars))) : null;
+          dev.networkType = String(body.networkType || '');
           broadcastDesktop({
             type: 'device-battery',
             payload: {
@@ -1477,6 +1487,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
               deviceName: dev.deviceName,
               battery: dev.battery,
               charging: dev.charging,
+              signalBars: dev.signalBars,
+              networkType: dev.networkType,
             },
           });
         }

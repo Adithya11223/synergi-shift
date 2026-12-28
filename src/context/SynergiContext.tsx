@@ -300,7 +300,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.5.0',
+    version: '2.5.1',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -361,13 +361,16 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const dev: PairedDevice = {
           id: `dev-${key}`,
           name: cleanName,
-          model: event.payload.model || 'Android Companion • Known Device',
+          model: event.payload.model || '',
+          manufacturer: event.payload.manufacturer || '',
           status: 'active',
           ip: event.payload.ip || 'LAN',
           link: 'Wi-Fi 6 (LAN)',
           speedMbps: 1200,
           battery: typeof event.payload.battery === 'number' ? event.payload.battery : null,
           charging: Boolean(event.payload.charging),
+          signalBars: typeof event.payload.signalBars === 'number' ? event.payload.signalBars : null,
+          networkType: event.payload.networkType || '',
           lastSeen: 'Connected now',
           storageUsedGb: 0,
           storageTotalGb: 0,
@@ -391,7 +394,13 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setDevices((prev) =>
           prev.map((d) =>
             d.name.trim().toLowerCase().replace(/\s+/g, ' ') === key
-              ? { ...d, battery: Number(event.payload.battery), charging: Boolean(event.payload.charging) }
+              ? {
+                  ...d,
+                  battery: Number(event.payload.battery),
+                  charging: Boolean(event.payload.charging),
+                  signalBars: typeof event.payload.signalBars === 'number' ? event.payload.signalBars : d.signalBars,
+                  networkType: event.payload.networkType || d.networkType,
+                }
               : d
           )
         );

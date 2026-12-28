@@ -32,6 +32,9 @@ export interface PairedDevice {
   speedMbps: number;
   battery: number | null;
   charging?: boolean;
+  signalBars?: number | null;
+  networkType?: string;
+  manufacturer?: string;
   lastSeen: string;
   storageUsedGb: number;
   storageTotalGb: number;

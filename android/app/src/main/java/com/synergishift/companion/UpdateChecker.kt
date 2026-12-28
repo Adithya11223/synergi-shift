@@ -14,7 +14,7 @@ data class AndroidUpdateInfo(
 )
 
 object UpdateChecker {
-    const val CURRENT_VERSION = "2.5.0"
+    const val CURRENT_VERSION = "2.5.1"
     private const val RELEASES_API = "https://api.github.com/repos/Adithya11223/synergi-shift/releases/latest"
 
     private fun isNewer(remote: String, local: String): Boolean {

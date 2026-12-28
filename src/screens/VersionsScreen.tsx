@@ -26,10 +26,20 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.5.1',
+    date: 'Dec 29, 2026',
+    tag: 'v2.5.1',
+    latest: true,
+    highlights: [
+      'Shows your exact Android About Phone Device Name on desktop (reads Settings.Global.DEVICE_NAME live)',
+      'Live Battery percentage + charging indicator and real Mobile Signal strength bars right on the Home page',
+      'Model-matched studio phone PNG renders on Home (iQOO 13, Google Pixel, Redmi / Xiaomi, Samsung Galaxy)',
+    ],
+  },
+  {
     version: '2.5.0',
     date: 'Dec 29, 2026',
     tag: 'v2.5.0',
-    latest: true,
     highlights: [
       'Complete traditional desktop redesign (Mist Pearl Light & Oceanic Slate Dark themes) with glossy surfaces and smooth spring animations',
       'Added Light / Dark / System appearance selector in Settings and quick Light / Dark pill in the sidebar',

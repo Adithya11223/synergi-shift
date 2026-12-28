@@ -79,7 +79,34 @@ object SessionStore {
 
     val DEFAULT_ALLOWED_APPS = setOf("WhatsApp", "Messages (SMS)", "Gmail")
 
-    fun friendlyDeviceName(): String {
+    fun friendlyDeviceName(ctx: Context? = null): String {
+        // 1. ALWAYS prefer the exact name the user set in Android Settings -> About Phone -> Device Name!
+        if (ctx != null) {
+            val candidates = listOfNotNull(
+                runCatching {
+                    android.provider.Settings.Global.getString(
+                        ctx.contentResolver,
+                        android.provider.Settings.Global.DEVICE_NAME
+                    )
+                }.getOrNull(),
+                runCatching {
+                    android.provider.Settings.Secure.getString(
+                        ctx.contentResolver,
+                        "bluetooth_name"
+                    )
+                }.getOrNull(),
+                runCatching {
+                    android.provider.Settings.System.getString(
+                        ctx.contentResolver,
+                        "device_name"
+                    )
+                }.getOrNull(),
+            ).map { it.trim() }.filter { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+            if (candidates.isNotEmpty()) return candidates.first()
+        }
+
+        // 2. Fallback to known Dynamic Island model label, then Manufacturer + Model
         val profile = DynamicIslandProfiles.resolve()
         if (profile != null) return profile.label
         val model = Build.MODEL?.trim().orEmpty()
@@ -110,11 +137,11 @@ object SessionStore {
     fun getToken(ctx: Context): String? = prefs(ctx).getString(KEY_TOKEN, null)
 
     fun getDeviceName(ctx: Context): String {
+        // Always re-read live About Phone name so renaming the phone immediately updates the PC!
+        val live = friendlyDeviceName(ctx)
+        if (live.isNotBlank() && live != "Android Phone") return live
         val stored = prefs(ctx).getString(KEY_DEVICE, null)
-        if (stored.isNullOrBlank() || stored.equals(Build.MODEL, ignoreCase = true)) {
-            return friendlyDeviceName()
-        }
-        return stored
+        return if (!stored.isNullOrBlank()) stored else live
     }
 
     fun getPairedComputer(ctx: Context): PairedComputer? {

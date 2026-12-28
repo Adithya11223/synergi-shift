@@ -82,6 +82,8 @@ object SynergiApi {
         deviceId: String = "",
         battery: Int? = null,
         charging: Boolean = false,
+        signalBars: Int = 0,
+        networkType: String = "Mobile",
     ): ApiResult =
         postJson(
             baseUrl,
@@ -89,8 +91,12 @@ object SynergiApi {
             JSONObject()
                 .put("pin", pin.filter { it.isDigit() })
                 .put("deviceName", deviceName)
+                .put("deviceModel", android.os.Build.MODEL.orEmpty())
+                .put("manufacturer", android.os.Build.MANUFACTURER.orEmpty())
                 .put("deviceId", deviceId)
                 .put("filePort", PhoneFileServer.DEFAULT_PORT)
+                .put("signalBars", signalBars.coerceIn(0, 4))
+                .put("networkType", networkType)
                 .apply {
                     if (battery != null && battery in 0..100) put("battery", battery)
                     put("charging", charging)
@@ -103,6 +109,8 @@ object SynergiApi {
         deviceName: String,
         battery: Int? = null,
         charging: Boolean = false,
+        signalBars: Int = 0,
+        networkType: String = "Mobile",
     ): ApiResult =
         postJson(
             baseUrl,
@@ -110,7 +118,11 @@ object SynergiApi {
             JSONObject()
                 .put("deviceId", deviceId)
                 .put("deviceName", deviceName)
+                .put("deviceModel", android.os.Build.MODEL.orEmpty())
+                .put("manufacturer", android.os.Build.MANUFACTURER.orEmpty())
                 .put("filePort", PhoneFileServer.DEFAULT_PORT)
+                .put("signalBars", signalBars.coerceIn(0, 4))
+                .put("networkType", networkType)
                 .apply {
                     if (battery != null && battery in 0..100) put("battery", battery)
                     put("charging", charging)
@@ -122,13 +134,17 @@ object SynergiApi {
         token: String,
         level: Int,
         charging: Boolean,
+        signalBars: Int = 0,
+        networkType: String = "Mobile",
     ): ApiResult =
         postJson(
             baseUrl,
             "/api/battery",
             JSONObject()
                 .put("battery", level.coerceIn(0, 100))
-                .put("charging", charging),
+                .put("charging", charging)
+                .put("signalBars", signalBars.coerceIn(0, 4))
+                .put("networkType", networkType),
             token,
             readTimeoutMs = 4000,
         )

@@ -9,9 +9,37 @@ import {
   FileText,
   Copy,
   RefreshCw,
+  BatteryCharging,
+  Battery,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 import { QrCodeSvg } from '../components/QrCodeSvg';
+import { resolvePhoneModelImage } from '../data/phoneModels';
+
+const SignalBars: React.FC<{ bars: number | null | undefined; label?: string }> = ({ bars, label }) => {
+  const active = bars == null ? 0 : Math.max(0, Math.min(4, bars));
+  const heights = [5, 8, 11, 14];
+  return (
+    <div className="inline-flex items-center gap-1.5" title="Mobile signal strength">
+      <div className="flex items-end gap-[2px] h-[14px]">
+        {heights.map((h, i) => (
+          <span
+            key={h}
+            style={{ height: h }}
+            className={`w-[3px] rounded-[1px] transition-colors ${
+              i < active ? 'bg-secondary' : 'bg-outline-variant/60'
+            }`}
+          />
+        ))}
+      </div>
+      {label ? (
+        <span className="font-body text-[12px] text-on-surface-variant">{label}</span>
+      ) : (
+        <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">{active}/4</span>
+      )}
+    </div>
+  );
+};
 
 export const ConnectScreen: React.FC = () => {
   const {
@@ -28,6 +56,10 @@ export const ConnectScreen: React.FC = () => {
   } = useSynergi();
 
   const [showQrOverride, setShowQrOverride] = useState(false);
+
+  const activePhoneAsset = activeDevice
+    ? resolvePhoneModelImage(activeDevice.name, activeDevice.model, activeDevice.manufacturer)
+    : null;
 
   return (
     <div className="flex flex-col gap-7 max-w-6xl w-full">
@@ -73,22 +105,46 @@ export const ConnectScreen: React.FC = () => {
 
       {/* Two-Column Native Desktop Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Connected Phone Card OR Clean QR Pairing Card */}
+        {/* Left: Connected Phone Card with REAL MODEL PNG + Battery + Signal OR QR Pairing Card */}
         <section className="lg:col-span-6 glass-panel border border-outline-variant/45 rounded-lg p-7 flex flex-col items-center text-center gap-5">
-          {activeDevice && !showQrOverride ? (
+          {activeDevice && !showQrOverride && activePhoneAsset ? (
             <>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
-                <span className="w-2 h-2 rounded-full bg-secondary live-dot" />
-                Connected
+              <div className="w-full flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
+                  <span className="w-2 h-2 rounded-full bg-secondary live-dot" />
+                  Connected
+                </div>
+
+                {/* Live Battery + Mobile Signal Range */}
+                <div className="flex items-center gap-3 px-3 py-1 rounded-full bg-surface-container-low/90 border border-outline-variant/40">
+                  <SignalBars bars={activeDevice.signalBars} label={activeDevice.networkType || undefined} />
+                  <span className="w-px h-3.5 bg-outline-variant/50" />
+                  <div className="inline-flex items-center gap-1 font-mono text-[12px] text-on-surface tabular-nums">
+                    {activeDevice.charging ? (
+                      <BatteryCharging className="w-4 h-4 text-secondary" />
+                    ) : (
+                      <Battery className="w-4 h-4 text-primary" />
+                    )}
+                    <span>{activeDevice.battery != null ? `${activeDevice.battery}%` : '--%'}</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="w-20 h-20 rounded-xl bg-secondary-container/70 text-on-secondary-container flex items-center justify-center shadow-inner">
-                <Smartphone className="w-10 h-10" />
+              {/* Exact Phone Model Studio PNG Render */}
+              <div className="w-full flex items-center justify-center py-2">
+                <div className="w-40 h-52 rounded-xl bg-white flex items-center justify-center p-2 shadow-[0_14px_34px_rgba(0,0,0,0.08)] border border-outline-variant/30 spring-card overflow-hidden">
+                  <img
+                    src={activePhoneAsset.src}
+                    alt={activeDevice.name}
+                    className="w-full h-full object-contain select-none"
+                    draggable={false}
+                  />
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <h2 className="font-headline text-headline-lg text-on-surface">{activeDevice.name}</h2>
-                <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                <p className="font-body text-body-sm text-on-surface-variant">
                   {activeDevice.battery != null
                     ? `${activeDevice.battery}% battery${activeDevice.charging ? ' • Charging' : ''}`
                     : 'Ready to use'}
@@ -147,7 +203,6 @@ export const ConnectScreen: React.FC = () => {
                 <QrCodeSvg value={systemInfo.companionUrl} size={184} />
               </div>
 
-              {/* Clean 6-digit PIN row (NO IP, NO port, NO raw URL) */}
               <div className="w-full bg-surface-container-low/80 border border-outline-variant/40 rounded-md px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex flex-col items-start">
                   <span className="font-body text-[11px] text-on-surface-variant">Pairing Code</span>
@@ -188,7 +243,7 @@ export const ConnectScreen: React.FC = () => {
           )}
         </section>
 
-        {/* Right Column: Your Phones & Shortcuts */}
+        {/* Right Column: Your Phones (with model PNG thumbs!) & Quick Access */}
         <div className="lg:col-span-6 flex flex-col gap-5">
           <section className="glass-panel border border-outline-variant/45 rounded-lg p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
@@ -214,26 +269,26 @@ export const ConnectScreen: React.FC = () => {
               ) : (
                 devices.map((device) => {
                   const isActive = device.status === 'active';
+                  const modelAsset = resolvePhoneModelImage(device.name, device.model, device.manufacturer);
                   return (
                     <div
                       key={device.id}
-                      className={`rounded-md p-3.5 flex items-center justify-between gap-3 border spring-card ${
+                      className={`rounded-md p-3 flex items-center justify-between gap-3 border spring-card ${
                         isActive
                           ? 'bg-surface-container border-secondary/40'
                           : 'bg-surface-container-low/60 border-outline-variant/35'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 ${
-                            isActive
-                              ? 'bg-secondary-container text-on-secondary-container'
-                              : 'bg-surface-container text-on-surface-variant'
-                          }`}
-                        >
-                          <Smartphone className="w-5 h-5" />
+                        <div className="w-11 h-12 rounded-[9px] bg-white border border-outline-variant/35 flex items-center justify-center p-1 shrink-0 overflow-hidden shadow-sm">
+                          <img
+                            src={modelAsset.src}
+                            alt={device.name}
+                            className="w-full h-full object-contain select-none"
+                            draggable={false}
+                          />
                         </div>
-                        <div className="flex flex-col min-w-0">
+                        <div className="flex flex-col min-w-0 gap-0.5">
                           <div className="flex items-center gap-2">
                             <span className="font-headline text-title-md text-on-surface truncate">
                               {device.name}
@@ -242,15 +297,20 @@ export const ConnectScreen: React.FC = () => {
                               <span className="w-2 h-2 rounded-full bg-secondary live-dot shrink-0" />
                             )}
                           </div>
-                          <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">
-                            {isActive
-                              ? device.battery != null
-                                ? `Connected • ${device.battery}%${device.charging ? '⚡' : ''}`
-                                : 'Connected'
-                              : device.status === 'offline'
-                                ? 'Offline'
-                                : device.lastSeen}
-                          </span>
+                          {isActive ? (
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                                {device.battery != null
+                                  ? `${device.battery}%${device.charging ? '⚡' : ''}`
+                                  : 'Connected'}
+                              </span>
+                              <SignalBars bars={device.signalBars} label={device.networkType || undefined} />
+                            </div>
+                          ) : (
+                            <span className="font-body text-body-sm text-on-surface-variant truncate">
+                              {device.status === 'offline' ? 'Offline' : device.lastSeen}
+                            </span>
+                          )}
                         </div>
                       </div>
                       {isActive ? (

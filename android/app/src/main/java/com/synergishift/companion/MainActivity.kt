@@ -266,7 +266,7 @@ private fun SynergiCompanionApp(
             setMsg("Connecting to laptop...")
             val devId = SessionStore.getDeviceId(ctx)
             val bat = BatteryHelper.read(ctx)
-            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName, devId, bat.level, bat.charging)
+            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName, devId, bat.level, bat.charging, bat.signalBars, bat.networkType)
             val tok = res.body?.optString("token").orEmpty()
             val pcHostname = res.body?.optString("hostname").orEmpty().ifBlank { "Desktop PC" }
             busy = false
@@ -514,7 +514,7 @@ private fun SynergiCompanionApp(
                     val devId = SessionStore.getDeviceId(ctx)
                     val bat = BatteryHelper.read(ctx)
                     // Known device auto-reconnect like Wi-Fi (no PIN needed until forgotten!)
-                    val recon = SynergiApi.reconnect(pc.hostUrl, devId, deviceName, bat.level, bat.charging)
+                    val recon = SynergiApi.reconnect(pc.hostUrl, devId, deviceName, bat.level, bat.charging, bat.signalBars, bat.networkType)
                     val reconTok = recon.body?.optString("token").orEmpty()
                     busy = false
                     if (recon.ok && reconTok.isNotEmpty()) {
