@@ -437,16 +437,19 @@ object SynergiApi {
         downloadUrl: String,
         expectedBytes: Long,
         destFile: java.io.File,
+        shouldStop: () -> String = { "active" },
         onProgress: (gotBytes: Long, totalBytes: Long, pct: Int, speedMbPs: Int, etaSec: Int) -> Unit = { _, _, _, _, _ -> },
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): String = withContext(Dispatchers.IO) {
         val fullUrl = if (downloadUrl.startsWith("http")) downloadUrl else "${baseUrl.trimEnd('/')}$downloadUrl"
         destFile.parentFile?.mkdirs()
 
         for (attempt in 1..5) {
+            val ctlBefore = shouldStop()
+            if (ctlBefore == "paused" || ctlBefore == "cancelled") return@withContext ctlBefore
             val alreadyGot = if (destFile.exists()) destFile.length() else 0L
             if (expectedBytes > 0 && alreadyGot >= expectedBytes) {
                 onProgress(alreadyGot, expectedBytes, 100, 0, 0)
-                return@withContext true
+                return@withContext "completed"
             }
             val startMs = System.currentTimeMillis()
             var conn: HttpURLConnection? = null
@@ -461,7 +464,7 @@ object SynergiApi {
                     }
                 }
                 val code = conn.responseCode
-                if (code == 404 || code == 403) return@withContext false
+                if (code == 404 || code == 403) return@withContext "error"
                 if (code !in 200..299 && code != 206) {
                     if (attempt < 5) delay(1000L * attempt)
                     continue
@@ -483,6 +486,11 @@ object SynergiApi {
                 java.io.FileOutputStream(destFile, resumeAllowed).use { fos ->
                     conn.inputStream.use { ins ->
                         while (true) {
+                            val ctl = shouldStop()
+                            if (ctl == "paused" || ctl == "cancelled") {
+                                fos.flush()
+                                return@withContext ctl
+                            }
                             val read = ins.read(buf)
                             if (read <= 0) break
                             fos.write(buf, 0, read)
@@ -507,16 +515,17 @@ object SynergiApi {
                     val elapsedSec = ((System.currentTimeMillis() - startMs).coerceAtLeast(150)) / 1000.0
                     val finalSpeed = ((gotThisAttempt / (1024.0 * 1024.0)) / elapsedSec).toInt().coerceAtLeast(1)
                     onProgress(got, if (expectedBytes > 0) expectedBytes else got, 100, finalSpeed, 0)
-                    return@withContext true
+                    return@withContext "completed"
                 }
             } catch (_: Exception) {
-                // Retry automatically with HTTP Range resume from alreadyGot!
+                val ctl = shouldStop()
+                if (ctl == "paused" || ctl == "cancelled") return@withContext ctl
             } finally {
                 try { conn?.disconnect() } catch (_: Exception) {}
             }
             if (attempt < 5) delay(1000L * attempt)
         }
-        false
+        "error"
     }
 
     suspend fun downloadFile(

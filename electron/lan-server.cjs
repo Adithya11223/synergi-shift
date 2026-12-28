@@ -974,6 +974,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
   };
 
   const sharedFileMap = new Map(); // shareId -> { fullPath, name, mime, sizeBytes }
+  const activeOutgoingStreams = new Map(); // fileName -> Set<ReadStream>
+  const pausedTransferNames = new Set();
 
   const shareFilePathFromDesktop = ({ filePath, name, mime }) => {
     const resolved = path.resolve(String(filePath || ''));
@@ -1054,7 +1056,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.6.3',
+      version: '2.6.4',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1350,6 +1352,58 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/transfer/control') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const fileName = String(body.fileName || '');
+        const action = ['pause', 'resume', 'cancel'].includes(body.action) ? body.action : 'cancel';
+        if (action === 'pause') {
+          pausedTransferNames.add(fileName);
+          const streams = activeOutgoingStreams.get(fileName);
+          if (streams) {
+            for (const s of streams) { try { s.destroy(); } catch {} }
+            streams.clear();
+          }
+          broadcastDesktop({
+            type: 'transfer-progress',
+            payload: { direction: 'sending', fileName, pct: Number(body.pct || 0), speedMbPs: 0, status: 'paused', deviceName: 'Phone', updatedAt: Date.now() },
+          });
+        } else if (action === 'resume') {
+          pausedTransferNames.delete(fileName);
+          broadcastDesktop({
+            type: 'transfer-progress',
+            payload: { direction: 'sending', fileName, pct: Number(body.pct || 0), speedMbPs: 0, status: 'active', deviceName: 'Phone', updatedAt: Date.now() },
+          });
+        } else if (action === 'cancel') {
+          pausedTransferNames.delete(fileName);
+          const streams = activeOutgoingStreams.get(fileName);
+          if (streams) {
+            for (const s of streams) { try { s.destroy(); } catch {} }
+            activeOutgoingStreams.delete(fileName);
+          }
+          for (const [sid, ent] of sharedFileMap.entries()) {
+            if (ent.name === fileName) sharedFileMap.delete(sid);
+          }
+          broadcastDesktop({
+            type: 'transfer-progress',
+            payload: { direction: 'sending', fileName, pct: 0, speedMbPs: 0, status: 'cancelled', deviceName: 'Phone', updatedAt: Date.now() },
+          });
+        }
+        const delivered = pushToPhones({ type: 'transfer-control', payload: { fileName, action } });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, delivered, action }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/desktop-file') {
       if (!isLoopback(req)) {
         res.writeHead(403, { 'Content-Type': 'application/json' });
@@ -1433,8 +1487,18 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       };
 
       const stream = fs.createReadStream(entry.fullPath, { start, end, highWaterMark: 128 * 1024 });
+      if (!activeOutgoingStreams.has(entry.name)) activeOutgoingStreams.set(entry.name, new Set());
+      const streamSet = activeOutgoingStreams.get(entry.name);
+      streamSet.add(stream);
+      let destroyedByControl = false;
+
       emitProgress('active');
       stream.on('data', (chunk) => {
+        if (pausedTransferNames.has(entry.name)) {
+          destroyedByControl = true;
+          stream.destroy();
+          return;
+        }
         sentThisReq += chunk.length;
         const now = Date.now();
         if (now - lastBroadcastMs > 220) {
@@ -1443,11 +1507,18 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         }
       });
       stream.on('end', () => {
-        const finished = start + sentThisReq >= totalSize;
-        emitProgress(finished ? 'completed' : 'paused');
+        streamSet.delete(stream);
+        if (!destroyedByControl) {
+          const finished = start + sentThisReq >= totalSize;
+          emitProgress(finished ? 'completed' : 'paused');
+        }
+      });
+      stream.on('close', () => {
+        streamSet.delete(stream);
       });
       stream.on('error', () => {
-        emitProgress('error');
+        streamSet.delete(stream);
+        if (!destroyedByControl) emitProgress('error');
         try { res.end(); } catch {}
       });
       req.on('close', () => {

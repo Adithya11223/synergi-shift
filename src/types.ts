@@ -78,7 +78,7 @@ export interface TransferItem {
   transferredMb: number;
   totalMb: number;
   speedMbPs: number;
-  status: 'active' | 'completed' | 'cancelled';
+  status: 'active' | 'paused' | 'completed' | 'cancelled';
   timeLabel: string;
 }
 

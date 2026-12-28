@@ -26,10 +26,20 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.6.4',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.4',
+    latest: true,
+    highlights: [
+      'Draggable floating Transfer Pill: drag it anywhere on screen (position saved automatically), starts cleanly at bottom-right so it never covers header buttons, strict truncation with zero text overflow!',
+      'Real Pause, Resume & Cancel buttons on both the floating pill and Transfers Queue — pauses cleanly and resumes 3 GB+ movies from the exact byte via HTTP Range',
+      'Fixed duplicate entries in the Transfers Queue when re-adding the same file',
+    ],
+  },
+  {
     version: '2.6.3',
     date: 'Dec 29, 2026',
     tag: 'v2.6.3',
-    latest: true,
     highlights: [
       'FIXED 3 GB+ movie & large file transfers: zero-copy disk streaming on desktop (webUtils.getPathForFile + HTTP Range 206 resume) — zero RAM limit, zero fake "Sent" toasts!',
       'FIXED Android large-file OOM crash: replaced in-memory ByteArrayOutputStream with 64 KB chunked disk streaming directly to Downloads/SYNERGi Shift with automatic HTTP Range resume (5 attempts)',

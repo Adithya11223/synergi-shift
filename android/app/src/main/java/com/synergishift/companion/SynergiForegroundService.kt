@@ -96,6 +96,8 @@ class SynergiForegroundService : Service() {
     private var fileServer: PhoneFileServer? = null
     private var mediaWatcher: MediaCaptureWatcher? = null
     private var callManager: SynergiCallManager? = null
+    private val transferControlMap = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val pendingFileDownloads = java.util.concurrent.ConcurrentHashMap<String, Triple<String, String, Long>>()
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -535,78 +537,151 @@ class SynergiForegroundService : Service() {
                     }
                 }
             }
+            "transfer-control" -> {
+                val fileName = payload.optString("fileName").trim()
+                val action = payload.optString("action").trim()
+                if (fileName.isNotEmpty()) {
+                    when (action) {
+                        "pause" -> {
+                            transferControlMap[fileName] = "paused"
+                            DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, 0, 0, "paused")
+                        }
+                        "cancel" -> {
+                            transferControlMap[fileName] = "cancelled"
+                            pendingFileDownloads.remove(fileName)
+                            val safeTmpName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                            runCatching { File(File(cacheDir, "synergi_incoming"), safeTmpName).delete() }
+                            DynamicIslandOverlayService.hide(this)
+                            TransferTracker.updateActive(null)
+                        }
+                        "resume" -> {
+                            transferControlMap[fileName] = "active"
+                            val meta = pendingFileDownloads[fileName]
+                            if (meta != null) {
+                                scope.launch {
+                                    startIncomingFileDownload(host, token, fileName, meta.first, meta.second, meta.third)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             "file" -> {
                 val fileName = payload.optString("name", "shared_file")
                 val mime = payload.optString("mime", "application/octet-stream")
                 val dlUrl = payload.optString("downloadUrl")
                 val expectedBytes = payload.optLong("sizeBytes", 0L)
                 if (dlUrl.isBlank()) return
-
-                TransferTracker.ensureLoaded(this)
-                val tmpDir = File(cacheDir, "synergi_incoming").apply { mkdirs() }
-                val safeTmpName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                val tmpFile = File(tmpDir, safeTmpName)
-                if (tmpFile.exists() && expectedBytes > 0 && tmpFile.length() > expectedBytes) {
-                    tmpFile.delete()
+                transferControlMap[fileName] = "active"
+                pendingFileDownloads[fileName] = Triple(mime, dlUrl, expectedBytes)
+                scope.launch {
+                    startIncomingFileDownload(host, token, fileName, mime, dlUrl, expectedBytes)
                 }
+            }
+        }
+    }
 
-                var lastPcReport = 0L
-                val ok = SynergiApi.downloadFileToFile(host, token, dlUrl, expectedBytes, tmpFile) { got, total, pct, speed, eta ->
-                    val status = if (pct >= 100) "completed" else "active"
-                    TransferTracker.updateActive(
-                        ActiveTransferState(
-                            direction = "receiving",
-                            fileName = fileName,
-                            transferredBytes = got,
-                            totalBytes = total,
-                            pct = pct,
-                            speedMbPs = speed,
-                            etaSeconds = eta,
-                            status = status,
-                        )
-                    )
-                    DynamicIslandOverlayService.updateProgress(
-                        ctx = this,
-                        direction = "receiving",
+    private suspend fun startIncomingFileDownload(
+        host: String,
+        token: String,
+        fileName: String,
+        mime: String,
+        dlUrl: String,
+        expectedBytes: Long,
+    ) {
+        TransferTracker.ensureLoaded(this)
+        val tmpDir = File(cacheDir, "synergi_incoming").apply { mkdirs() }
+        val safeTmpName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val tmpFile = File(tmpDir, safeTmpName)
+        if (tmpFile.exists() && expectedBytes > 0 && tmpFile.length() > expectedBytes) {
+            tmpFile.delete()
+        }
+
+        var lastPcReport = 0L
+        var lastPct = 0
+        val result = SynergiApi.downloadFileToFile(
+            baseUrl = host,
+            token = token,
+            downloadUrl = dlUrl,
+            expectedBytes = expectedBytes,
+            destFile = tmpFile,
+            shouldStop = { transferControlMap[fileName] ?: "active" },
+        ) { got, total, pct, speed, eta ->
+            lastPct = pct
+            val status = if (pct >= 100) "completed" else "active"
+            TransferTracker.updateActive(
+                ActiveTransferState(
+                    direction = "receiving",
+                    fileName = fileName,
+                    transferredBytes = got,
+                    totalBytes = total,
+                    pct = pct,
+                    speedMbPs = speed,
+                    etaSeconds = eta,
+                    status = status,
+                )
+            )
+            DynamicIslandOverlayService.updateProgress(
+                ctx = this,
+                direction = "receiving",
+                fileName = fileName,
+                pct = pct,
+                speedMbPs = speed,
+                status = status,
+            )
+            val now = System.currentTimeMillis()
+            if (now - lastPcReport > 450 || pct >= 100) {
+                lastPcReport = now
+                scope.launch {
+                    SynergiApi.reportTransferProgress(host, token, "sending", fileName, pct, speed, status)
+                }
+            }
+        }
+
+        when (result) {
+            "completed" -> {
+                pendingFileDownloads.remove(fileName)
+                transferControlMap.remove(fileName)
+                val savedSize = tmpFile.length()
+                saveStreamToDownloads(fileName, mime, tmpFile)
+                try { tmpFile.delete() } catch (_: Exception) {}
+                playCue("success")
+                val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                TransferTracker.record(
+                    this,
+                    TransferRecord(
+                        id = "rx-${System.currentTimeMillis()}",
                         fileName = fileName,
-                        pct = pct,
-                        speedMbPs = speed,
-                        status = status,
-                    )
-                    val now = System.currentTimeMillis()
-                    if (now - lastPcReport > 450 || pct >= 100) {
-                        lastPcReport = now
-                        scope.launch {
-                            SynergiApi.reportTransferProgress(host, token, "sending", fileName, pct, speed, status)
-                        }
-                    }
+                        sizeBytes = savedSize,
+                        direction = "received",
+                        timeLabel = hhmm,
+                        status = "Received",
+                    ),
+                )
+                notifyUser("Received file from PC", "$fileName saved to Downloads/SYNERGi Shift")
+                delay(1800)
+                TransferTracker.updateActive(null)
+            }
+            "paused" -> {
+                DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, lastPct, 0, "paused")
+                scope.launch {
+                    SynergiApi.reportTransferProgress(host, token, "sending", fileName, lastPct, 0, "paused")
                 }
-
-                if (ok && tmpFile.exists()) {
-                    val savedSize = tmpFile.length()
-                    saveStreamToDownloads(fileName, mime, tmpFile)
-                    try { tmpFile.delete() } catch (_: Exception) {}
-                    playCue("success")
-                    val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-                    TransferTracker.record(
-                        this,
-                        TransferRecord(
-                            id = "rx-${System.currentTimeMillis()}",
-                            fileName = fileName,
-                            sizeBytes = savedSize,
-                            direction = "received",
-                            timeLabel = hhmm,
-                            status = "Received",
-                        ),
-                    )
-                    notifyUser("Received file from PC", "$fileName saved to Downloads/SYNERGi Shift")
-                    delay(1800)
-                    TransferTracker.updateActive(null)
-                } else {
-                    playCue("error")
-                    DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, 0, 0, "error")
-                    TransferTracker.updateActive(null)
+            }
+            "cancelled" -> {
+                pendingFileDownloads.remove(fileName)
+                transferControlMap.remove(fileName)
+                try { tmpFile.delete() } catch (_: Exception) {}
+                DynamicIslandOverlayService.hide(this)
+                TransferTracker.updateActive(null)
+            }
+            else -> {
+                playCue("error")
+                DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, lastPct, 0, "error")
+                scope.launch {
+                    SynergiApi.reportTransferProgress(host, token, "sending", fileName, lastPct, 0, "error")
                 }
+                TransferTracker.updateActive(null)
             }
         }
     }

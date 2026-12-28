@@ -5,6 +5,8 @@ import {
   FileArchive,
   Image as ImageIcon,
   FileText,
+  Pause,
+  Play,
   X,
   CheckCircle2,
   XCircle,
@@ -13,11 +15,11 @@ import { useSynergi } from '../context/SynergiContext';
 import type { TransferItem } from '../types';
 
 export const TransfersScreen: React.FC = () => {
-  const { transfers, activeDevice, cancelTransfer, clearCompletedTransfers, openDownloadFolder, navigate } =
+  const { transfers, activeDevice, controlTransfer, cancelTransfer, clearCompletedTransfers, openDownloadFolder, navigate } =
     useSynergi();
 
-  const active = transfers.filter((t) => t.status === 'active');
-  const finished = transfers.filter((t) => t.status !== 'active');
+  const active = transfers.filter((t) => t.status === 'active' || t.status === 'paused');
+  const finished = transfers.filter((t) => t.status !== 'active' && t.status !== 'paused');
 
   const renderIcon = (kind: TransferItem['kind']) => {
     if (kind === 'video') return <Film className="w-5 h-5" />;
@@ -77,40 +79,52 @@ export const TransfersScreen: React.FC = () => {
             {active.map((item) => {
               const pct = Math.min(100, Math.round((item.transferredMb / Math.max(0.1, item.totalMb)) * 100));
               const isIncoming = item.direction === 'phone-to-pc';
+              const isPaused = item.status === 'paused';
               return (
                 <div
                   key={item.id}
                   className={`glass-panel border rounded-xl p-gutter-lg flex flex-col gap-gutter-sm ${
-                    isIncoming ? 'border-primary/35' : 'border-outline-variant'
+                    isPaused ? 'border-amber-400/45' : isIncoming ? 'border-primary/35' : 'border-outline-variant'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-gutter-md">
-                    <div className="flex items-center gap-gutter-md min-w-0">
+                  <div className="flex items-center justify-between gap-gutter-md min-w-0">
+                    <div className="flex items-center gap-gutter-md min-w-0 flex-1">
                       <div
                         className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                          isIncoming
-                            ? 'bg-primary-container text-on-primary-container'
-                            : 'bg-secondary-container text-on-secondary-container'
+                          isPaused
+                            ? 'bg-amber-500/15 text-amber-400'
+                            : isIncoming
+                              ? 'bg-primary-container text-on-primary-container'
+                              : 'bg-secondary-container text-on-secondary-container'
                         }`}
                       >
                         {renderIcon(item.kind)}
                       </div>
-                      <div className="flex flex-col min-w-0">
+                      <div className="flex flex-col min-w-0 flex-1">
                         <span className="font-headline text-title-md text-on-surface truncate">
                           {item.fileName}
                         </span>
-                        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums truncate">
                           {isIncoming
                             ? `${activeDevice?.name ?? 'Phone'} → Laptop`
                             : `Laptop → ${activeDevice?.name ?? 'Phone'}`}{' '}
                           • {item.transferredMb} MB / {item.totalMb} MB ({pct}%)
+                          {isPaused ? ' • Paused' : ''}
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-gutter-md shrink-0">
-                      <span className="font-mono text-mono-md text-secondary tabular-nums">
-                        {item.speedMbPs} MB/s
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-mono-md text-secondary tabular-nums mr-1">
+                        {isPaused ? 'Paused' : `${item.speedMbPs} MB/s`}
                       </span>
+                      <button
+                        type="button"
+                        aria-label={isPaused ? 'Resume transfer' : 'Pause transfer'}
+                        onClick={() => void controlTransfer(item.fileName, isPaused ? 'resume' : 'pause', pct)}
+                        className="w-8 h-8 rounded-full bg-surface-container-low text-on-surface hover:text-primary flex items-center justify-center"
+                      >
+                        {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                      </button>
                       <button
                         type="button"
                         aria-label="Cancel transfer"
@@ -123,8 +137,8 @@ export const TransfersScreen: React.FC = () => {
                   </div>
                   <div className="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isIncoming ? 'bg-primary-container' : 'bg-secondary'
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isPaused ? 'bg-amber-400' : isIncoming ? 'bg-primary-container' : 'bg-secondary'
                       }`}
                       style={{ width: `${pct}%` }}
                     />

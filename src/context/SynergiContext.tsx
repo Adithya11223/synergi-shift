@@ -182,6 +182,7 @@ interface SynergiContextValue {
     screen: LiveStreamFrame | null;
   };
   liveTransfer: LiveTransferProgress | null;
+  controlTransfer: (fileName: string, action: 'pause' | 'resume' | 'cancel', pct?: number) => Promise<void>;
   mediaPopup: MediaPopupItem | null;
   dismissMediaPopup: () => void;
   callState: CallHandoffState | null;
@@ -323,7 +324,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.6.3',
+    version: '2.6.4',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -535,17 +536,22 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const totalBytes = typeof p.totalBytes === 'number' ? p.totalBytes : undefined;
         const transferredBytes = typeof p.transferredBytes === 'number' ? p.transferredBytes : undefined;
         const fileName = String(p.fileName || 'Transfer');
-        setLiveTransfer({
-          direction: p.direction === 'receiving' ? 'receiving' : 'sending',
-          fileName,
-          transferredBytes,
-          totalBytes,
-          pct,
-          speedMbPs,
-          status: p.status || 'active',
-          deviceName: String(p.deviceName || 'Android Phone'),
-          updatedAt: Number(p.updatedAt || Date.now()),
-        });
+        const statusVal = p.status === 'cancelled' ? 'cancelled' : p.status === 'paused' ? 'paused' : p.status === 'completed' ? 'completed' : p.status === 'error' ? 'error' : 'active';
+        if (statusVal === 'cancelled') {
+          setLiveTransfer((cur) => (cur && cur.fileName === fileName ? null : cur));
+        } else {
+          setLiveTransfer({
+            direction: p.direction === 'receiving' ? 'receiving' : 'sending',
+            fileName,
+            transferredBytes,
+            totalBytes,
+            pct,
+            speedMbPs,
+            status: statusVal,
+            deviceName: String(p.deviceName || 'Android Phone'),
+            updatedAt: Number(p.updatedAt || Date.now()),
+          });
+        }
         setTransfers((prev) =>
           prev.map((t) => {
             if (t.fileName !== fileName) return t;
@@ -556,14 +562,14 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
             return {
               ...t,
               totalMb: totMb,
-              transferredMb: Math.min(totMb, doneMb),
-              speedMbPs: speedMbPs || t.speedMbPs,
-              status: p.status === 'completed' ? 'completed' : p.status === 'error' ? 'cancelled' : 'active',
-              timeLabel: p.status === 'completed' ? nowHHMM() : 'Now',
+              transferredMb: statusVal === 'cancelled' ? t.transferredMb : Math.min(totMb, doneMb),
+              speedMbPs: statusVal === 'paused' || statusVal === 'cancelled' ? 0 : (speedMbPs || t.speedMbPs),
+              status: statusVal === 'completed' ? 'completed' : statusVal === 'cancelled' || statusVal === 'error' ? 'cancelled' : statusVal === 'paused' ? 'paused' : 'active',
+              timeLabel: statusVal === 'completed' ? nowHHMM() : statusVal === 'paused' ? 'Paused' : 'Now',
             };
           })
         );
-        if (p.status === 'completed') {
+        if (statusVal === 'completed') {
           playSound('success');
           window.setTimeout(() => {
             setLiveTransfer((cur) => (cur && cur.status === 'completed' ? null : cur));
@@ -1069,7 +1075,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
               status: 'active',
               timeLabel: 'Now',
             },
-            ...prev,
+            ...prev.filter((t) => !(t.fileName === file.name && (t.status === 'active' || t.status === 'paused'))),
           ]);
 
           setLiveTransfer({
@@ -1320,16 +1326,67 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [gallery, selectedPhotoId, pushToast]
   );
 
+  const controlTransfer = useCallback(
+    async (fileName: string, action: 'pause' | 'resume' | 'cancel', pct = 0) => {
+      const port = systemInfo.serverPort || 47820;
+      try {
+        await fetch(`http://127.0.0.1:${port}/api/transfer/control`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ fileName, action, pct }),
+        });
+        if (action === 'cancel') {
+          setLiveTransfer((cur) => (cur && cur.fileName === fileName ? null : cur));
+          setTransfers((prev) =>
+            prev.map((t) =>
+              t.fileName === fileName && (t.status === 'active' || t.status === 'paused')
+                ? { ...t, status: 'cancelled', speedMbPs: 0, timeLabel: nowHHMM() }
+                : t
+            )
+          );
+          pushToast(`Cancelled ${fileName}`, 'info');
+        } else if (action === 'pause') {
+          setLiveTransfer((cur) => (cur && cur.fileName === fileName ? { ...cur, status: 'paused', speedMbPs: 0 } : cur));
+          setTransfers((prev) =>
+            prev.map((t) =>
+              t.fileName === fileName && t.status === 'active'
+                ? { ...t, status: 'paused', speedMbPs: 0, timeLabel: 'Paused' }
+                : t
+            )
+          );
+          pushToast(`Paused ${fileName}`, 'info');
+        } else {
+          setLiveTransfer((cur) => (cur && cur.fileName === fileName ? { ...cur, status: 'active' } : cur));
+          setTransfers((prev) =>
+            prev.map((t) =>
+              t.fileName === fileName && t.status === 'paused'
+                ? { ...t, status: 'active', timeLabel: 'Now' }
+                : t
+            )
+          );
+          pushToast(`Resuming ${fileName}...`, 'info');
+        }
+      } catch {
+        pushToast(`Could not ${action} transfer`, 'error');
+      }
+    },
+    [systemInfo.serverPort, pushToast]
+  );
+
   const cancelTransfer = useCallback(
     (id: string) => {
-      setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t)));
-      pushToast('Transfer cancelled', 'info');
+      const found = transfers.find((t) => t.id === id);
+      if (found) {
+        void controlTransfer(found.fileName, 'cancel', 0);
+      } else {
+        setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: 'cancelled', timeLabel: nowHHMM() } : t)));
+      }
     },
-    [pushToast, systemInfo.serverPort]
+    [transfers, controlTransfer]
   );
 
   const clearCompletedTransfers = useCallback(() => {
-    setTransfers((prev) => prev.filter((t) => t.status === 'active'));
+    setTransfers((prev) => prev.filter((t) => t.status === 'active' || t.status === 'paused'));
     pushToast('Cleared completed transfers', 'info');
   }, [pushToast]);
 
@@ -1868,6 +1925,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActiveCastApp,
     liveStreams,
     liveTransfer,
+    controlTransfer,
     mediaPopup,
     dismissMediaPopup,
     callState,
