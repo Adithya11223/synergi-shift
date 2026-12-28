@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.6',
+    date: 'Dec 29, 2026',
+    tag: 'v2.4.6',
+    latest: true,
+    highlights: [
+      'FIXED Screen Mirror layout: edge-to-edge full-bleed phone bezel sized precisely to real stream aspect ratio (zero double status bar or gray side gutters)',
+      'HUGE latency fix: switched from Base64/JSON/IPC per frame to raw binary JPEG upload (/api/stream/raw) + direct zero-IPC MJPEG streaming (/api/stream/mjpeg) for ~3–4× faster frame rate',
+      'Clean live telemetry pill below the phone frame (FPS, resolution, MJPEG Direct) + fixed notification timestamp wrapping',
+      'Filtered out redundant Android "SYNERGi Shift is sharing or recording screen" notification',
+    ],
+  },
+  {
     version: '2.4.5',
     date: 'Dec 28, 2026',
     tag: 'v2.4.5',
-    latest: true,
     highlights: [
       'Fixed Android APK CI build error (Kotlin forward reference in MainActivity) — all 5 release downloads live!',
       'FIXED Android 15 (iQOO 13) foreground sync crash: added CHANGE_NETWORK_STATE & CHANGE_WIFI_STATE required for connectedDevice FGS type',

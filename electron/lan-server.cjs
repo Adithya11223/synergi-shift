@@ -626,8 +626,62 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
   const desktopClients = new Set(); // SSE responses for desktop web clients
   const phoneClients = new Map(); // res -> token
   const sharedFiles = []; // files pushed from laptop -> phone
-  const streamFrames = { webcam: null, screen: null }; // latest live JPEG frame per channel
+  const streamFrames = { webcam: null, screen: null }; // latest live frame metadata per channel
+  const rawBuffers = { webcam: null, screen: null }; // latest raw JPEG Buffer per channel
+  const mjpegClients = { webcam: new Set(), screen: new Set() }; // direct multipart/x-mixed-replace consumers
+  const streamStats = {
+    webcam: { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 },
+    screen: { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 },
+  };
   const localIp = getLocalIp();
+
+  const writeMjpegChunk = (res, jpegBuf) => {
+    try {
+      res.write(
+        `--synergiframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpegBuf.length}\r\n\r\n`
+      );
+      res.write(jpegBuf);
+      res.write('\r\n');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const pushMjpegFrame = (ch, jpegBuf, width, height, deviceName) => {
+    const now = Date.now();
+    rawBuffers[ch] = jpegBuf;
+    const st = streamStats[ch];
+    const wasIdle = !streamFrames[ch];
+    st.count += 1;
+    const elapsed = now - st.windowStart;
+    if (elapsed >= 1000) {
+      st.fps = Math.round((st.count * 1000) / elapsed);
+      st.count = 0;
+      st.windowStart = now;
+    }
+    const meta = {
+      channel: ch,
+      width: Number(width || 0),
+      height: Number(height || 0),
+      deviceName: String(deviceName || 'Android Phone'),
+      fps: st.fps || Math.max(1, st.count),
+      updatedAt: now,
+    };
+    streamFrames[ch] = meta;
+
+    for (const client of mjpegClients[ch]) {
+      if (!writeMjpegChunk(client, jpegBuf)) {
+        mjpegClients[ch].delete(client);
+      }
+    }
+
+    // Throttle React metadata notifications to ~1 Hz (0 IPC overhead per frame!)
+    if (wasIdle || now - st.lastNotify >= 900) {
+      st.lastNotify = now;
+      broadcastDesktop({ type: 'stream-status', payload: meta });
+    }
+  };
   const hostname = os.hostname();
   let resolvedDownloads = downloadDir || path.join(os.homedir(), 'Downloads', 'SynergiShift');
 
@@ -702,7 +756,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.5',
+      version: '2.4.6',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -775,8 +829,67 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         return;
       }
       const ch = url.searchParams.get('channel') === 'screen' ? 'screen' : 'webcam';
+      const meta = streamFrames[ch];
+      const buf = rawBuffers[ch];
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, channel: ch, frame: streamFrames[ch] }));
+      res.end(
+        JSON.stringify({
+          ok: true,
+          channel: ch,
+          frame: meta
+            ? {
+                ...meta,
+                dataUrl: buf ? `data:image/jpeg;base64,${buf.toString('base64')}` : meta.dataUrl,
+              }
+            : null,
+        })
+      );
+      return;
+    }
+
+    // Zero-IPC, low-latency MJPEG live stream directly into desktop <img>
+    if (req.method === 'GET' && url.pathname === '/api/stream/mjpeg') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      const ch = url.searchParams.get('channel') === 'screen' ? 'screen' : 'webcam';
+      res.writeHead(200, {
+        'Content-Type': 'multipart/x-mixed-replace; boundary=synergiframe',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, pre-check=0, post-check=0, max-age=0',
+        Pragma: 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      if (rawBuffers[ch]) writeMjpegChunk(res, rawBuffers[ch]);
+      mjpegClients[ch].add(res);
+      req.on('close', () => {
+        mjpegClients[ch].delete(res);
+      });
+      return;
+    }
+
+    // Raw JPEG snapshot endpoint for instant screenshots
+    if (req.method === 'GET' && url.pathname === '/api/stream/snapshot') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      const ch = url.searchParams.get('channel') === 'screen' ? 'screen' : 'webcam';
+      const buf = rawBuffers[ch];
+      if (!buf) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'No active frame' }));
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': buf.length,
+        'Cache-Control': 'no-store',
+      });
+      res.end(buf);
       return;
     }
 
@@ -1059,28 +1172,61 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         return;
       }
 
+      // Ultra-low-latency raw binary JPEG upload (no Base64, no JSON overhead!)
+      if (req.method === 'POST' && url.pathname === '/api/stream/raw') {
+        const ch = url.searchParams.get('channel') === 'screen' ? 'screen' : 'webcam';
+        const width = Number(url.searchParams.get('w') || 0);
+        const height = Number(url.searchParams.get('h') || 0);
+        const dev = validTokens.get(token);
+        const chunks = [];
+        let total = 0;
+        const limit = 2 * 1024 * 1024;
+        await new Promise((resolve, reject) => {
+          req.on('data', (chunk) => {
+            total += chunk.length;
+            if (total > limit) {
+              reject(new Error('Frame too large'));
+              req.destroy();
+              return;
+            }
+            chunks.push(chunk);
+          });
+          req.on('end', resolve);
+          req.on('error', reject);
+        });
+        if (total < 16) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Empty frame' }));
+          return;
+        }
+        const buf = Buffer.concat(chunks);
+        pushMjpegFrame(ch, buf, width, height, dev?.deviceName || 'Android Phone');
+        res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'keep-alive' });
+        res.end('{"ok":true}');
+        return;
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/stream/frame') {
         const body = await readBodyJson(req, 4 * 1024 * 1024);
         const ch = body.channel === 'screen' ? 'screen' : 'webcam';
         const dataUrl = String(body.dataUrl || '');
-        if (!/^data:image\/(jpeg|jpg|png|webp);base64,/.test(dataUrl)) {
+        const match = dataUrl.match(/^data:image\/(?:jpeg|jpg|png|webp);base64,(.+)$/);
+        if (!match) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Invalid image frame' }));
           return;
         }
         const dev = validTokens.get(token);
-        const frame = {
-          channel: ch,
-          dataUrl,
-          width: Number(body.width || 0),
-          height: Number(body.height || 0),
-          deviceName: String(body.deviceName || dev?.deviceName || 'Android Phone'),
-          updatedAt: Date.now(),
-        };
-        streamFrames[ch] = frame;
-        broadcastDesktop({ type: 'stream-frame', payload: frame });
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true }));
+        const buf = Buffer.from(match[1], 'base64');
+        pushMjpegFrame(
+          ch,
+          buf,
+          Number(body.width || 0),
+          Number(body.height || 0),
+          String(body.deviceName || dev?.deviceName || 'Android Phone')
+        );
+        res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'keep-alive' });
+        res.end('{"ok":true}');
         return;
       }
 
@@ -1088,6 +1234,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         const body = await readBodyJson(req);
         const ch = body.channel === 'screen' ? 'screen' : 'webcam';
         streamFrames[ch] = null;
+        rawBuffers[ch] = null;
+        streamStats[ch] = { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 };
         broadcastDesktop({ type: 'stream-stopped', payload: { channel: ch } });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));

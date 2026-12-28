@@ -44,10 +44,24 @@ export const WebcamScreen: React.FC = () => {
     };
   }, [useLiveCam]);
 
-  const handleSnapshot = () => {
-    if (phoneStream?.dataUrl) {
-      addGallerySnapshot(`PhoneCam_${Date.now()}.jpg`, phoneStream.dataUrl);
-      return;
+  const handleSnapshot = async () => {
+    if (phoneStream?.snapshotUrl) {
+      try {
+        const res = await fetch(`${phoneStream.snapshotUrl}&t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const blob = await res.blob();
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          addGallerySnapshot(`PhoneCam_${Date.now()}.jpg`, dataUrl);
+          return;
+        }
+      } catch {
+        // fallback below
+      }
     }
     if (useLiveCam && videoRef.current) {
       const canvas = document.createElement('canvas');
@@ -108,9 +122,9 @@ export const WebcamScreen: React.FC = () => {
         {/* 16:9 Live Camera Preview */}
         <section className="lg:col-span-8 glass-panel border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-gutter-md">
           <div className="relative rounded-lg overflow-hidden border border-outline-variant bg-on-surface/5">
-            {phoneStream?.dataUrl ? (
+            {phoneStream ? (
               <img
-                src={phoneStream.dataUrl}
+                src={phoneStream.mjpegUrl}
                 alt="Live Phone Camera Feed"
                 className={`w-full h-[420px] object-cover transition-all duration-150 ${
                   flipped ? '-scale-x-100' : ''

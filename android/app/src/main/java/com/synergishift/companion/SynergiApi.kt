@@ -129,6 +129,40 @@ object SynergiApi {
             readTimeoutMs = 4000,
         )
 
+    /**
+     * Ultra-low-latency raw binary JPEG upload (no Base64, no JSON overhead).
+     */
+    suspend fun sendStreamFrameRaw(
+        baseUrl: String,
+        token: String,
+        channel: String,
+        jpegBytes: ByteArray,
+        width: Int,
+        height: Int,
+    ): ApiResult = withContext(Dispatchers.IO) {
+        try {
+            val url = URL("${baseUrl.trimEnd('/')}/api/stream/raw?channel=$channel&w=$width&h=$height")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 2500
+                readTimeout = 2500
+                doOutput = true
+                setFixedLengthStreamingMode(jpegBytes.size)
+                setRequestProperty("Content-Type", "image/jpeg")
+                setRequestProperty("Connection", "keep-alive")
+                setRequestProperty("x-synergi-token", token)
+            }
+            conn.outputStream.use { it.write(jpegBytes) }
+            val code = conn.responseCode
+            conn.inputStream?.close()
+            conn.disconnect()
+            if (code in 200..299) ApiResult(true, null)
+            else ApiResult(false, null, "HTTP $code")
+        } catch (e: Exception) {
+            ApiResult(false, null, e.message ?: "Stream error")
+        }
+    }
+
     suspend fun sendStreamFrame(
         baseUrl: String,
         token: String,

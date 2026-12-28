@@ -21,6 +21,10 @@ class SynergiNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         if (title.isEmpty() && text.isEmpty()) return
+        // Skip noisy OS screen-recording indicator notifications for our own mirror session
+        if (title.contains("SYNERGi Shift", ignoreCase = true) &&
+            (title.contains("sharing", ignoreCase = true) || text.contains("sharing", ignoreCase = true))
+        ) return
 
         val pkg = sbn.packageName.lowercase()
         val appLabel = when {

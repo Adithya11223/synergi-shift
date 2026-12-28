@@ -199,7 +199,9 @@ export interface LiveTransferProgress {
 
 export interface LiveStreamFrame {
   channel: 'webcam' | 'screen';
-  dataUrl: string;
+  mjpegUrl: string;
+  snapshotUrl: string;
+  fps: number;
   width: number;
   height: number;
   deviceName: string;
@@ -257,7 +259,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.5',
+    version: '2.4.6',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -364,13 +366,16 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ...prev.map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
           ];
         });
-      } else if (event.type === 'stream-frame' && event.payload?.dataUrl) {
+      } else if ((event.type === 'stream-status' || event.type === 'stream-frame') && event.payload) {
         const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
+        const port = systemInfo.serverPort || 47820;
         setLiveStreams((prev) => ({
           ...prev,
           [ch]: {
             channel: ch,
-            dataUrl: event.payload.dataUrl,
+            mjpegUrl: `http://127.0.0.1:${port}/api/stream/mjpeg?channel=${ch}`,
+            snapshotUrl: `http://127.0.0.1:${port}/api/stream/snapshot?channel=${ch}`,
+            fps: Number(event.payload.fps || 0),
             width: Number(event.payload.width || 0),
             height: Number(event.payload.height || 0),
             deviceName: event.payload.deviceName || 'Android Phone',
@@ -494,7 +499,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         pushToast(`Synced note "${note.title}" from phone`, 'success');
       }
     },
-    [pushToast]
+    [pushToast, systemInfo.serverPort]
   );
 
   // Hydrate system info + subscribe to Electron IPC or browser SSE
@@ -811,7 +816,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ...prev,
       ]);
     },
-    [pushToast]
+    [pushToast, systemInfo.serverPort]
   );
 
   const uploadFilesFromPc = useCallback(
@@ -976,7 +981,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ]);
       pushToast(`Downloaded ${item.name}`, 'success');
     },
-    [pushToast]
+    [pushToast, systemInfo.serverPort]
   );
 
   const createFolder = useCallback(
@@ -1061,7 +1066,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ]);
       pushToast(`Downloaded ${item.name}`, 'success');
     },
-    [pushToast]
+    [pushToast, systemInfo.serverPort]
   );
 
   const deleteGalleryItem = useCallback(
@@ -1084,7 +1089,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t)));
       pushToast('Transfer cancelled', 'info');
     },
-    [pushToast]
+    [pushToast, systemInfo.serverPort]
   );
 
   const clearCompletedTransfers = useCallback(() => {
@@ -1260,7 +1265,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       URL.revokeObjectURL(url);
       pushToast('Exported note as Markdown', 'success');
     },
-    [pushToast]
+    [pushToast, systemInfo.serverPort]
   );
 
   const replyToNotification = useCallback(

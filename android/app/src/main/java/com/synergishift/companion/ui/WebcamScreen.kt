@@ -167,7 +167,7 @@ fun WebcamScreen(
 
                                     analysis.setAnalyzer(executor) { image ->
                                         val now = System.currentTimeMillis()
-                                        if (now - lastSent < 140 || !uploading.compareAndSet(false, true)) {
+                                        if (now - lastSent < 55 || !uploading.compareAndSet(false, true)) {
                                             image.close()
                                             return@setAnalyzer
                                         }
@@ -186,7 +186,7 @@ fun WebcamScreen(
                                         val (jpeg, w, h) = payload
                                         scope.launch {
                                             try {
-                                                val res = SynergiApi.sendStreamFrame(hostUrl, token, "webcam", jpeg, w, h, deviceName)
+                                                val res = SynergiApi.sendStreamFrameRaw(hostUrl, token, "webcam", jpeg, w, h)
                                                 if (res.ok) {
                                                     frameCount += 1
                                                     val sec = ((System.currentTimeMillis() - startedMs).coerceAtLeast(1000)) / 1000.0

@@ -171,7 +171,7 @@ class ScreenMirrorService : Service() {
         val metrics = resources.displayMetrics
         val srcW = metrics.widthPixels.coerceAtLeast(360)
         val srcH = metrics.heightPixels.coerceAtLeast(640)
-        val scale = (540f / srcW.toFloat()).coerceAtMost(1f)
+        val scale = (480f / srcW.toFloat()).coerceAtMost(1f)
         // Always round to even dimensions for GPU/ImageReader compatibility
         val targetW = ((srcW * scale).toInt().coerceAtLeast(240) / 2) * 2
         val targetH = ((srcH * scale).toInt().coerceAtLeast(320) / 2) * 2
@@ -203,7 +203,8 @@ class ScreenMirrorService : Service() {
                 } ?: return@setOnImageAvailableListener
 
                 val now = System.currentTimeMillis()
-                if (now - lastSentMs < 155 || !uploading.compareAndSet(false, true)) {
+                // ~22 FPS cap with backpressure gate — zero frame queue lag!
+                if (now - lastSentMs < 45 || !uploading.compareAndSet(false, true)) {
                     image.close()
                     return@setOnImageAvailableListener
                 }
@@ -223,7 +224,7 @@ class ScreenMirrorService : Service() {
                         Bitmap.createBitmap(bmp, 0, 0, image.width, image.height).also { bmp.recycle() }
                     } else bmp
                     val baos = ByteArrayOutputStream()
-                    cropped.compress(Bitmap.CompressFormat.JPEG, 60, baos)
+                    cropped.compress(Bitmap.CompressFormat.JPEG, 52, baos)
                     cropped.recycle()
                     baos.toByteArray()
                 } catch (e: Exception) {
@@ -249,7 +250,7 @@ class ScreenMirrorService : Service() {
 
                 scope.launch {
                     try {
-                        val res = SynergiApi.sendStreamFrame(host, tok, "screen", jpegBytes, targetW, targetH, devName)
+                        val res = SynergiApi.sendStreamFrameRaw(host, tok, "screen", jpegBytes, targetW, targetH)
                         if (res.ok) {
                             _framesSent.value = _framesSent.value + 1
                             _lastError.value = null
