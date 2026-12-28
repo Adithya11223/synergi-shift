@@ -21,7 +21,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
-import { resolveDynamicIslandProfile } from '../data/dynamicIsland';
 
 const FPS_OPTIONS = [30, 60, 90, 120] as const;
 const QUALITY_OPTIONS: Array<{ id: 'sd' | 'hd' | 'fhd'; label: string; hint: string }> = [
@@ -53,8 +52,6 @@ export const MirrorScreen: React.FC = () => {
   } = useSynergi();
 
   const liveScreen = liveStreams.screen;
-  const islandProfile = resolveDynamicIslandProfile(activeDevice?.name, activeDevice?.model);
-  const [islandExpanded, setIslandExpanded] = useState(false);
   const [recentShot, setRecentShot] = useState<string | null>(null);
   const [targetFps, setTargetFps] = useState<number>(60);
   const [quality, setQuality] = useState<'sd' | 'hd' | 'fhd'>('hd');
@@ -401,66 +398,6 @@ export const MirrorScreen: React.FC = () => {
                   }
                   className="object-fill select-none cursor-pointer"
                 />
-
-                {islandProfile && islandState && (
-                  <button
-                    type="button"
-                    onClick={() => setIslandExpanded((v) => !v)}
-                    style={{
-                      width: islandExpanded ? 260 : Math.min(196, islandProfile.widthDp),
-                      height: islandExpanded ? 80 : Math.min(32, islandProfile.heightDp),
-                      borderRadius: islandExpanded ? 20 : islandProfile.cornerRadiusDp,
-                      top: 8,
-                    }}
-                    className="absolute left-1/2 -translate-x-1/2 z-20 bg-[#0B1C30]/95 backdrop-blur-md text-white border border-white/15 shadow-lg px-3 flex flex-col justify-center overflow-hidden"
-                  >
-                    {!islandExpanded ? (
-                      <div className="flex items-center justify-between gap-2 w-full">
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold">
-                          {islandState.status === 'completed' ? (
-                            <Check className="w-3.5 h-3.5 text-[#82F5C1]" />
-                          ) : islandState.direction === 'receiving' ? (
-                            <ArrowDown className="w-3.5 h-3.5 text-[#82F5C1]" />
-                          ) : (
-                            <ArrowUp className="w-3.5 h-3.5 text-[#58A6FF]" />
-                          )}
-                          <span>{islandState.pct}%</span>
-                        </span>
-                        <span className="w-2.5 h-2.5 rounded-full bg-black ring-1 ring-white/20 shrink-0" />
-                        <span className="font-mono text-[10px] text-white/85 tabular-nums truncate">
-                          {islandState.speedMbPs} MB/s
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-1.5 w-full text-left py-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-headline text-[11px] font-semibold text-white truncate">
-                            {islandState.fileName}
-                          </span>
-                          {islandState.id && (
-                            <span
-                              role="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cancelTransfer(islandState.id!);
-                                setIslandExpanded(false);
-                              }}
-                            >
-                              <X className="w-3.5 h-3.5 text-white/75" />
-                            </span>
-                          )}
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
-                          <div className="h-full rounded-full bg-[#0066CC]" style={{ width: `${islandState.pct}%` }} />
-                        </div>
-                        <div className="flex items-center justify-between font-mono text-[10px] text-white/80">
-                          <span>{islandState.pct}% • {islandState.speedMbPs} MB/s</span>
-                          <span>{islandProfile.label}</span>
-                        </div>
-                      </div>
-                    )}
-                  </button>
-                )}
               </>
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-center gap-3 px-6">

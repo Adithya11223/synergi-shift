@@ -672,10 +672,8 @@ class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
                 }
                 savedPath = f.absolutePath
             }
-            DynamicIslandOverlayService.updateProgress(ctx, "receiving", safeName, 100, 95, "completed")
             writeJson(out, 200, JSONObject().put("ok", true).put("name", safeName).put("sizeBytes", bytesWritten).put("path", savedPath))
         } catch (e: Exception) {
-            DynamicIslandOverlayService.updateProgress(ctx, "receiving", safeName, 0, 0, "error")
             writeJson(out, 500, JSONObject().put("error", e.message ?: "Upload failed"))
         }
     }
@@ -693,10 +691,6 @@ class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
             val now = System.currentTimeMillis()
             if (total > 0 && now - lastEmit > 160) {
                 lastEmit = now
-                val pct = ((written * 100) / total).toInt().coerceIn(1, 99)
-                val sec = ((now - startMs).coerceAtLeast(100)) / 1000.0
-                val speed = ((written / (1024.0 * 1024.0)) / sec).toInt().coerceAtLeast(1)
-                DynamicIslandOverlayService.updateProgress(ctx, "receiving", name, pct, speed, "active")
             }
         }
         os.flush()

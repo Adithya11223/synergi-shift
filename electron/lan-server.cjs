@@ -24,36 +24,7 @@ function isPrivateLanIpv4(addr) {
   );
 }
 
-const DYNAMIC_ISLAND_PROFILES = [
-  { key: 'iqoo 13', label: 'iQOO 13', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
-  { key: 'i2401', label: 'iQOO 13', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
-  { key: 'iqoo 12', label: 'iQOO 12', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
-  { key: 'pixel 9 pro', label: 'Pixel 9 Pro', widthDp: 192, heightDp: 36, topDp: 13, cornerRadiusDp: 18, holeMm: 4.6, xOffsetDp: 0 },
-  { key: 'pixel 9', label: 'Pixel 9', widthDp: 190, heightDp: 35, topDp: 12.5, cornerRadiusDp: 17.5, holeMm: 4.5, xOffsetDp: 0 },
-  { key: 'pixel 8 pro', label: 'Pixel 8 Pro', widthDp: 188, heightDp: 35, topDp: 12, cornerRadiusDp: 17.5, holeMm: 4.4, xOffsetDp: 0 },
-  { key: 'galaxy s25 ultra', label: 'Galaxy S25 Ultra', widthDp: 180, heightDp: 32, topDp: 10, cornerRadiusDp: 16, holeMm: 3.8, xOffsetDp: 0 },
-  { key: 'sm-s938', label: 'Galaxy S25 Ultra', widthDp: 180, heightDp: 32, topDp: 10, cornerRadiusDp: 16, holeMm: 3.8, xOffsetDp: 0 },
-  { key: 'galaxy s24 ultra', label: 'Galaxy S24 Ultra', widthDp: 182, heightDp: 32, topDp: 10, cornerRadiusDp: 16, holeMm: 3.9, xOffsetDp: 0 },
-  { key: 'oneplus 13r', label: 'OnePlus 13R', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
-  { key: 'oneplus 13', label: 'OnePlus 13', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
-  { key: 'oneplus 12', label: 'OnePlus 12', widthDp: 184, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.1, xOffsetDp: 0 },
-  { key: 'xiaomi 15', label: 'Xiaomi 15', widthDp: 182, heightDp: 33, topDp: 10.5, cornerRadiusDp: 16.5, holeMm: 4.0, xOffsetDp: 0 },
-  { key: 'xiaomi 14', label: 'Xiaomi 14', widthDp: 182, heightDp: 33, topDp: 10.5, cornerRadiusDp: 16.5, holeMm: 4.0, xOffsetDp: 0 },
-  { key: 'realme gt 7 pro', label: 'realme GT 7 Pro', widthDp: 188, heightDp: 35, topDp: 11.5, cornerRadiusDp: 17.5, holeMm: 4.3, xOffsetDp: 0 },
-  { key: 'realme gt 6', label: 'realme GT 6', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
-  { key: 'oppo find x8 pro', label: 'OPPO Find X8 Pro', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
-  { key: 'vivo x200 pro', label: 'vivo X200 Pro', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
-  { key: 'vivo x200', label: 'vivo X200', widthDp: 184, heightDp: 33, topDp: 10.5, cornerRadiusDp: 16.5, holeMm: 4.1, xOffsetDp: 0 },
-  { key: 'honor magic 7 pro', label: 'Honor Magic 7 Pro', widthDp: 196, heightDp: 36, topDp: 12, cornerRadiusDp: 18, holeMm: 4.6, xOffsetDp: 0 },
-  { key: 'nothing phone (2a)', label: 'Nothing Phone (2a)', widthDp: 186, heightDp: 34, topDp: 11, cornerRadiusDp: 17, holeMm: 4.2, xOffsetDp: 0 },
-];
-
-function resolveIslandProfile(deviceName) {
-  const hay = String(deviceName || '').toLowerCase();
-  if (!hay) return null;
-  for (const p of DYNAMIC_ISLAND_PROFILES) {
-    if (hay.includes(p.key)) return { ...p, supported: true };
-  }
+function resolveIslandProfile() {
   return null;
 }
 
@@ -976,6 +947,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
   const sharedFileMap = new Map(); // shareId -> { fullPath, name, mime, sizeBytes }
   const activeOutgoingStreams = new Map(); // fileName -> Set<ReadStream>
   const pausedTransferNames = new Set();
+  const transferAggregates = new Map(); // fileName -> { startMs, totalSent, lastEmitMs }
 
   const shareFilePathFromDesktop = ({ filePath, name, mime }) => {
     const resolved = path.resolve(String(filePath || ''));
@@ -1056,7 +1028,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.6.4',
+      version: '2.6.6',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1460,22 +1432,26 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       if (isPartial) {
         headers['Content-Range'] = `bytes ${start}-${end}/${totalSize}`;
       }
+      try { req.socket.setNoDelay(true); } catch {}
       res.writeHead(isPartial ? 206 : 200, headers);
 
-      const startedMs = Date.now();
+      let agg = transferAggregates.get(entry.name);
+      if (!agg || !isPartial || start === 0) {
+        agg = { startMs: Date.now(), totalSent: 0, lastEmitMs: 0 };
+        transferAggregates.set(entry.name, agg);
+      }
       let sentThisReq = 0;
-      let lastBroadcastMs = 0;
       const emitProgress = (status) => {
-        const totalSent = Math.min(totalSize, start + sentThisReq);
-        const elapsedSec = Math.max(0.15, (Date.now() - startedMs) / 1000);
-        const speedMbPs = Math.max(1, Math.round((sentThisReq / (1024 * 1024)) / elapsedSec));
-        const pct = totalSize > 0 ? Math.min(100, Math.round((totalSent * 100) / totalSize)) : 0;
+        const displaySent = Math.min(totalSize, Math.max(agg.totalSent, start + sentThisReq));
+        const elapsedSec = Math.max(0.15, (Date.now() - agg.startMs) / 1000);
+        const speedMbPs = Math.max(1, Math.round((displaySent / (1024 * 1024)) / elapsedSec));
+        const pct = totalSize > 0 ? Math.min(100, Math.round((displaySent * 100) / totalSize)) : 0;
         broadcastDesktop({
           type: 'transfer-progress',
           payload: {
             direction: 'sending',
             fileName: entry.name,
-            transferredBytes: totalSent,
+            transferredBytes: displaySent,
             totalBytes: totalSize,
             pct,
             speedMbPs,
@@ -1484,15 +1460,18 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             updatedAt: Date.now(),
           },
         });
+        if (status === 'completed' || status === 'cancelled') {
+          transferAggregates.delete(entry.name);
+        }
       };
 
-      const stream = fs.createReadStream(entry.fullPath, { start, end, highWaterMark: 128 * 1024 });
+      const stream = fs.createReadStream(entry.fullPath, { start, end, highWaterMark: 1024 * 1024 });
       if (!activeOutgoingStreams.has(entry.name)) activeOutgoingStreams.set(entry.name, new Set());
       const streamSet = activeOutgoingStreams.get(entry.name);
       streamSet.add(stream);
       let destroyedByControl = false;
 
-      emitProgress('active');
+      if (agg.lastEmitMs === 0) emitProgress('active');
       stream.on('data', (chunk) => {
         if (pausedTransferNames.has(entry.name)) {
           destroyedByControl = true;
@@ -1500,17 +1479,17 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           return;
         }
         sentThisReq += chunk.length;
+        agg.totalSent = Math.min(totalSize, agg.totalSent + chunk.length);
         const now = Date.now();
-        if (now - lastBroadcastMs > 220) {
-          lastBroadcastMs = now;
+        if (now - agg.lastEmitMs > 200) {
+          agg.lastEmitMs = now;
           emitProgress('active');
         }
       });
       stream.on('end', () => {
         streamSet.delete(stream);
-        if (!destroyedByControl) {
-          const finished = start + sentThisReq >= totalSize;
-          emitProgress(finished ? 'completed' : 'paused');
+        if (!destroyedByControl && agg.totalSent >= totalSize) {
+          emitProgress('completed');
         }
       });
       stream.on('close', () => {
@@ -1990,6 +1969,81 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      // High-speed raw binary streaming Phone -> PC (supports 100 GB+ files, ZERO Base64, ZERO RAM!)
+      if (req.method === 'POST' && url.pathname === '/api/file/raw') {
+        const rawName = sanitizeFileName(url.searchParams.get('name') || `upload-${Date.now()}`);
+        const mime = String(url.searchParams.get('mime') || 'application/octet-stream');
+        const expectedSize = Number(url.searchParams.get('size') || req.headers['content-length'] || 0);
+        try { req.socket.setNoDelay(true); } catch {}
+        fs.mkdirSync(resolvedDownloads, { recursive: true });
+        let finalName = rawName;
+        let outPath = path.join(resolvedDownloads, finalName);
+        if (fs.existsSync(outPath)) {
+          const ext = path.extname(rawName);
+          const stem = path.basename(rawName, ext);
+          finalName = `${stem}-${Date.now()}${ext}`;
+          outPath = path.join(resolvedDownloads, finalName);
+        }
+
+        const startedMs = Date.now();
+        let received = 0;
+        let lastEmit = 0;
+        const ws = fs.createWriteStream(outPath, { highWaterMark: 1024 * 1024 });
+        const emitRx = (status) => {
+          const elapsedSec = Math.max(0.15, (Date.now() - startedMs) / 1000);
+          const speedMbPs = Math.max(1, Math.round((received / (1024 * 1024)) / elapsedSec));
+          const pct = expectedSize > 0 ? Math.min(100, Math.round((received * 100) / expectedSize)) : 0;
+          broadcastDesktop({
+            type: 'transfer-progress',
+            payload: {
+              direction: 'receiving',
+              fileName: finalName,
+              transferredBytes: received,
+              totalBytes: expectedSize || received,
+              pct: status === 'completed' ? 100 : pct,
+              speedMbPs,
+              status,
+              deviceName: validTokens.get(token)?.deviceName || 'Phone',
+              updatedAt: Date.now(),
+            },
+          });
+        };
+
+        emitRx('active');
+        req.on('data', (chunk) => {
+          received += chunk.length;
+          const now = Date.now();
+          if (now - lastEmit > 200) {
+            lastEmit = now;
+            emitRx('active');
+          }
+        });
+        req.pipe(ws);
+        ws.on('finish', () => {
+          emitRx('completed');
+          broadcastDesktop({
+            type: 'file',
+            payload: {
+              name: finalName,
+              mime,
+              sizeBytes: received,
+              downloadUrl: `/api/files/${encodeURIComponent(finalName)}`,
+            },
+          });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, name: finalName, sizeBytes: received }));
+        });
+        ws.on('error', (err) => {
+          emitRx('error');
+          try { fs.unlinkSync(outPath); } catch {}
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: err.message }));
+          }
+        });
         return;
       }
 

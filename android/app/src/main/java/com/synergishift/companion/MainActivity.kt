@@ -197,20 +197,12 @@ private fun SynergiCompanionApp(
             }.getOrDefault(true)
         )
     }
-    var overlayGranted by remember {
-        mutableStateOf(
-            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
-                Settings.canDrawOverlays(ctx)
-        )
-    }
     LaunchedEffect(route) {
         while (route == MobileRoute.Status) {
             batteryUnrestricted = runCatching {
                 val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                 pm.isIgnoringBatteryOptimizations(ctx.packageName)
             }.getOrDefault(true)
-            overlayGranted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
-                Settings.canDrawOverlays(ctx)
             delay(2500)
         }
     }
@@ -345,27 +337,20 @@ private fun SynergiCompanionApp(
             val resolver = ctx.contentResolver
             val mime = resolver.getType(uri) ?: "application/octet-stream"
             var fileName = "shared_${System.currentTimeMillis()}"
+            var fileSize = 0L
             resolver.query(uri, null, null, null, null)?.use { cursor ->
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0 && cursor.moveToFirst()) fileName = cursor.getString(idx)
-            }
-            val bytes = try {
-                resolver.openInputStream(uri)?.use { it.readBytes() }
-            } catch (_: Exception) {
-                null
-            }
-            if (bytes == null) {
-                setMsg("Could not read selected file.", true)
-                return@launch
-            }
-            if (bytes.size > 35 * 1024 * 1024) {
-                setMsg("File exceeds 35 MB LAN limit.", true)
-                return@launch
+                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (cursor.moveToFirst()) {
+                    if (nameIdx >= 0) fileName = cursor.getString(nameIdx) ?: fileName
+                    if (sizeIdx >= 0) fileSize = cursor.getLong(sizeIdx)
+                }
             }
 
             busy = true
             clearMsg()
-            val res = SynergiApi.uploadFile(hostUrl, tok, fileName, mime, bytes) { sent, total, pct, speed, eta ->
+            // Zero-RAM raw binary streaming (supports 1 KB → 100 GB+ files!)
+            val res = SynergiApi.uploadFileStream(hostUrl, tok, resolver, uri, fileName, mime, fileSize) { sent, total, pct, speed, eta ->
                 val st = if (pct >= 100) "completed" else "active"
                 TransferTracker.updateActive(
                     ActiveTransferState(
@@ -379,10 +364,6 @@ private fun SynergiCompanionApp(
                         status = st,
                     )
                 )
-                DynamicIslandOverlayService.updateProgress(ctx, "sending", fileName, pct, speed, st)
-                scope.launch {
-                    SynergiApi.reportTransferProgress(hostUrl, tok, "sending", fileName, pct, speed, st)
-                }
             }
             busy = false
 
@@ -393,7 +374,7 @@ private fun SynergiCompanionApp(
                     TransferRecord(
                         id = "tx-${System.currentTimeMillis()}",
                         fileName = fileName,
-                        sizeBytes = bytes.size.toLong(),
+                        sizeBytes = fileSize,
                         direction = "sent",
                         timeLabel = hhmm,
                         status = "Sent",
@@ -403,14 +384,13 @@ private fun SynergiCompanionApp(
                 delay(1500)
                 TransferTracker.updateActive(null)
             } else {
-                DynamicIslandOverlayService.updateProgress(ctx, "sending", fileName, 0, 0, "error")
                 TransferTracker.updateActive(null)
                 TransferTracker.record(
                     ctx,
                     TransferRecord(
                         id = "tx-err-${System.currentTimeMillis()}",
                         fileName = fileName,
-                        sizeBytes = bytes.size.toLong(),
+                        sizeBytes = fileSize,
                         direction = "sent",
                         timeLabel = hhmm,
                         status = "Failed",
@@ -622,7 +602,6 @@ private fun SynergiCompanionApp(
             allFilesGranted = allFilesGranted,
             inputEnabled = inputEnabled,
             batteryUnrestricted = batteryUnrestricted,
-            overlayGranted = overlayGranted,
             isMirroring = isMirroring,
             mirrorFramesSent = mirrorFrames,
             notifSyncEnabled = SessionStore.isNotifSyncEnabled(ctx),
@@ -669,20 +648,6 @@ private fun SynergiCompanionApp(
                         ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                     } catch (_: Exception) {
                         setMsg("Open Settings → Battery → SYNERGi Shift → Unrestricted.", true)
-                    }
-                }
-            },
-            onRequestOverlayPermission = {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                    try {
-                        ctx.startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${ctx.packageName}"),
-                            )
-                        )
-                    } catch (_: Exception) {
-                        setMsg("Open Settings → Apps → Special access → Display over other apps → SYNERGi Shift.", true)
                     }
                 }
             },

@@ -47,7 +47,7 @@ import java.util.Locale
 /**
  * Keeps the phone connected to the laptop's live SSE stream (/api/phone-events)
  * so files, clipboard items, notes, and replies pushed from Windows/macOS arrive
- * in real time and update the automatic Dynamic Island receiving pill.
+ * in real time with standard Android transfer progress notifications.
  */
 class SynergiForegroundService : Service() {
     companion object {
@@ -544,14 +544,12 @@ class SynergiForegroundService : Service() {
                     when (action) {
                         "pause" -> {
                             transferControlMap[fileName] = "paused"
-                            DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, 0, 0, "paused")
                         }
                         "cancel" -> {
                             transferControlMap[fileName] = "cancelled"
                             pendingFileDownloads.remove(fileName)
                             val safeTmpName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                             runCatching { File(File(cacheDir, "synergi_incoming"), safeTmpName).delete() }
-                            DynamicIslandOverlayService.hide(this)
                             TransferTracker.updateActive(null)
                         }
                         "resume" -> {
@@ -621,14 +619,6 @@ class SynergiForegroundService : Service() {
                     status = status,
                 )
             )
-            DynamicIslandOverlayService.updateProgress(
-                ctx = this,
-                direction = "receiving",
-                fileName = fileName,
-                pct = pct,
-                speedMbPs = speed,
-                status = status,
-            )
             val now = System.currentTimeMillis()
             if (now - lastPcReport > 450 || pct >= 100) {
                 lastPcReport = now
@@ -663,7 +653,6 @@ class SynergiForegroundService : Service() {
                 TransferTracker.updateActive(null)
             }
             "paused" -> {
-                DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, lastPct, 0, "paused")
                 scope.launch {
                     SynergiApi.reportTransferProgress(host, token, "sending", fileName, lastPct, 0, "paused")
                 }
@@ -672,12 +661,10 @@ class SynergiForegroundService : Service() {
                 pendingFileDownloads.remove(fileName)
                 transferControlMap.remove(fileName)
                 try { tmpFile.delete() } catch (_: Exception) {}
-                DynamicIslandOverlayService.hide(this)
                 TransferTracker.updateActive(null)
             }
             else -> {
                 playCue("error")
-                DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, lastPct, 0, "error")
                 scope.launch {
                     SynergiApi.reportTransferProgress(host, token, "sending", fileName, lastPct, 0, "error")
                 }

@@ -214,8 +214,6 @@ fun SettingsScreen(
                     Column {
                         PermissionSummaryRow("All Files & Media", mediaGranted)
                         HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.65f))
-                        PermissionSummaryRow("Overlay & Cutout Pill", overlayGranted)
-                        HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.65f))
                         PermissionSummaryRow("Notification Listener", notifGranted)
                     }
                 }

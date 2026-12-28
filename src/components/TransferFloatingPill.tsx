@@ -32,7 +32,7 @@ function loadSavedPos(): { x: number; y: number } | null {
 }
 
 /**
- * Draggable Dynamic Island-style floating transfer progress pill on Desktop.
+ * Draggable floating transfer progress pill on Desktop.
  * - Drag it anywhere on screen (remembers position!)
  * - Strict truncation & overflow-hidden so even massive filenames never clip outside
  * - Real Pause, Resume, and Cancel controls

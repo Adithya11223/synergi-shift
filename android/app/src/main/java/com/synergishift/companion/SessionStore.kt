@@ -106,9 +106,7 @@ object SessionStore {
             if (candidates.isNotEmpty()) return candidates.first()
         }
 
-        // 2. Fallback to known Dynamic Island model label, then Manufacturer + Model
-        val profile = DynamicIslandProfiles.resolve()
-        if (profile != null) return profile.label
+        // 2. Fallback to Manufacturer + Model
         val model = Build.MODEL?.trim().orEmpty()
         val mfg = Build.MANUFACTURER?.trim().orEmpty()
         return when {

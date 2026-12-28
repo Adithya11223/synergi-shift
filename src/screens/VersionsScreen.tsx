@@ -26,10 +26,30 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.6.6',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.6',
+    latest: true,
+    highlights: [
+      'Turbo 4-stream parallel HTTP Range transfer engine (up to 100 GB+ files, TCP_NODELAY, 1 MB desktop buffers, 512 KB Android buffers) to saturate 100% of Wi-Fi 6 / Hotspot / USB bandwidth!',
+      'Zero-RAM Phone → PC raw binary streaming (/api/file/raw) removing the old 35 MB Android upload cap completely',
+      'Dynamic Island removed completely from Android app, Screen Mirror, and landing page',
+      'Draggable overflow-proof Desktop Transfer Pill with real Pause / Resume / Cancel',
+    ],
+  },
+  {
+    version: '2.6.5',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.5',
+    highlights: [
+      'Removed Dynamic Island overlay feature completely from Android app, Screen Mirror, and landing page (clean standard transfer notifications only + no overlay permission required)',
+      'Keeps draggable overflow-proof Desktop Transfer Pill with real Pause / Resume / Cancel and zero-copy 3 GB+ movie streaming',
+    ],
+  },
+  {
     version: '2.6.4',
     date: 'Dec 29, 2026',
     tag: 'v2.6.4',
-    latest: true,
     highlights: [
       'Draggable floating Transfer Pill: drag it anywhere on screen (position saved automatically), starts cleanly at bottom-right so it never covers header buttons, strict truncation with zero text overflow!',
       'Real Pause, Resume & Cancel buttons on both the floating pill and Transfers Queue — pauses cleanly and resumes 3 GB+ movies from the exact byte via HTTP Range',
@@ -545,7 +565,7 @@ export const VersionsScreen: React.FC = () => {
           </div>
           <div className="flex flex-col min-w-0">
             <span className="font-headline text-title-lg text-on-surface">
-              Android Companion (.apk) — Auto-Fit Dynamic Island
+              Android Companion (.apk) — Clean Companion App
             </span>
             <span className="font-body text-body-sm text-on-surface-variant">
               Android 8.0+ • Automatically adapts to supported camera cutouts &amp; falls back to standard notifications elsewhere.
