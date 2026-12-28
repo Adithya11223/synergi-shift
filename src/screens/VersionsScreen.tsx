@@ -26,10 +26,18 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.6.2',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.2',
+    latest: true,
+    highlights: [
+      'Replaced demo Hotspot & App Cast mockups with 100% real actions: live phone signal/network type, 1-tap Open Hotspot Settings on Phone, and real app launching (WhatsApp, Spotify, Camera, Phone, Messages, Chrome) straight into your floating mirror window',
+    ],
+  },
+  {
     version: '2.6.1',
     date: 'Dec 29, 2026',
     tag: 'v2.6.1',
-    latest: true,
     highlights: [
       'Vivo Office Kit-style instant Hotspot & Wi-Fi auto-reconnect (UDP discovery beacon on port 47823 + dynamic IP refresh)',
       'Synchronized bidirectional heartbeat every 4s with 10s watchdog so phone and laptop never show conflicting Connected / Disconnected states',

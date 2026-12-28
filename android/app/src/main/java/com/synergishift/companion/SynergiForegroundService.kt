@@ -445,6 +445,51 @@ class SynergiForegroundService : Service() {
                     }
                 }
             }
+            "open-hotspot-settings" -> {
+                withContext(Dispatchers.Main) {
+                    val opened = runCatching {
+                        startActivity(
+                            Intent().apply {
+                                component = android.content.ComponentName(
+                                    "com.android.settings",
+                                    "com.android.settings.TetherSettings"
+                                )
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        )
+                    }.isSuccess
+                    if (!opened) {
+                        runCatching {
+                            startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        }
+                    }
+                }
+            }
+            "launch-app" -> {
+                val pkg = payload.optString("packageName").trim()
+                val appName = payload.optString("appName").ifBlank { pkg }
+                withContext(Dispatchers.Main) {
+                    val intent: Intent? = when (pkg) {
+                        "camera" -> Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                        "phone" -> Intent(Intent.ACTION_DIAL)
+                        "messages" -> Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_APP_MESSAGING) }
+                        else -> packageManager.getLaunchIntentForPackage(pkg)
+                    }
+                    if (intent != null) {
+                        val launched = runCatching {
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(intent)
+                        }.isSuccess
+                        if (!launched) {
+                            notifyUser("Launch Failed", "Could not open $appName on your phone.")
+                        }
+                    } else {
+                        notifyUser("App Not Installed", "$appName was not found on your phone.")
+                    }
+                }
+            }
             "reply" -> {
                 val text = payload.optString("text").trim()
                 val notifKey = payload.optString("notifKey").trim()
