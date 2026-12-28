@@ -9,18 +9,55 @@ import {
   FileText,
   Copy,
   RefreshCw,
-  BatteryCharging,
-  Battery,
+  Zap,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 import { QrCodeSvg } from '../components/QrCodeSvg';
 
+/** Filled horizontal battery capsule matching live percentage (green/amber/red). */
+const BatteryPill: React.FC<{ level: number | null; charging?: boolean }> = ({ level, charging }) => {
+  const pct = level == null ? 0 : Math.max(0, Math.min(100, Math.round(level)));
+  const fillClass =
+    level == null
+      ? 'bg-outline-variant/50'
+      : pct <= 20
+        ? 'bg-error'
+        : pct <= 40
+          ? 'bg-amber-400'
+          : 'bg-secondary';
+
+  return (
+    <div className="inline-flex items-center gap-1.5" title={level != null ? `${pct}% battery${charging ? ' (Charging)' : ''}` : 'Battery unknown'}>
+      <div className="relative inline-flex items-center">
+        {/* Battery body */}
+        <div className="w-[24px] h-[12px] rounded-[3.5px] border border-on-surface-variant/75 p-[1.5px] flex items-center bg-transparent">
+          <div
+            style={{ width: `${pct}%` }}
+            className={`h-full rounded-[1.5px] transition-all duration-300 ${fillClass}`}
+          />
+        </div>
+        {/* Positive terminal nub */}
+        <span className="w-[2px] h-[5px] rounded-r-[1px] bg-on-surface-variant/75 ml-[1px]" />
+      </div>
+      {charging && <Zap className="w-3 h-3 text-secondary fill-secondary -ml-0.5" />}
+      <span className="font-mono text-[12px] text-on-surface tabular-nums">
+        {level != null ? `${pct}%` : '--%'}
+      </span>
+    </div>
+  );
+};
+
+/** Crisp signal bars + network type (5G / 4G / Wi-Fi). */
 const SignalBars: React.FC<{ bars: number | null | undefined; label?: string }> = ({ bars, label }) => {
   const hasRealSignal = typeof bars === 'number' && bars >= 0;
   const active = hasRealSignal ? Math.max(0, Math.min(4, bars)) : 0;
-  const heights = [5, 8, 11, 14];
+  const heights = [4.5, 7.5, 10.5, 13.5];
+
   return (
-    <div className="inline-flex items-center gap-1.5" title={hasRealSignal ? `${label || 'Signal'} ${active}/4` : 'Update phone app to show live signal'}>
+    <div
+      className="inline-flex items-center gap-1.5"
+      title={hasRealSignal ? `${label || 'Signal'} ${active}/4` : 'Install latest phone app for live 5G signal'}
+    >
       <div className="flex items-end gap-[2px] h-[14px]">
         {heights.map((h, i) => (
           <span
@@ -42,9 +79,9 @@ const SignalBars: React.FC<{ bars: number | null | undefined; label?: string }> 
 };
 
 /**
- * Sleek universal front-facing Android smartphone illustration with vibrant
- * built-in wallpaper, punch-hole camera, slim bezel, and live status bar.
- * Transparent surroundings — looks seamless in both Light and Dark mode!
+ * Precise flagship front-facing Android phone illustration (9:19.5 aspect ratio)
+ * with slim titanium frame, accurately scaled punch-hole camera, vibrant aurora
+ * wallpaper, and transparent surroundings for seamless Light & Dark modes.
  */
 const FrontAndroidPhone: React.FC<{
   battery?: number | null;
@@ -60,16 +97,17 @@ const FrontAndroidPhone: React.FC<{
 
   if (compact) {
     return (
-      <div className="w-[34px] h-[60px] rounded-[9px] bg-[#162026] p-[2.5px] shadow-[0_6px_14px_rgba(0,0,0,0.3)] border border-white/15 shrink-0">
+      <div className="w-[30px] h-[64px] rounded-[7px] bg-gradient-to-b from-[#33444D] via-[#121B20] to-[#1E2A31] p-[2px] shadow-[0_6px_14px_rgba(0,0,0,0.32)] ring-1 ring-white/15 shrink-0">
         <div
-          className="w-full h-full rounded-[6.5px] relative overflow-hidden"
+          className="w-full h-full rounded-[5px] relative overflow-hidden"
           style={{
             background:
-              'radial-gradient(circle at 28% 22%, #6EE7B7 0%, transparent 52%), radial-gradient(circle at 75% 78%, #38BDF8 0%, transparent 56%), linear-gradient(155deg, #0D474D 0%, #0B1D26 55%, #164E63 100%)',
+              'radial-gradient(circle at 26% 20%, rgba(110,231,183,0.9), transparent 55%), radial-gradient(circle at 78% 76%, rgba(56,189,248,0.88), transparent 58%), linear-gradient(160deg, #0D474D 0%, #091B22 52%, #154E63 100%)',
           }}
         >
-          <span className="w-[4px] h-[4px] rounded-full bg-black absolute top-[3px] left-1/2 -translate-x-1/2" />
-          <div className="absolute bottom-[4px] left-1/2 -translate-x-1/2 w-[14px] h-[2px] rounded-full bg-white/55" />
+          {/* Tiny proportional punch-hole camera */}
+          <span className="w-[2.5px] h-[2.5px] rounded-full bg-black/95 absolute top-[2.5px] left-1/2 -translate-x-1/2" />
+          <div className="absolute bottom-[3px] left-1/2 -translate-x-1/2 w-[11px] h-[1.5px] rounded-full bg-white/60" />
         </div>
       </div>
     );
@@ -80,42 +118,42 @@ const FrontAndroidPhone: React.FC<{
       {/* Subtle ambient glow behind phone */}
       <div
         aria-hidden="true"
-        className="absolute w-36 h-56 rounded-full blur-2xl opacity-35 pointer-events-none"
+        className="absolute w-44 h-72 rounded-full blur-3xl opacity-30 pointer-events-none"
         style={{ background: 'linear-gradient(160deg, #2DD4BF, #38BDF8)' }}
       />
-      {/* Sleek metallic frame */}
-      <div className="relative w-[132px] h-[258px] rounded-[28px] bg-gradient-to-b from-[#2B3A42] via-[#121A1F] to-[#1D2830] p-[4px] shadow-[0_24px_48px_rgba(0,0,0,0.38),0_0_0_1px_rgba(255,255,255,0.16)]">
-        {/* Glass Screen with Vibrant Aurora Wallpaper */}
+      {/* Precise 9:19.5 metallic flagship bezel */}
+      <div className="relative w-[154px] h-[328px] rounded-[30px] bg-gradient-to-b from-[#394A54] via-[#131C22] to-[#23313A] p-[3.5px] shadow-[0_26px_54px_rgba(0,0,0,0.44),0_0_0_1px_rgba(255,255,255,0.18)]">
+        {/* Crisp Edge-to-Edge Glass Display */}
         <div
-          className="w-full h-full rounded-[24px] relative overflow-hidden flex flex-col justify-between px-3 py-2.5 select-none"
+          className="w-full h-full rounded-[26.5px] relative overflow-hidden flex flex-col justify-between px-3.5 py-2.5 select-none"
           style={{
             background:
-              'radial-gradient(ellipse 95% 65% at 20% 18%, rgba(121, 219, 141, 0.78), transparent 62%), radial-gradient(ellipse 85% 60% at 85% 74%, rgba(56, 189, 248, 0.78), transparent 60%), radial-gradient(ellipse 70% 50% at 50% 48%, rgba(168, 85, 247, 0.42), transparent 65%), linear-gradient(165deg, #061D22 0%, #0A2E36 48%, #071921 100%)',
+              'radial-gradient(ellipse 98% 62% at 18% 16%, rgba(121, 219, 141, 0.80), transparent 60%), radial-gradient(ellipse 90% 58% at 84% 76%, rgba(56, 189, 248, 0.80), transparent 60%), radial-gradient(ellipse 75% 48% at 48% 50%, rgba(168, 85, 247, 0.36), transparent 65%), linear-gradient(168deg, #061D22 0%, #0A2E36 48%, #071921 100%)',
           }}
         >
-          {/* Subtle glass reflection sheen */}
+          {/* Specular glass reflection sheen */}
           <div
             aria-hidden="true"
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                'linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.03) 34%, transparent 55%)',
+                'linear-gradient(128deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.025) 36%, transparent 56%)',
             }}
           />
 
-          {/* Top Status Bar + Punch-hole camera */}
-          <div className="relative z-10 flex items-center justify-between text-[8px] font-medium text-white/90">
+          {/* Status bar + small accurate punch-hole camera */}
+          <div className="relative z-10 flex items-center justify-between text-[8.5px] font-medium text-white/95">
             <span className="tabular-nums">{hh}:{mm}</span>
-            <span className="w-[7px] h-[7px] rounded-full bg-black ring-1 ring-white/25 absolute left-1/2 -translate-x-1/2" />
+            <span className="w-[6px] h-[6px] rounded-full bg-black ring-1 ring-white/25 absolute left-1/2 -translate-x-1/2 top-[1px]" />
             <div className="flex items-center gap-1">
-              {networkType && <span className="text-[7px] font-bold">{networkType}</span>}
+              {networkType && <span className="text-[7px] font-bold tracking-tight">{networkType}</span>}
               <div className="flex items-end gap-[1px] h-[7px]">
                 {[3, 4.5, 6, 7.5].map((h, i) => (
                   <span
                     key={h}
                     style={{ height: h }}
                     className={`w-[1.5px] rounded-[0.5px] ${
-                      signalBars == null ? 'bg-white/40' : i < bars ? 'bg-white' : 'bg-white/30'
+                      signalBars == null ? 'bg-white/35' : i < bars ? 'bg-white' : 'bg-white/28'
                     }`}
                   />
                 ))}
@@ -124,31 +162,31 @@ const FrontAndroidPhone: React.FC<{
             </div>
           </div>
 
-          {/* Lockscreen Clock & Aesthetic Wallpaper Depth */}
-          <div className="relative z-10 flex flex-col items-center -mt-12">
-            <span className="font-headline text-[30px] font-semibold tracking-[-1px] text-white leading-none drop-shadow-md tabular-nums">
+          {/* Lockscreen Clock & Status */}
+          <div className="relative z-10 flex flex-col items-center -mt-20">
+            <span className="font-headline text-[36px] font-semibold tracking-[-1.2px] text-white leading-none drop-shadow-md tabular-nums">
               {hh}:{mm}
             </span>
-            <span className="font-body text-[9px] text-white/80 mt-1">
+            <span className="font-body text-[9.5px] text-white/85 mt-1.5">
               {charging ? 'Charging' : 'Connected'}
             </span>
           </div>
 
-          {/* Bottom Dock / Gesture Pill */}
-          <div className="relative z-10 flex flex-col items-center gap-2">
-            <div className="w-full grid grid-cols-4 gap-1.5 px-1">
-              <div className="h-[18px] rounded-[6px] bg-white/25 backdrop-blur-sm border border-white/20" />
-              <div className="h-[18px] rounded-[6px] bg-white/20 backdrop-blur-sm border border-white/15" />
-              <div className="h-[18px] rounded-[6px] bg-white/25 backdrop-blur-sm border border-white/20" />
-              <div className="h-[18px] rounded-[6px] bg-white/20 backdrop-blur-sm border border-white/15" />
+          {/* Frosted Quick Dock + Home Indicator */}
+          <div className="relative z-10 flex flex-col items-center gap-2.5 pb-0.5">
+            <div className="w-full grid grid-cols-4 gap-2 px-1">
+              <div className="h-[22px] rounded-[7px] bg-white/24 backdrop-blur-md border border-white/20" />
+              <div className="h-[22px] rounded-[7px] bg-white/18 backdrop-blur-md border border-white/15" />
+              <div className="h-[22px] rounded-[7px] bg-white/24 backdrop-blur-md border border-white/20" />
+              <div className="h-[22px] rounded-[7px] bg-white/18 backdrop-blur-md border border-white/15" />
             </div>
-            <div className="w-10 h-[3px] rounded-full bg-white/75" />
+            <div className="w-12 h-[3px] rounded-full bg-white/75" />
           </div>
         </div>
 
-        {/* Subtle side buttons */}
-        <span aria-hidden="true" className="absolute -right-[2px] top-16 w-[2px] h-10 rounded-r bg-white/20" />
-        <span aria-hidden="true" className="absolute -right-[2px] top-28 w-[2px] h-6 rounded-r bg-white/20" />
+        {/* Crisp side power & volume rails */}
+        <span aria-hidden="true" className="absolute -right-[1.5px] top-16 w-[2px] h-14 rounded-r bg-white/25" />
+        <span aria-hidden="true" className="absolute -right-[1.5px] top-[136px] w-[2px] h-8 rounded-r bg-white/25" />
       </div>
     </div>
   );
@@ -172,7 +210,6 @@ export const ConnectScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-7 max-w-6xl w-full">
-      {/* Header */}
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex flex-col gap-0.5">
           <h1 className="font-headline text-headline-lg text-on-surface">Home</h1>
@@ -212,7 +249,6 @@ export const ConnectScreen: React.FC = () => {
         </div>
       </header>
 
-      {/* Two-Column Native Desktop Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-6 glass-panel border border-outline-variant/45 rounded-lg p-7 flex flex-col items-center text-center gap-5">
           {activeDevice && !showQrOverride ? (
@@ -223,22 +259,14 @@ export const ConnectScreen: React.FC = () => {
                   Connected
                 </div>
 
-                {/* Live Mobile Signal (e.g. 5G + bars) + Battery */}
-                <div className="flex items-center gap-3 px-3 py-1 rounded-full bg-surface-container-low/90 border border-outline-variant/40">
+                {/* Live Mobile Signal (e.g. 5G + bars) + Filled Battery Bar */}
+                <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-surface-container-low/90 border border-outline-variant/40">
                   <SignalBars bars={activeDevice.signalBars} label={activeDevice.networkType || undefined} />
                   <span className="w-px h-3.5 bg-outline-variant/50" />
-                  <div className="inline-flex items-center gap-1 font-mono text-[12px] text-on-surface tabular-nums">
-                    {activeDevice.charging ? (
-                      <BatteryCharging className="w-4 h-4 text-secondary" />
-                    ) : (
-                      <Battery className="w-4 h-4 text-primary" />
-                    )}
-                    <span>{activeDevice.battery != null ? `${activeDevice.battery}%` : '--%'}</span>
-                  </div>
+                  <BatteryPill level={activeDevice.battery} charging={activeDevice.charging} />
                 </div>
               </div>
 
-              {/* Sleek Universal Front-Facing Android Phone with Wallpaper */}
               <FrontAndroidPhone
                 battery={activeDevice.battery}
                 charging={activeDevice.charging}
@@ -347,7 +375,6 @@ export const ConnectScreen: React.FC = () => {
           )}
         </section>
 
-        {/* Right Column: Your Phones & Quick Access */}
         <div className="lg:col-span-6 flex flex-col gap-5">
           <section className="glass-panel border border-outline-variant/45 rounded-lg p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
@@ -390,7 +417,7 @@ export const ConnectScreen: React.FC = () => {
                           signalBars={device.signalBars}
                           networkType={device.networkType}
                         />
-                        <div className="flex flex-col min-w-0 gap-0.5">
+                        <div className="flex flex-col min-w-0 gap-1">
                           <div className="flex items-center gap-2">
                             <span className="font-headline text-title-md text-on-surface truncate">
                               {device.name}
@@ -400,12 +427,8 @@ export const ConnectScreen: React.FC = () => {
                             )}
                           </div>
                           {isActive ? (
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                                {device.battery != null
-                                  ? `${device.battery}%${device.charging ? '⚡' : ''}`
-                                  : 'Connected'}
-                              </span>
+                            <div className="flex items-center gap-3 flex-wrap">
+                              <BatteryPill level={device.battery} charging={device.charging} />
                               <SignalBars bars={device.signalBars} label={device.networkType || undefined} />
                             </div>
                           ) : (
