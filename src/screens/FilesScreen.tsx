@@ -112,6 +112,7 @@ export const FilesScreen: React.FC = () => {
   const [previewItem, setPreviewItem] = useState<RemoteItem | null>(null);
   const [pcDragOver, setPcDragOver] = useState(false);
   const [saveDragOver, setSaveDragOver] = useState(false);
+  const [draggingPhoneItem, setDraggingPhoneItem] = useState(false);
   const [savingName, setSavingName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -258,18 +259,32 @@ export const FilesScreen: React.FC = () => {
   };
 
   const handlePhoneItemDragStart = (e: React.DragEvent, item: RemoteItem) => {
-    e.dataTransfer.setData('application/x-synergi-phone-item', JSON.stringify(item));
+    setDraggingPhoneItem(true);
+    const payload = selectedIds.has(item.id) && selectedIds.size > 1
+      ? items.filter((i) => selectedIds.has(i.id) && i.kind !== 'folder')
+      : [item];
+    e.dataTransfer.setData('application/x-synergi-phone-item', JSON.stringify(payload));
+    // Also attach DownloadURL so Chromium/Electron supports natural drag-out to Desktop / Finder / Explorer!
+    const url = fileStreamUrl(item);
+    e.dataTransfer.setData('DownloadURL', `${item.mime || 'application/octet-stream'}:${item.name}:${url}`);
+    e.dataTransfer.setData('text/plain', url);
     e.dataTransfer.effectAllowed = 'copy';
   };
 
   const handleSaveDrop = async (e: React.DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setSaveDragOver(false);
+    setPcDragOver(false);
+    setDraggingPhoneItem(false);
     const raw = e.dataTransfer.getData('application/x-synergi-phone-item');
     if (raw) {
       try {
-        const item = JSON.parse(raw) as RemoteItem;
-        await saveRemoteItemToDefaultFolder(item);
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed) ? (parsed as RemoteItem[]) : [parsed as RemoteItem];
+        for (const item of list) {
+          await saveRemoteItemToDefaultFolder(item);
+        }
       } catch {
         pushToast('Invalid dragged item', 'error');
       }
@@ -282,7 +297,14 @@ export const FilesScreen: React.FC = () => {
 
   const handlePcDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setPcDragOver(false);
+    setDraggingPhoneItem(false);
+    const raw = e.dataTransfer.getData('application/x-synergi-phone-item');
+    if (raw) {
+      // Internal phone item dropped onto the file area -> ignore (only save bar triggers download)
+      return;
+    }
     if (e.dataTransfer.files?.length) {
       uploadFilesFromPc(e.dataTransfer.files);
     }
@@ -425,10 +447,10 @@ export const FilesScreen: React.FC = () => {
         </div>
       </header>
 
-      {/* Main 2-Pane Stitch Finder/Explorer Layout: Slim Category Rail | Spacious Full-Width Grid + Bottom Drop Bar */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
-        {/* Left Category Rail with Bottom Storage Bar */}
-        <aside className="lg:col-span-3 xl:col-span-2 glass-panel border border-outline-variant/45 rounded-lg p-3 flex flex-col justify-between gap-3 overflow-y-auto">
+      {/* Main 2-Pane Stitch Layout: Fixed 220px Category Rail | Full-Width Drop-Enabled Grid */}
+      <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0">
+        {/* Left Category Rail with Bottom Storage Bar (never truncates labels!) */}
+        <aside className="w-full lg:w-[224px] shrink-0 glass-panel border border-outline-variant/45 rounded-lg p-3 flex flex-col justify-between gap-3 overflow-y-auto">
           <div className="flex flex-col gap-1">
             <span className="px-2.5 pb-1.5 font-label text-label-sm text-on-surface-variant">Categories</span>
             {CATEGORIES.map(({ key, label, icon: Icon }) => {
@@ -480,8 +502,28 @@ export const FilesScreen: React.FC = () => {
           )}
         </aside>
 
-        {/* Center Full-Width File Grid / List + Subtle Bottom Drop Bar */}
-        <section className="lg:col-span-9 xl:col-span-10 flex flex-col gap-3 min-h-0">
+        {/* Center Full-Width File Grid / List — Drop ANYWHERE from Finder/Explorer to send to phone! */}
+        <section
+          className="relative flex-1 min-w-0 flex flex-col gap-3 min-h-0"
+          onDragOver={(e) => {
+            if (!draggingPhoneItem && e.dataTransfer.types.includes('Files')) {
+              e.preventDefault();
+              setPcDragOver(true);
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setPcDragOver(false);
+          }}
+          onDrop={handlePcDrop}
+        >
+          {pcDragOver && !draggingPhoneItem && (
+            <div className="pointer-events-none absolute inset-0 z-30 rounded-xl bg-primary-container/15 backdrop-blur-sm border-2 border-dashed border-primary flex flex-col items-center justify-center gap-2 text-center">
+              <CloudUpload className="w-10 h-10 text-primary" />
+              <span className="font-headline text-title-lg text-on-surface">
+                Drop files anywhere to send to {activeDevice?.name || 'your phone'}
+              </span>
+            </div>
+          )}
           {category === 'storage' && (
             <div className="flex items-center gap-1.5 px-1 font-mono text-[12px] text-on-surface-variant flex-wrap">
               <button
@@ -549,6 +591,10 @@ export const FilesScreen: React.FC = () => {
                       key={item.id}
                       draggable={item.kind !== 'folder'}
                       onDragStart={(e) => handlePhoneItemDragStart(e, item)}
+                      onDragEnd={() => {
+                        setDraggingPhoneItem(false);
+                        setSaveDragOver(false);
+                      }}
                       onClick={() => {
                         if (item.kind === 'folder') {
                           setStoragePath(item.path);
@@ -573,13 +619,13 @@ export const FilesScreen: React.FC = () => {
                             toggleSelect(item.id);
                           }}
                           aria-label={selected ? 'Deselect file' : 'Select file'}
-                          className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-md flex items-center justify-center transition-all ${
+                          className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-[7px] flex items-center justify-center transition-all ${
                             selected
-                              ? 'bg-primary text-white shadow'
-                              : 'bg-white/85 text-on-surface border border-outline-variant opacity-80 group-hover:opacity-100'
+                              ? 'bg-primary-container text-on-primary-container shadow-md border border-primary'
+                              : 'bg-black/45 text-white/90 border border-white/35 backdrop-blur-sm opacity-75 group-hover:opacity-100'
                           }`}
                         >
-                          {selected ? <CheckSquare className="w-4 h-4" /> : <SquareIcon className="w-4 h-4" />}
+                          {selected ? <CheckSquare className="w-3.5 h-3.5" /> : <SquareIcon className="w-3.5 h-3.5" />}
                         </button>
                       )}
                       <div className="relative w-full h-24 rounded-lg bg-surface-container-low overflow-hidden flex items-center justify-center">
@@ -597,9 +643,9 @@ export const FilesScreen: React.FC = () => {
                           renderIcon(item)
                         )}
                         {item.kind === 'video' && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                            <span className="w-8 h-8 rounded-full bg-white/85 text-on-surface flex items-center justify-center">
-                              <Play className="w-4 h-4 ml-0.5" />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none">
+                            <span className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-sm border border-white/30 text-white flex items-center justify-center shadow-lg">
+                              <Play className="w-4 h-4 ml-0.5 fill-white" />
                             </span>
                           </div>
                         )}
@@ -682,13 +728,14 @@ export const FilesScreen: React.FC = () => {
             <div
               onDragOver={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 setSaveDragOver(true);
               }}
               onDragLeave={() => setSaveDragOver(false)}
               onDrop={handleSaveDrop}
-              className={`border border-dashed rounded-DEFAULT px-4 py-2.5 flex items-center justify-between gap-3 transition-all ${
-                saveDragOver
-                  ? 'bg-secondary-container/40 border-secondary'
+              className={`border-2 border-dashed rounded-DEFAULT px-4 py-3 flex items-center justify-between gap-3 transition-all ${
+                saveDragOver || draggingPhoneItem
+                  ? 'bg-secondary-container/45 border-secondary scale-[1.01] shadow-md'
                   : 'bg-surface-container/75 border-outline-variant/60 hover:border-secondary'
               }`}
             >
