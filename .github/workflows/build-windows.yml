@@ -23,10 +23,24 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
-      - name: Generate icons, build web app & package Windows .exe
-        run: npm run dist:win
+      - name: Generate icons
+        run: npm run icons
+
+      - name: Build web app (TypeScript + Vite)
+        run: npm run build
+
+      - name: Package Windows .exe (NSIS + Portable)
+        shell: pwsh
+        run: |
+          $log = "eb-build.log"
+          npx electron-builder --win nsis portable --x64 -c.win.signAndEditExecutable=false --publish never 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content $log -Tail 30) -join " | "
+            Write-Host "::error::$tail"
+            exit $LASTEXITCODE
+          }
 
       - name: Generate SHA-256 checksums
         shell: pwsh
