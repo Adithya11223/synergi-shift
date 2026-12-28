@@ -12,10 +12,10 @@
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "electron:start": "npm run build && electron .",
     "icons": "node scripts/generate-icons.mjs",
-    "dist:win": "npm run icons && npm run build && electron-builder --win nsis portable",
-    "dist:mac": "npm run icons && npm run build && electron-builder --mac dmg",
-    "dist:linux": "npm run icons && npm run build && electron-builder --linux AppImage",
-    "dist:dir": "npm run icons && npm run build && electron-builder --dir"
+    "dist:win": "npm run icons && npm run build && electron-builder --win nsis portable --publish never",
+    "dist:mac": "npm run icons && npm run build && electron-builder --mac dmg --publish never",
+    "dist:linux": "npm run icons && npm run build && electron-builder --linux AppImage --publish never",
+    "dist:dir": "npm run icons && npm run build && electron-builder --dir --publish never"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
