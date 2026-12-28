@@ -973,6 +973,48 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     return delivered;
   };
 
+  const sharedFileMap = new Map(); // shareId -> { fullPath, name, mime, sizeBytes }
+
+  const shareFilePathFromDesktop = ({ filePath, name, mime }) => {
+    const resolved = path.resolve(String(filePath || ''));
+    if (!resolved || !fs.existsSync(resolved)) {
+      throw new Error('Selected file could not be found on disk');
+    }
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile()) {
+      throw new Error('Only regular files can be sent');
+    }
+    const cleanName = sanitizeFileName(name || path.basename(resolved));
+    const shareId = `sh-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const entry = {
+      shareId,
+      fullPath: resolved,
+      name: cleanName,
+      mime: mime || 'application/octet-stream',
+      sizeBytes: stat.size,
+      downloadUrl: `/api/shared-stream/${encodeURIComponent(shareId)}`,
+      sharedAt: Date.now(),
+    };
+    sharedFileMap.set(shareId, entry);
+    // Keep last 40 registered files
+    if (sharedFileMap.size > 40) {
+      const oldest = sharedFileMap.keys().next().value;
+      sharedFileMap.delete(oldest);
+    }
+    const publicMeta = {
+      shareId: entry.shareId,
+      name: entry.name,
+      mime: entry.mime,
+      sizeBytes: entry.sizeBytes,
+      downloadUrl: entry.downloadUrl,
+      sharedAt: entry.sharedAt,
+    };
+    sharedFiles.unshift(publicMeta);
+    if (sharedFiles.length > 40) sharedFiles.length = 40;
+    const delivered = pushToPhones({ type: 'file', payload: publicMeta });
+    return { ok: true, ...publicMeta, delivered };
+  };
+
   const shareFileFromDesktop = ({ name, mime, dataUrl }) => {
     const saved = saveBase64File(resolvedDownloads, name, dataUrl);
     const meta = {
@@ -1012,7 +1054,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.6.2',
+      version: '2.6.3',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1327,6 +1369,91 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
       }
+      return;
+    }
+
+    // Zero-copy streaming endpoint for multi-GB PC -> Phone transfers (supports HTTP Range resume!)
+    if (req.method === 'GET' && url.pathname.startsWith('/api/shared-stream/')) {
+      const shareId = decodeURIComponent(url.pathname.slice('/api/shared-stream/'.length));
+      const entry = sharedFileMap.get(shareId);
+      if (!entry || !fs.existsSync(entry.fullPath)) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Shared file no longer available' }));
+        return;
+      }
+      const totalSize = entry.sizeBytes || fs.statSync(entry.fullPath).size;
+      const rangeHeader = String(req.headers.range || '');
+      let start = 0;
+      let end = totalSize - 1;
+      let isPartial = false;
+      if (rangeHeader.startsWith('bytes=')) {
+        const parts = rangeHeader.replace('bytes=', '').split('-');
+        const parsedStart = parseInt(parts[0], 10);
+        const parsedEnd = parts[1] ? parseInt(parts[1], 10) : totalSize - 1;
+        if (Number.isFinite(parsedStart) && parsedStart >= 0 && parsedStart < totalSize) {
+          start = parsedStart;
+          end = Number.isFinite(parsedEnd) && parsedEnd >= start && parsedEnd < totalSize ? parsedEnd : totalSize - 1;
+          isPartial = true;
+        }
+      }
+      const chunkLen = Math.max(0, end - start + 1);
+      const headers = {
+        'Content-Type': entry.mime || 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${entry.name.replace(/"/g, '_')}"`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkLen,
+      };
+      if (isPartial) {
+        headers['Content-Range'] = `bytes ${start}-${end}/${totalSize}`;
+      }
+      res.writeHead(isPartial ? 206 : 200, headers);
+
+      const startedMs = Date.now();
+      let sentThisReq = 0;
+      let lastBroadcastMs = 0;
+      const emitProgress = (status) => {
+        const totalSent = Math.min(totalSize, start + sentThisReq);
+        const elapsedSec = Math.max(0.15, (Date.now() - startedMs) / 1000);
+        const speedMbPs = Math.max(1, Math.round((sentThisReq / (1024 * 1024)) / elapsedSec));
+        const pct = totalSize > 0 ? Math.min(100, Math.round((totalSent * 100) / totalSize)) : 0;
+        broadcastDesktop({
+          type: 'transfer-progress',
+          payload: {
+            direction: 'sending',
+            fileName: entry.name,
+            transferredBytes: totalSent,
+            totalBytes: totalSize,
+            pct,
+            speedMbPs,
+            status,
+            deviceName: 'Phone',
+            updatedAt: Date.now(),
+          },
+        });
+      };
+
+      const stream = fs.createReadStream(entry.fullPath, { start, end, highWaterMark: 128 * 1024 });
+      emitProgress('active');
+      stream.on('data', (chunk) => {
+        sentThisReq += chunk.length;
+        const now = Date.now();
+        if (now - lastBroadcastMs > 220) {
+          lastBroadcastMs = now;
+          emitProgress('active');
+        }
+      });
+      stream.on('end', () => {
+        const finished = start + sentThisReq >= totalSize;
+        emitProgress(finished ? 'completed' : 'paused');
+      });
+      stream.on('error', () => {
+        emitProgress('error');
+        try { res.end(); } catch {}
+      });
+      req.on('close', () => {
+        if (!stream.destroyed) stream.destroy();
+      });
+      stream.pipe(res);
       return;
     }
 
@@ -2074,6 +2201,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     forgetDevice,
     pushToPhones,
     shareFileFromDesktop,
+    shareFilePathFromDesktop,
     close: () => {
       for (const r of desktopClients) {
         try { r.end(); } catch {}

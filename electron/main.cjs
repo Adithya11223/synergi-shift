@@ -384,6 +384,15 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('synergi:share-file-path-to-phone', (_evt, { filePath, name, mime }) => {
+    try {
+      if (!lanServer) return { ok: false, error: 'LAN server unavailable' };
+      return lanServer.shareFilePathFromDesktop({ filePath, name, mime });
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.handle('synergi:save-file', (_evt, { name, base64Data, targetDir }) => {
     try {
       const dir = targetDir || activeDownloadDir;

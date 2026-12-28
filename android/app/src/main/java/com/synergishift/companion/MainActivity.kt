@@ -197,12 +197,20 @@ private fun SynergiCompanionApp(
             }.getOrDefault(true)
         )
     }
+    var overlayGranted by remember {
+        mutableStateOf(
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                Settings.canDrawOverlays(ctx)
+        )
+    }
     LaunchedEffect(route) {
         while (route == MobileRoute.Status) {
             batteryUnrestricted = runCatching {
                 val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                 pm.isIgnoringBatteryOptimizations(ctx.packageName)
             }.getOrDefault(true)
+            overlayGranted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                Settings.canDrawOverlays(ctx)
             delay(2500)
         }
     }
@@ -614,6 +622,7 @@ private fun SynergiCompanionApp(
             allFilesGranted = allFilesGranted,
             inputEnabled = inputEnabled,
             batteryUnrestricted = batteryUnrestricted,
+            overlayGranted = overlayGranted,
             isMirroring = isMirroring,
             mirrorFramesSent = mirrorFrames,
             notifSyncEnabled = SessionStore.isNotifSyncEnabled(ctx),
@@ -660,6 +669,20 @@ private fun SynergiCompanionApp(
                         ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                     } catch (_: Exception) {
                         setMsg("Open Settings → Battery → SYNERGi Shift → Unrestricted.", true)
+                    }
+                }
+            },
+            onRequestOverlayPermission = {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    try {
+                        ctx.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${ctx.packageName}"),
+                            )
+                        )
+                    } catch (_: Exception) {
+                        setMsg("Open Settings → Apps → Special access → Display over other apps → SYNERGi Shift.", true)
                     }
                 }
             },

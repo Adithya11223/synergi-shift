@@ -38,6 +38,7 @@ fun StatusScreen(
     allFilesGranted: Boolean,
     inputEnabled: Boolean,
     batteryUnrestricted: Boolean = true,
+    overlayGranted: Boolean = true,
     isMirroring: Boolean,
     mirrorFramesSent: Int,
     notifSyncEnabled: Boolean,
@@ -46,6 +47,7 @@ fun StatusScreen(
     onRequestAllFiles: () -> Unit,
     onRequestInputControl: () -> Unit,
     onRequestBatteryUnrestricted: () -> Unit = {},
+    onRequestOverlayPermission: () -> Unit = {},
     onToggleMirror: () -> Unit,
     onOpenWebcam: () -> Unit,
     onOpenRemote: () -> Unit,
@@ -188,6 +190,13 @@ fun StatusScreen(
                         status = if (isMirroring) "Live ($mirrorFramesSent) • Stop" else "Start",
                         statusColor = if (isMirroring) SynergiColors.Error else SynergiColors.Primary,
                         onClick = onToggleMirror,
+                    )
+                    HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
+                    CapabilityRow(
+                        title = "Dynamic Island Transfer Pill",
+                        status = if (overlayGranted) "Active" else "Tap to Allow",
+                        statusColor = if (overlayGranted) SynergiColors.Secondary else SynergiColors.Error,
+                        onClick = onRequestOverlayPermission,
                     )
                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
                     CapabilityRow(

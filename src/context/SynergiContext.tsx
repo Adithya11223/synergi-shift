@@ -235,6 +235,8 @@ export interface MediaPopupItem {
 export interface LiveTransferProgress {
   direction: 'sending' | 'receiving';
   fileName: string;
+  transferredBytes?: number;
+  totalBytes?: number;
   pct: number;
   speedMbPs: number;
   status: 'active' | 'completed' | 'paused' | 'error';
@@ -321,7 +323,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.6.2',
+    version: '2.6.3',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -528,19 +530,44 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
       } else if (event.type === 'transfer-progress' && event.payload) {
         const p = event.payload;
+        const pct = Math.max(0, Math.min(100, Number(p.pct || 0)));
+        const speedMbPs = Number(p.speedMbPs || 0);
+        const totalBytes = typeof p.totalBytes === 'number' ? p.totalBytes : undefined;
+        const transferredBytes = typeof p.transferredBytes === 'number' ? p.transferredBytes : undefined;
+        const fileName = String(p.fileName || 'Transfer');
         setLiveTransfer({
           direction: p.direction === 'receiving' ? 'receiving' : 'sending',
-          fileName: String(p.fileName || 'Transfer'),
-          pct: Math.max(0, Math.min(100, Number(p.pct || 0))),
-          speedMbPs: Number(p.speedMbPs || 0),
+          fileName,
+          transferredBytes,
+          totalBytes,
+          pct,
+          speedMbPs,
           status: p.status || 'active',
           deviceName: String(p.deviceName || 'Android Phone'),
           updatedAt: Number(p.updatedAt || Date.now()),
         });
+        setTransfers((prev) =>
+          prev.map((t) => {
+            if (t.fileName !== fileName) return t;
+            const totMb = totalBytes && totalBytes > 0 ? Math.max(0.1, Number((totalBytes / (1024 * 1024)).toFixed(1))) : t.totalMb;
+            const doneMb = transferredBytes !== undefined
+              ? Number((transferredBytes / (1024 * 1024)).toFixed(1))
+              : Number(((pct / 100) * totMb).toFixed(1));
+            return {
+              ...t,
+              totalMb: totMb,
+              transferredMb: Math.min(totMb, doneMb),
+              speedMbPs: speedMbPs || t.speedMbPs,
+              status: p.status === 'completed' ? 'completed' : p.status === 'error' ? 'cancelled' : 'active',
+              timeLabel: p.status === 'completed' ? nowHHMM() : 'Now',
+            };
+          })
+        );
         if (p.status === 'completed') {
+          playSound('success');
           window.setTimeout(() => {
             setLiveTransfer((cur) => (cur && cur.status === 'completed' ? null : cur));
-          }, 3000);
+          }, 3200);
         }
       } else if (event.type === 'device-offline' && event.payload?.deviceId) {
         const id = `live-${event.payload.deviceId}`;
@@ -1009,47 +1036,74 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const list = Array.from(fileList);
       if (list.length === 0) return;
 
+      if (!activeDevice) {
+        pushToast('Connect your phone first before sending files.', 'error');
+        return;
+      }
+
       list.forEach((file) => {
         const isImage = file.type.startsWith('image/');
         const isVideo = file.type.startsWith('video/');
         const isApk = file.name.toLowerCase().endsWith('.apk');
         const isArchive = /\.(zip|rar|7z|tar|gz)$/i.test(file.name);
-        const totalMb = Math.max(0.2, Number((file.size / (1024 * 1024)).toFixed(1)));
-        const id = `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const totalMb = Math.max(0.1, Number((file.size / (1024 * 1024)).toFixed(1)));
+        const kind: TransferItem['kind'] = isImage ? 'image' : isVideo ? 'video' : isApk ? 'apk' : isArchive ? 'archive' : 'document';
+        const transferId = `t-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
 
-        const registerAndSend = async (dataUrl?: string) => {
-          const transferId = `t-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-          const kind: TransferItem['kind'] = isImage ? 'image' : isVideo ? 'video' : isApk ? 'apk' : isArchive ? 'archive' : 'document';
+        const sendViaZeroCopyOrBase64 = async () => {
+          // Preferred path on Electron: ZERO-COPY direct disk path streaming (supports 3GB / 20GB+ movies!)
+          const nativePath =
+            window.synergi?.isElectron && typeof window.synergi.getPathForFile === 'function'
+              ? window.synergi.getPathForFile(file)
+              : '';
 
-          // Add transfer entry immediately
           setTransfers((prev) => [
             {
               id: transferId,
               fileName: file.name,
               direction: 'pc-to-phone',
               kind,
-              transferredMb: Math.max(0.1, Number((totalMb * 0.08).toFixed(1))),
+              transferredMb: 0,
               totalMb,
-              speedMbPs: 112,
+              speedMbPs: 0,
               status: 'active',
               timeLabel: 'Now',
             },
             ...prev,
           ]);
 
-          let realDownloadUrl: string | undefined;
-          let delivered = 0;
+          setLiveTransfer({
+            direction: 'sending',
+            fileName: file.name,
+            transferredBytes: 0,
+            totalBytes: file.size,
+            pct: 0,
+            speedMbPs: 0,
+            status: 'active',
+            deviceName: activeDevice.name,
+            updatedAt: Date.now(),
+          });
 
-          if (dataUrl && (window.synergi?.isElectron || lanConnected)) {
-            try {
-              if (window.synergi?.isElectron) {
-                const res = await window.synergi.shareFileToPhone(file.name, file.type || 'application/octet-stream', dataUrl);
-                if (res.ok) {
-                  realDownloadUrl = res.downloadUrl;
-                  delivered = Number(res.delivered || 0);
-                }
+          try {
+            let res: { ok: boolean; downloadUrl?: string; delivered?: number; error?: string } = { ok: false };
+
+            if (nativePath && window.synergi?.shareFilePathToPhone) {
+              res = await window.synergi.shareFilePathToPhone(
+                nativePath,
+                file.name,
+                file.type || 'application/octet-stream'
+              );
+            } else if (file.size < 35 * 1024 * 1024) {
+              const dataUrl = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = () => reject(new Error('Could not read file'));
+                reader.readAsDataURL(file);
+              });
+              if (window.synergi?.shareFileToPhone) {
+                res = await window.synergi.shareFileToPhone(file.name, file.type || 'application/octet-stream', dataUrl);
               } else {
-                const res = await fetch('/api/desktop-file', {
+                const r = await fetch('/api/desktop-file', {
                   method: 'POST',
                   headers: { 'content-type': 'application/json' },
                   body: JSON.stringify({
@@ -1058,63 +1112,60 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     dataUrl,
                   }),
                 });
-                if (res.ok) {
-                  const data = await res.json();
-                  realDownloadUrl = data.downloadUrl;
-                  delivered = Number(data.delivered || 0);
-                }
+                res = await r.json();
               }
-            } catch {
-              // Keep local reference fallback
+            } else {
+              throw new Error('Large files (>35 MB) require the desktop app so they can stream directly from disk.');
             }
-          }
 
-          const item: PhoneFileItem = {
-            id,
-            name: file.name,
-            folder: activeFolder,
-            kind,
-            size: formatBytes(file.size),
-            sizeBytes: file.size,
-            dateLabel: 'Today',
-            thumbnail: isImage ? dataUrl : undefined,
-            dataUrl,
-            downloadUrl: realDownloadUrl,
-            path: `/Internal Storage/${activeFolder}/${file.name}`,
-          };
-          setFiles((prev) => [item, ...prev]);
+            if (!res.ok || !res.downloadUrl) {
+              throw new Error(res.error || 'Failed to prepare file for streaming');
+            }
+            if (!res.delivered || res.delivered <= 0) {
+              throw new Error(`Could not reach ${activeDevice.name}. Keep SYNERGi Shift connected on your phone.`);
+            }
 
-          if (realDownloadUrl) {
+            const item: PhoneFileItem = {
+              id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              name: file.name,
+              folder: activeFolder,
+              kind,
+              size: formatBytes(file.size),
+              sizeBytes: file.size,
+              dateLabel: 'Today',
+              downloadUrl: res.downloadUrl,
+              path: `/Internal Storage/${activeFolder}/${file.name}`,
+            };
+            setFiles((prev) => [item, ...prev]);
+
+            pushToast(`Streaming ${file.name} (${formatBytes(file.size)}) to ${activeDevice.name}...`, 'info');
+          } catch (err: any) {
+            const msg = err?.message || `Failed to send ${file.name}`;
             setTransfers((prev) =>
-              prev.map((t) =>
-                t.id === transferId
-                  ? { ...t, transferredMb: totalMb, status: 'completed', timeLabel: nowHHMM() }
-                  : t
-              )
+              prev.map((t) => (t.id === transferId ? { ...t, status: 'cancelled', timeLabel: nowHHMM() } : t))
             );
-            pushToast(
-              delivered > 0
-                ? `Delivered ${file.name} to ${delivered} connected phone${delivered > 1 ? 's' : ''}!`
-                : `Saved ${file.name} — ready for paired phones to download`,
-              'success'
-            );
+            setLiveTransfer({
+              direction: 'sending',
+              fileName: file.name,
+              transferredBytes: 0,
+              totalBytes: file.size,
+              pct: 0,
+              speedMbPs: 0,
+              status: 'error',
+              deviceName: activeDevice.name,
+              updatedAt: Date.now(),
+            });
+            window.setTimeout(() => {
+              setLiveTransfer((cur) => (cur && cur.status === 'error' ? null : cur));
+            }, 3500);
+            pushToast(msg, 'error');
           }
         };
 
-        if (file.size < 35 * 1024 * 1024) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            void registerAndSend(String(reader.result));
-          };
-          reader.readAsDataURL(file);
-        } else {
-          void registerAndSend();
-        }
+        void sendViaZeroCopyOrBase64();
       });
-
-      pushToast(`Sending ${list.length} file${list.length > 1 ? 's' : ''} to ${activeDevice?.name ?? 'phone'}`, 'success');
     },
-    [activeFolder, activeDevice, lanConnected, pushToast]
+    [activeFolder, activeDevice, pushToast]
   );
 
   const downloadFileToPc = useCallback(

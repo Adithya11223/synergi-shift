@@ -1,10 +1,17 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('synergi', {
   isElectron: true,
   platform: process.platform,
+  getPathForFile: (file) => {
+    try {
+      return webUtils && typeof webUtils.getPathForFile === 'function' ? webUtils.getPathForFile(file) : (file?.path || '');
+    } catch {
+      return file?.path || '';
+    }
+  },
   getSystemInfo: () => ipcRenderer.invoke('synergi:get-system-info'),
   refreshPin: () => ipcRenderer.invoke('synergi:refresh-pin'),
   selectDownloadFolder: () => ipcRenderer.invoke('synergi:select-download-folder'),
@@ -32,6 +39,8 @@ contextBridge.exposeInMainWorld('synergi', {
   pushToPhone: (type, payload) => ipcRenderer.invoke('synergi:push-to-phone', { type, payload }),
   shareFileToPhone: (name, mime, dataUrl) =>
     ipcRenderer.invoke('synergi:share-file-to-phone', { name, mime, dataUrl }),
+  shareFilePathToPhone: (filePath, name, mime) =>
+    ipcRenderer.invoke('synergi:share-file-path-to-phone', { filePath, name, mime }),
   saveFileToDisk: (name, base64Data, targetDir) =>
     ipcRenderer.invoke('synergi:save-file', { name, base64Data, targetDir }),
   windowAction: (action) => ipcRenderer.invoke('synergi:window-action', action),

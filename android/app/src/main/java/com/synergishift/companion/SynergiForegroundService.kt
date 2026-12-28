@@ -539,10 +539,20 @@ class SynergiForegroundService : Service() {
                 val fileName = payload.optString("name", "shared_file")
                 val mime = payload.optString("mime", "application/octet-stream")
                 val dlUrl = payload.optString("downloadUrl")
+                val expectedBytes = payload.optLong("sizeBytes", 0L)
                 if (dlUrl.isBlank()) return
 
                 TransferTracker.ensureLoaded(this)
-                val bytes = SynergiApi.downloadFile(host, token, dlUrl) { got, total, pct, speed, eta ->
+                val tmpDir = File(cacheDir, "synergi_incoming").apply { mkdirs() }
+                val safeTmpName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val tmpFile = File(tmpDir, safeTmpName)
+                if (tmpFile.exists() && expectedBytes > 0 && tmpFile.length() > expectedBytes) {
+                    tmpFile.delete()
+                }
+
+                var lastPcReport = 0L
+                val ok = SynergiApi.downloadFileToFile(host, token, dlUrl, expectedBytes, tmpFile) { got, total, pct, speed, eta ->
+                    val status = if (pct >= 100) "completed" else "active"
                     TransferTracker.updateActive(
                         ActiveTransferState(
                             direction = "receiving",
@@ -552,7 +562,7 @@ class SynergiForegroundService : Service() {
                             pct = pct,
                             speedMbPs = speed,
                             etaSeconds = eta,
-                            status = if (pct >= 100) "completed" else "active",
+                            status = status,
                         )
                     )
                     DynamicIslandOverlayService.updateProgress(
@@ -561,12 +571,21 @@ class SynergiForegroundService : Service() {
                         fileName = fileName,
                         pct = pct,
                         speedMbPs = speed,
-                        status = if (pct >= 100) "completed" else "active",
+                        status = status,
                     )
+                    val now = System.currentTimeMillis()
+                    if (now - lastPcReport > 450 || pct >= 100) {
+                        lastPcReport = now
+                        scope.launch {
+                            SynergiApi.reportTransferProgress(host, token, "sending", fileName, pct, speed, status)
+                        }
+                    }
                 }
 
-                if (bytes != null) {
-                    saveToDownloads(fileName, mime, bytes)
+                if (ok && tmpFile.exists()) {
+                    val savedSize = tmpFile.length()
+                    saveStreamToDownloads(fileName, mime, tmpFile)
+                    try { tmpFile.delete() } catch (_: Exception) {}
                     playCue("success")
                     val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                     TransferTracker.record(
@@ -574,7 +593,7 @@ class SynergiForegroundService : Service() {
                         TransferRecord(
                             id = "rx-${System.currentTimeMillis()}",
                             fileName = fileName,
-                            sizeBytes = bytes.size.toLong(),
+                            sizeBytes = savedSize,
                             direction = "received",
                             timeLabel = hhmm,
                             status = "Received",
@@ -589,6 +608,38 @@ class SynergiForegroundService : Service() {
                     TransferTracker.updateActive(null)
                 }
             }
+        }
+    }
+
+    private fun saveStreamToDownloads(fileName: String, mime: String, srcFile: File) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/SYNERGi Shift")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                contentResolver.openOutputStream(uri)?.use { os ->
+                    java.io.FileInputStream(srcFile).use { ins ->
+                        ins.copyTo(os, bufferSize = 64 * 1024)
+                    }
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+            } else {
+                val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "SYNERGi Shift")
+                dir.mkdirs()
+                val dest = File(dir, fileName)
+                java.io.FileInputStream(srcFile).use { ins ->
+                    java.io.FileOutputStream(dest).use { os ->
+                        ins.copyTo(os, bufferSize = 64 * 1024)
+                    }
+                }
+            }
+        } catch (_: Exception) {
         }
     }
 

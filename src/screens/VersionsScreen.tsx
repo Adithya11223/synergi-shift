@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.6.3',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.3',
+    latest: true,
+    highlights: [
+      'FIXED 3 GB+ movie & large file transfers: zero-copy disk streaming on desktop (webUtils.getPathForFile + HTTP Range 206 resume) — zero RAM limit, zero fake "Sent" toasts!',
+      'FIXED Android large-file OOM crash: replaced in-memory ByteArrayOutputStream with 64 KB chunked disk streaming directly to Downloads/SYNERGi Shift with automatic HTTP Range resume (5 attempts)',
+      'Added live Desktop Floating Transfer Pill (Dynamic Island style) showing exact filename, %, GB/MB transferred, MB/s speed & completion chime synced with Transfers screen',
+      'Added 1-tap Dynamic Island Transfer Pill (Display over other apps) row on Android Status screen so the cutout progress pill appears over every app',
+    ],
+  },
+  {
     version: '2.6.2',
     date: 'Dec 29, 2026',
     tag: 'v2.6.2',
-    latest: true,
     highlights: [
       'Replaced demo Hotspot & App Cast mockups with 100% real actions: live phone signal/network type, 1-tap Open Hotspot Settings on Phone, and real app launching (WhatsApp, Spotify, Camera, Phone, Messages, Chrome) straight into your floating mirror window',
     ],

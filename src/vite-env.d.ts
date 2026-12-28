@@ -3,6 +3,7 @@
 export interface SynergiDesktopAPI {
   isElectron: boolean;
   platform: string;
+  getPathForFile: (file: File) => string;
   getSystemInfo: () => Promise<{
     hostname: string;
     platform: string;
@@ -39,6 +40,7 @@ export interface SynergiDesktopAPI {
   onFloatingMirrorState: (cb: (open: boolean) => void) => () => void;
   pushToPhone: (type: string, payload: Record<string, any>) => Promise<{ ok: boolean; delivered: number }>;
   shareFileToPhone: (name: string, mime: string, dataUrl: string) => Promise<{ ok: boolean; name?: string; downloadUrl?: string; sizeBytes?: number; delivered?: number; error?: string }>;
+  shareFilePathToPhone: (filePath: string, name: string, mime: string) => Promise<{ ok: boolean; name?: string; downloadUrl?: string; sizeBytes?: number; delivered?: number; error?: string }>;
   saveFileToDisk: (name: string, base64Data: string, targetDir?: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
   windowAction: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
   onClipboardChange: (cb: (text: string) => void) => () => void;
