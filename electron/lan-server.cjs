@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('node:http');
+const net = require('node:net');
 const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -629,6 +630,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
   const streamFrames = { webcam: null, screen: null }; // latest live frame metadata per channel
   const rawBuffers = { webcam: null, screen: null }; // latest raw JPEG Buffer per channel
   const mjpegClients = { webcam: new Set(), screen: new Set() }; // direct multipart/x-mixed-replace consumers
+  const audioClients = new Set(); // live PCM 16-bit 24kHz mono consumers
   const knownDevicesPath = path.join(os.homedir(), '.synergi-shift-known-devices.json');
   const knownDevices = new Map(); // stableDeviceId -> { deviceId, deviceName, ip, filePort, pairedAt, islandProfile }
 
@@ -900,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.7',
+      version: '2.4.8',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1006,10 +1008,31 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
       });
+      res.flushHeaders();
       if (rawBuffers[ch]) writeMjpegChunk(res, rawBuffers[ch]);
       mjpegClients[ch].add(res);
       req.on('close', () => {
         mjpegClients[ch].delete(res);
+      });
+      return;
+    }
+
+    // Raw PCM 16-bit 24kHz mono audio stream for live Screen Mirror sound routing
+    if (req.method === 'GET' && url.pathname === '/api/audio/stream') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+      });
+      res.flushHeaders();
+      audioClients.add(res);
+      req.on('close', () => {
+        audioClients.delete(res);
       });
       return;
     }
@@ -1347,7 +1370,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             deviceId: record.deviceId,
             deviceName: record.deviceName,
             ip: clientIp,
-            battery: 88,
+            battery: typeof body.battery === 'number' ? body.battery : null,
+            charging: Boolean(body.charging),
             islandProfile: record.islandProfile,
             reconnected: true,
           },
@@ -1385,7 +1409,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             deviceId: record.deviceId,
             deviceName: record.deviceName,
             ip: clientIp,
-            battery: 88,
+            battery: typeof body.battery === 'number' ? body.battery : null,
+            charging: Boolean(body.charging),
             islandProfile: record.islandProfile,
           },
         });
@@ -1427,6 +1452,33 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             k.ip = dev.ip;
             persistKnownDevices();
           }
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/battery') {
+      try {
+        const body = await readBodyJson(req);
+        const dev = validTokens.get(token);
+        const level = Number(body.battery);
+        if (dev && Number.isFinite(level) && level >= 0 && level <= 100) {
+          dev.battery = Math.round(level);
+          dev.charging = Boolean(body.charging);
+          broadcastDesktop({
+            type: 'device-battery',
+            payload: {
+              deviceId: dev.deviceId,
+              deviceName: dev.deviceName,
+              battery: dev.battery,
+              charging: dev.charging,
+            },
+          });
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
@@ -1676,8 +1728,100 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     }
   });
 
+  // Persistent raw TCP binary stream server (port 47822) for ultra-low-latency
+  // 60-120 FPS Screen Mirror video AND live internal PCM audio!
+  const streamTcpPort = port === 0 ? 0 : 47822;
+  const tcpServer = net.createServer((socket) => {
+    socket.setNoDelay(true);
+    let mode = null; // 'video' | 'audio'
+    let channel = 'screen';
+    let deviceName = 'Android Phone';
+    let buf = Buffer.alloc(0);
+
+    socket.on('data', (chunk) => {
+      buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
+
+      if (!mode) {
+        const nl = buf.indexOf(10); // '\n'
+        if (nl === -1) {
+          if (buf.length > 512) socket.destroy();
+          return;
+        }
+        const line = buf.slice(0, nl).toString('utf8').trim();
+        buf = buf.slice(nl + 1);
+        const parts = line.split(/\s+/);
+        const kind = parts[0];
+        const tok = parts[1] || '';
+        const dev = validTokens.get(tok);
+        if (!dev) {
+          socket.destroy();
+          return;
+        }
+        dev.lastSeenAt = Date.now();
+        deviceName = dev.deviceName || 'Android Phone';
+        if (kind === 'SYNERGI-VIDEO') {
+          mode = 'video';
+          channel = parts[2] === 'webcam' ? 'webcam' : 'screen';
+        } else if (kind === 'SYNERGI-AUDIO') {
+          mode = 'audio';
+        } else {
+          socket.destroy();
+          return;
+        }
+      }
+
+      if (mode === 'video') {
+        while (buf.length >= 8) {
+          const len = buf.readUInt32BE(0);
+          if (len < 16 || len > 4 * 1024 * 1024) {
+            socket.destroy();
+            return;
+          }
+          if (buf.length < 8 + len) break;
+          const w = buf.readUInt16BE(4);
+          const h = buf.readUInt16BE(6);
+          const jpegBuf = buf.slice(8, 8 + len);
+          buf = buf.slice(8 + len);
+          pushMjpegFrame(channel, jpegBuf, w, h, deviceName);
+        }
+      } else if (mode === 'audio') {
+        while (buf.length >= 4) {
+          const len = buf.readUInt32BE(0);
+          if (len < 2 || len > 128 * 1024) {
+            socket.destroy();
+            return;
+          }
+          if (buf.length < 4 + len) break;
+          const pcm = buf.slice(4, 4 + len);
+          buf = buf.slice(4 + len);
+          for (const client of audioClients) {
+            try {
+              client.write(pcm);
+            } catch {
+              audioClients.delete(client);
+            }
+          }
+        }
+      }
+    });
+
+    socket.on('error', () => {
+      // client dropped
+    });
+  });
+
+  tcpServer.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn('[Synergi TCP] Port 47822 already in use.');
+    }
+  });
+  if (streamTcpPort > 0) {
+    tcpServer.listen(streamTcpPort, '0.0.0.0');
+  }
+
   return {
     server,
+    tcpServer,
     getInfo,
     refreshPin,
     setDownloadDir,
@@ -1686,17 +1830,18 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     shareFileFromDesktop,
     close: () => {
       for (const r of desktopClients) {
-        try {
-          r.end();
-        } catch {}
+        try { r.end(); } catch {}
       }
       for (const r of phoneClients.keys()) {
-        try {
-          r.end();
-        } catch {}
+        try { r.end(); } catch {}
+      }
+      for (const r of audioClients) {
+        try { r.end(); } catch {}
       }
       desktopClients.clear();
       phoneClients.clear();
+      audioClients.clear();
+      try { tcpServer.close(); } catch {}
       server.close();
     },
   };

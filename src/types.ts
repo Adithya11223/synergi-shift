@@ -30,7 +30,8 @@ export interface PairedDevice {
   ip: string;
   link: string;
   speedMbps: number;
-  battery: number;
+  battery: number | null;
+  charging?: boolean;
   lastSeen: string;
   storageUsedGb: number;
   storageTotalGb: number;

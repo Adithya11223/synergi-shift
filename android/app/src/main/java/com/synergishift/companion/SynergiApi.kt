@@ -75,7 +75,14 @@ object SynergiApi {
     suspend fun checkSession(baseUrl: String, token: String): ApiResult =
         getJson(baseUrl, "/api/session", token = token, timeoutMs = 3500)
 
-    suspend fun pair(baseUrl: String, pin: String, deviceName: String, deviceId: String = ""): ApiResult =
+    suspend fun pair(
+        baseUrl: String,
+        pin: String,
+        deviceName: String,
+        deviceId: String = "",
+        battery: Int? = null,
+        charging: Boolean = false,
+    ): ApiResult =
         postJson(
             baseUrl,
             "/api/pair",
@@ -83,17 +90,47 @@ object SynergiApi {
                 .put("pin", pin.filter { it.isDigit() })
                 .put("deviceName", deviceName)
                 .put("deviceId", deviceId)
-                .put("filePort", PhoneFileServer.DEFAULT_PORT),
+                .put("filePort", PhoneFileServer.DEFAULT_PORT)
+                .apply {
+                    if (battery != null && battery in 0..100) put("battery", battery)
+                    put("charging", charging)
+                },
         )
 
-    suspend fun reconnect(baseUrl: String, deviceId: String, deviceName: String): ApiResult =
+    suspend fun reconnect(
+        baseUrl: String,
+        deviceId: String,
+        deviceName: String,
+        battery: Int? = null,
+        charging: Boolean = false,
+    ): ApiResult =
         postJson(
             baseUrl,
             "/api/reconnect",
             JSONObject()
                 .put("deviceId", deviceId)
                 .put("deviceName", deviceName)
-                .put("filePort", PhoneFileServer.DEFAULT_PORT),
+                .put("filePort", PhoneFileServer.DEFAULT_PORT)
+                .apply {
+                    if (battery != null && battery in 0..100) put("battery", battery)
+                    put("charging", charging)
+                },
+        )
+
+    suspend fun reportBattery(
+        baseUrl: String,
+        token: String,
+        level: Int,
+        charging: Boolean,
+    ): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/battery",
+            JSONObject()
+                .put("battery", level.coerceIn(0, 100))
+                .put("charging", charging),
+            token,
+            readTimeoutMs = 4000,
         )
 
     suspend fun registerFilePort(baseUrl: String, token: String, filePort: Int): ApiResult =

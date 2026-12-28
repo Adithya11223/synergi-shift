@@ -34,11 +34,16 @@ fun StatusScreen(
     computerName: String,
     computerIp: String,
     sseConnected: Boolean,
+    fileServerRunning: Boolean,
+    allFilesGranted: Boolean,
+    inputEnabled: Boolean,
     isMirroring: Boolean,
     mirrorFramesSent: Int,
     notifSyncEnabled: Boolean,
     onOpenSettings: () -> Unit,
     onOpenTransfer: () -> Unit,
+    onRequestAllFiles: () -> Unit,
+    onRequestInputControl: () -> Unit,
     onToggleMirror: () -> Unit,
     onOpenWebcam: () -> Unit,
     onOpenRemote: () -> Unit,
@@ -167,9 +172,13 @@ fun StatusScreen(
                 Column {
                     CapabilityRow(
                         title = "File & Photo Access",
-                        status = "Share",
-                        statusColor = SynergiColors.Secondary,
-                        onClick = onOpenTransfer,
+                        status = when {
+                            !allFilesGranted -> "Allow All Files"
+                            fileServerRunning -> "Live • 47821"
+                            else -> "Share"
+                        },
+                        statusColor = if (!allFilesGranted) SynergiColors.Error else SynergiColors.Secondary,
+                        onClick = { if (!allFilesGranted) onRequestAllFiles() else onOpenTransfer() },
                     )
                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
                     CapabilityRow(
@@ -177,6 +186,13 @@ fun StatusScreen(
                         status = if (isMirroring) "Live ($mirrorFramesSent) • Stop" else "Start",
                         statusColor = if (isMirroring) SynergiColors.Error else SynergiColors.Primary,
                         onClick = onToggleMirror,
+                    )
+                    HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
+                    CapabilityRow(
+                        title = "Laptop Touch Control",
+                        status = if (inputEnabled) "Active" else "Enable",
+                        statusColor = if (inputEnabled) SynergiColors.Secondary else SynergiColors.Primary,
+                        onClick = onRequestInputControl,
                     )
                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
                     CapabilityRow(

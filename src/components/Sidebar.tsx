@@ -133,7 +133,7 @@ export const Sidebar: React.FC = () => {
           </div>
           <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums truncate">
             {activeDevice
-              ? `${activeDevice.link} • ${activeDevice.battery}%`
+              ? `${activeDevice.link} • ${activeDevice.battery != null ? `${activeDevice.battery}%${activeDevice.charging ? '⚡' : ''}` : '--%'}`
               : 'Click to pair phone'}
           </span>
         </div>

@@ -111,7 +111,7 @@ export const ConnectScreen: React.FC = () => {
               <div className="flex flex-col gap-1">
                 <h2 className="font-headline text-headline-lg text-on-surface">{activeDevice.name}</h2>
                 <p className="font-mono text-mono-sm text-on-surface-variant">
-                  {activeDevice.ip} • {activeDevice.link} • {activeDevice.battery}% Battery
+                  {activeDevice.ip} • {activeDevice.link} • {activeDevice.battery != null ? `${activeDevice.battery}%${activeDevice.charging ? '⚡' : ''} Battery` : '--%'}
                 </p>
                 <p className="font-body text-body-sm text-on-surface-variant max-w-sm mt-1">
                   Automatically remembered like Wi-Fi. No need to scan the QR code again unless you forget this device.
@@ -299,7 +299,7 @@ export const ConnectScreen: React.FC = () => {
                           </div>
                           <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums truncate">
                             {isActive
-                              ? `${device.ip} • ${device.battery}% Battery`
+                              ? `${device.ip} • ${device.battery != null ? `${device.battery}%${device.charging ? '⚡' : ''} Battery` : '--%'}`
                               : `${device.status === 'offline' ? 'Tap Connect to re-link' : 'Ready on Wi-Fi'} • ${device.lastSeen}`}
                           </span>
                         </div>

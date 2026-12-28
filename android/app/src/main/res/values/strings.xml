@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SYNERGi Shift</string>
+    <string name="accessibility_service_desc">Lets your paired Windows or macOS laptop tap, swipe, and navigate your mirrored screen over local Wi-Fi.</string>
 </resources>

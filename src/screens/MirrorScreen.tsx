@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Wifi,
   ArrowLeft,
@@ -16,13 +16,17 @@ import {
   ArrowDown,
   Check,
   X,
+  Gauge,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 import { resolveDynamicIslandProfile } from '../data/dynamicIsland';
 
+const FPS_OPTIONS = [30, 60, 90, 120] as const;
+
 export const MirrorScreen: React.FC = () => {
   const {
     activeDevice,
+    systemInfo,
     navigate,
     notifications,
     settings,
@@ -44,7 +48,157 @@ export const MirrorScreen: React.FC = () => {
   const islandProfile = resolveDynamicIslandProfile(activeDevice?.name, activeDevice?.model);
   const [islandExpanded, setIslandExpanded] = useState(false);
   const [recentShot, setRecentShot] = useState<string | null>(null);
-  const [phoneScreenView, setPhoneScreenView] = useState<'home' | 'gallery' | 'recents'>('home');
+  const [targetFps, setTargetFps] = useState<number>(60);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const pointerDownRef = useRef<{ x: number; y: number; t: number } | null>(null);
+
+  // Push control command straight to the connected Android phone via SSE
+  const pushToPhone = useCallback(async (type: string, payload: Record<string, any>) => {
+    try {
+      if (window.synergi?.isElectron) {
+        await window.synergi.pushToPhone(type, payload);
+      } else {
+        await fetch('/api/push', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ type, payload }),
+        });
+      }
+    } catch {
+      // offline
+    }
+  }, []);
+
+  // Push FPS changes live to Android ScreenMirrorService
+  const handleFpsChange = (fps: number) => {
+    setTargetFps(fps);
+    pushToPhone('mirror-config', { targetFps: fps });
+    pushToast(`Target refresh set to ${fps} FPS`, 'info');
+  };
+
+  // Push Audio routing mode live to Android ScreenMirrorService
+  useEffect(() => {
+    pushToPhone('mirror-audio', {
+      mode: settings.mirrorAudioOutput,
+      muted: mirrorAudioMuted,
+    });
+  }, [settings.mirrorAudioOutput, mirrorAudioMuted, pushToPhone]);
+
+  // Real Web Audio API player for live PCM 16-bit 24kHz mono stream from Android
+  useEffect(() => {
+    const shouldPlayOnLaptop =
+      Boolean(liveScreen) &&
+      !mirrorAudioMuted &&
+      (settings.mirrorAudioOutput === 'laptop' || settings.mirrorAudioOutput === 'both');
+
+    if (!shouldPlayOnLaptop) {
+      setAudioPlaying(false);
+      return;
+    }
+
+    let cancelled = false;
+    const ac = new AbortController();
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx({ sampleRate: 24000 });
+    let nextTime = ctx.currentTime + 0.05;
+    let leftover = new Uint8Array(0);
+
+    (async () => {
+      try {
+        if (ctx.state === 'suspended') await ctx.resume();
+        const port = systemInfo.serverPort || 47820;
+        const res = await fetch(`http://127.0.0.1:${port}/api/audio/stream`, { signal: ac.signal });
+        if (!res.ok || !res.body) return;
+        setAudioPlaying(true);
+        const reader = res.body.getReader();
+        while (!cancelled) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          const combined = new Uint8Array(leftover.length + value.length);
+          combined.set(leftover, 0);
+          combined.set(value, leftover.length);
+          const evenLen = combined.length - (combined.length % 2);
+          leftover = combined.slice(evenLen);
+          if (evenLen === 0) continue;
+
+          const samples = evenLen / 2;
+          const view = new DataView(combined.buffer, combined.byteOffset, evenLen);
+          const audioBuf = ctx.createBuffer(1, samples, 24000);
+          const ch = audioBuf.getChannelData(0);
+          for (let i = 0; i < samples; i++) {
+            ch[i] = view.getInt16(i * 2, true) / 32768;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          src.connect(ctx.destination);
+          const startAt = Math.max(ctx.currentTime + 0.02, nextTime);
+          src.start(startAt);
+          nextTime = startAt + audioBuf.duration;
+        }
+      } catch {
+        // stopped or aborted
+      } finally {
+        setAudioPlaying(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      ac.abort();
+      ctx.close().catch(() => {});
+    };
+  }, [liveScreen?.channel, mirrorAudioMuted, settings.mirrorAudioOutput, systemInfo.serverPort]);
+
+  // Real laptop-to-phone touch & swipe input mapping
+  const toNorm = (e: React.PointerEvent<HTMLImageElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    let nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+    let ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+    if (mirrorRotated) {
+      const rx = ny;
+      const ry = 1 - nx;
+      nx = rx;
+      ny = ry;
+    }
+    return {
+      x: Math.max(0.01, Math.min(0.99, nx)),
+      y: Math.max(0.01, Math.min(0.99, ny)),
+    };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
+    const pt = toNorm(e);
+    pointerDownRef.current = { x: pt.x, y: pt.y, t: Date.now() };
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
+    const start = pointerDownRef.current;
+    pointerDownRef.current = null;
+    if (!start) return;
+    const end = toNorm(e);
+    const dist = Math.hypot(end.x - start.x, end.y - start.y);
+    const elapsed = Math.max(80, Math.min(800, Date.now() - start.t));
+    if (dist < 0.035) {
+      pushToPhone('input', { action: 'tap', xNorm: end.x, yNorm: end.y });
+    } else {
+      pushToPhone('input', {
+        action: 'swipe',
+        x1Norm: start.x,
+        y1Norm: start.y,
+        x2Norm: end.x,
+        y2Norm: end.y,
+        durationMs: elapsed,
+      });
+    }
+  };
+
+  const handleNav = (key: 'back' | 'home' | 'recents') => {
+    pushToPhone('input', { action: 'nav', key });
+  };
 
   const activeQueueTransfer = transfers.find((t) => t.status === 'active') ?? null;
   const islandState = liveTransfer
@@ -67,7 +221,6 @@ export const MirrorScreen: React.FC = () => {
         }
       : null;
 
-  // Compute exact aspect ratio from live phone stream so there are ZERO gray sidebars or double bezels
   const aspectRatio = useMemo(() => {
     if (liveScreen && liveScreen.width > 0 && liveScreen.height > 0) {
       const r = liveScreen.width / liveScreen.height;
@@ -115,10 +268,9 @@ export const MirrorScreen: React.FC = () => {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg min-w-0 h-full items-center">
-      {/* Center: Edge-to-Edge Live Phone Frame + Slim Floating Control Dock */}
+      {/* Center: Interactive Edge-to-Edge Live Phone Frame + Slim Control Dock */}
       <section className="xl:col-span-8 flex flex-col items-center justify-center gap-3 min-h-0">
         <div className="flex items-center justify-center gap-4 min-h-0">
-          {/* Sleek Phone Bezel sized precisely to the real stream aspect ratio */}
           <div
             style={{
               aspectRatio: String(aspectRatio),
@@ -131,18 +283,21 @@ export const MirrorScreen: React.FC = () => {
                 : 'rounded-[34px] bg-surface-container-low border-[5px] border-outline-variant'
             }`}
           >
-            {/* Real Edge-to-Edge Zero-IPC MJPEG Live Screen */}
             {liveScreen ? (
               <>
                 <img
+                  ref={imgRef}
                   src={liveScreen.mjpegUrl}
                   alt="Live shared phone screen"
-                  className={`w-full h-full object-contain bg-black select-none ${
-                    mirrorRotated ? 'rotate-90 scale-[1.0]' : ''
+                  draggable={false}
+                  onPointerDown={handlePointerDown}
+                  onPointerUp={handlePointerUp}
+                  title="Click to tap • Drag to swipe on your phone (enable Accessibility Control on Android)"
+                  className={`w-full h-full object-contain bg-black select-none cursor-pointer ${
+                    mirrorRotated ? 'rotate-90' : ''
                   }`}
                 />
 
-                {/* Auto-Fit Dynamic Island Transfer Pill (floats ONLY during an active file transfer!) */}
                 {islandProfile && islandState && (
                   <button
                     type="button"
@@ -154,7 +309,6 @@ export const MirrorScreen: React.FC = () => {
                       top: 8,
                     }}
                     className="absolute left-1/2 -translate-x-1/2 z-20 bg-[#0B1C30]/95 backdrop-blur-md text-white border border-white/15 shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-all duration-200 px-3 flex flex-col justify-center overflow-hidden"
-                    title={`Auto-fitted for ${islandProfile.label}`}
                   >
                     {!islandExpanded ? (
                       <div className="flex items-center justify-between gap-2 w-full">
@@ -219,7 +373,6 @@ export const MirrorScreen: React.FC = () => {
                 )}
               </>
             ) : (
-              /* Honest Waiting / Disconnected Screen */
               <div className="w-full h-full flex flex-col items-center justify-center text-center gap-3 px-6">
                 <div className="w-3 h-3 rounded-full bg-on-surface/25 absolute top-3.5 left-1/2 -translate-x-1/2" />
                 <div
@@ -254,36 +407,32 @@ export const MirrorScreen: React.FC = () => {
             )}
           </div>
 
-          {/* Floating Slim Control Dock */}
+          {/* Slim Control Dock — REAL Android Back / Home / Recents! */}
           <div className="bg-surface-container-high/95 backdrop-blur-md border border-outline-variant rounded-2xl p-2 flex flex-col gap-1.5 shadow-[0_12px_32px_rgba(11,28,48,0.08)]">
             <button
               type="button"
-              title="Back"
+              title="Back (Android)"
               aria-label="Back"
-              onClick={() => setPhoneScreenView('home')}
+              onClick={() => handleNav('back')}
               className="w-10 h-10 rounded-xl hover:bg-surface-container text-on-surface flex items-center justify-center"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <button
               type="button"
-              title="Home"
+              title="Home (Android)"
               aria-label="Home"
-              onClick={() => setPhoneScreenView('home')}
+              onClick={() => handleNav('home')}
               className="w-10 h-10 rounded-xl hover:bg-surface-container text-on-surface flex items-center justify-center"
             >
               <Circle className="w-5 h-5" />
             </button>
             <button
               type="button"
-              title="Recents"
+              title="Recents (Android)"
               aria-label="Recents"
-              onClick={() => setPhoneScreenView((v) => (v === 'recents' ? 'home' : 'recents'))}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                phoneScreenView === 'recents'
-                  ? 'bg-primary/10 text-primary'
-                  : 'hover:bg-surface-container text-on-surface'
-              }`}
+              onClick={() => handleNav('recents')}
+              className="w-10 h-10 rounded-xl hover:bg-surface-container text-on-surface flex items-center justify-center"
             >
               <Square className="w-[18px] h-[18px]" />
             </button>
@@ -353,11 +502,9 @@ export const MirrorScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Clean Live Telemetry Strip BELOW the phone (never overlaps phone pixels) */}
+        {/* Clean Live Telemetry Strip BELOW the phone */}
         <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-surface-container/90 border border-outline-variant font-mono text-[11.5px] text-on-surface-variant tabular-nums">
-          <span
-            className={`w-2 h-2 rounded-full ${liveScreen ? 'bg-secondary live-dot' : 'bg-outline'}`}
-          />
+          <span className={`w-2 h-2 rounded-full ${liveScreen ? 'bg-secondary live-dot' : 'bg-outline'}`} />
           <span className="font-semibold text-on-surface">
             {liveScreen ? liveScreen.deviceName : activeDevice?.name || 'Standby'}
           </span>
@@ -365,7 +512,7 @@ export const MirrorScreen: React.FC = () => {
             <>
               <span>•</span>
               <span className="text-secondary font-semibold">
-                {liveScreen.fps > 0 ? `${liveScreen.fps} FPS` : 'LIVE'}
+                {liveScreen.fps > 0 ? `${liveScreen.fps} FPS` : 'LIVE'} (Target {targetFps})
               </span>
               {liveScreen.width > 0 && (
                 <>
@@ -376,7 +523,7 @@ export const MirrorScreen: React.FC = () => {
                 </>
               )}
               <span>•</span>
-              <span>MJPEG Direct</span>
+              <span>TCP Direct</span>
             </>
           ) : (
             <span>• Waiting for stream</span>
@@ -384,8 +531,35 @@ export const MirrorScreen: React.FC = () => {
         </div>
       </section>
 
-      {/* Right-Side Panel: Audio Routing, Live Notifications & Recent Screenshots */}
+      {/* Right-Side Panel: Target FPS, Audio Output Routing, Notifications & Screenshots */}
       <aside className="xl:col-span-4 flex flex-col gap-gutter-md min-w-0">
+        {/* Target Refresh Rate Selector (30 / 60 / 90 / 120 FPS) */}
+        <div className="glass-panel border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Gauge className="w-[18px] h-[18px] text-primary shrink-0" />
+              <h2 className="font-headline text-title-md text-on-surface">Refresh Rate</h2>
+            </div>
+            <span className="font-mono text-mono-sm text-secondary whitespace-nowrap">TCP Binary</span>
+          </div>
+          <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-4 gap-1">
+            {FPS_OPTIONS.map((fps) => (
+              <button
+                key={fps}
+                type="button"
+                onClick={() => handleFpsChange(fps)}
+                className={`py-1.5 rounded-full font-label text-label-sm transition-colors ${
+                  targetFps === fps
+                    ? 'bg-primary-container text-on-primary-container'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                {fps} FPS
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Mirror Sound Output Routing */}
         <div className="glass-panel border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between gap-2">
@@ -393,7 +567,9 @@ export const MirrorScreen: React.FC = () => {
               <Speaker className="w-[18px] h-[18px] text-primary shrink-0" />
               <h2 className="font-headline text-title-md text-on-surface truncate">Mirror Sound Output</h2>
             </div>
-            <span className="font-mono text-mono-sm text-secondary whitespace-nowrap shrink-0">Low Latency</span>
+            <span className="font-mono text-mono-sm text-secondary whitespace-nowrap shrink-0">
+              {audioPlaying ? 'Audio Live' : 'Ready'}
+            </span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
             {(['laptop', 'phone', 'both'] as const).map((opt) => (
@@ -477,11 +653,7 @@ export const MirrorScreen: React.FC = () => {
           <h2 className="font-headline text-title-md text-on-surface">Recent Screenshots</h2>
           {recentShot ? (
             <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
-              <img
-                src={recentShot}
-                alt="Recent screenshot"
-                className="w-full h-32 object-cover rounded-sm"
-              />
+              <img src={recentShot} alt="Recent screenshot" className="w-full h-32 object-cover rounded-sm" />
               <div className="flex items-center justify-between gap-gutter-sm">
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">Live capture</span>
                 <div className="flex items-center gap-gutter-sm">

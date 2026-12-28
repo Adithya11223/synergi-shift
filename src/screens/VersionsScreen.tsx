@@ -26,10 +26,22 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.8',
+    date: 'Dec 29, 2026',
+    tag: 'v2.4.8',
+    latest: true,
+    highlights: [
+      'Persistent raw TCP binary streaming (port 47822, TCP_NODELAY) + live 30 / 60 / 90 / 120 FPS Refresh Rate selector',
+      'Real laptop-to-phone touch, swipe, Back, Home & Recents control via Android AccessibilityService (no root/ADB!)',
+      'Real Screen Mirror internal audio capture (AudioPlaybackCapture) with Laptop / Phone / Both routing via Web Audio API',
+      'Real live Android battery percentage & charging status (removed hardcoded 88%)',
+      'PhoneFileServer explicit 0.0.0.0:47821 bind with reuseAddress + 1-tap All Files Access & Touch Control prompts on Status screen',
+    ],
+  },
+  {
     version: '2.4.7',
     date: 'Dec 29, 2026',
     tag: 'v2.4.7',
-    latest: true,
     highlights: [
       'Known Devices (Wi-Fi style): Deduplicates paired phones permanently and reconnects silently via /api/reconnect until you tap Forget Device — no repeated QR scanning!',
       'Full vivo-Office-Kit-style Phone File Manager: Real live MediaStore counts & browsing for Recent files, Images, Videos, Audio, Documents, WhatsApp, Telegram & Phone Storage with JPEG thumbnails',

@@ -57,6 +57,7 @@ class SynergiForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var sseJob: Job? = null
+    private var batteryJob: Job? = null
     private var fileServer: PhoneFileServer? = null
 
     override fun onCreate() {
@@ -100,7 +101,29 @@ class SynergiForegroundService : Service() {
             fileServer = PhoneFileServer(this, PhoneFileServer.DEFAULT_PORT).also { it.start() }
         }
         startSseLoop()
+        startBatteryHeartbeat()
         return START_STICKY
+    }
+
+    private fun startBatteryHeartbeat() {
+        batteryJob?.cancel()
+        batteryJob = scope.launch {
+            var lastLevel = -1
+            var lastCharging = false
+            while (isActive) {
+                val host = SessionStore.getHostUrl(this@SynergiForegroundService)
+                val token = SessionStore.getToken(this@SynergiForegroundService)
+                if (host.isNotBlank() && !token.isNullOrBlank()) {
+                    val snap = BatteryHelper.read(this@SynergiForegroundService)
+                    if (snap.level > 0 && (snap.level != lastLevel || snap.charging != lastCharging)) {
+                        lastLevel = snap.level
+                        lastCharging = snap.charging
+                        SynergiApi.reportBattery(host, token, snap.level, snap.charging)
+                    }
+                }
+                delay(20000)
+            }
+        }
     }
 
     private fun startSseLoop() {
@@ -194,6 +217,34 @@ class SynergiForegroundService : Service() {
                 val text = payload.optString("text")
                 if (text.isNotEmpty()) notifyUser("Message from PC", text.take(100))
             }
+            "mirror-config" -> {
+                val fps = payload.optInt("targetFps", 0)
+                if (fps > 0) ScreenMirrorService.setTargetFps(fps)
+            }
+            "mirror-audio" -> {
+                val mode = payload.optString("mode", "laptop")
+                val muted = payload.optBoolean("muted", false)
+                ScreenMirrorService.setAudioRouting(this, mode, muted)
+            }
+            "input" -> {
+                val action = payload.optString("action")
+                withContext(Dispatchers.Main) {
+                    when (action) {
+                        "tap" -> SynergiInputService.performTap(
+                            payload.optDouble("xNorm", 0.5).toFloat(),
+                            payload.optDouble("yNorm", 0.5).toFloat(),
+                        )
+                        "swipe" -> SynergiInputService.performSwipe(
+                            payload.optDouble("x1Norm", 0.5).toFloat(),
+                            payload.optDouble("y1Norm", 0.5).toFloat(),
+                            payload.optDouble("x2Norm", 0.5).toFloat(),
+                            payload.optDouble("y2Norm", 0.5).toFloat(),
+                            payload.optLong("durationMs", 220L),
+                        )
+                        "nav" -> SynergiInputService.performNav(payload.optString("key"))
+                    }
+                }
+            }
             "file" -> {
                 val fileName = payload.optString("name", "shared_file")
                 val mime = payload.optString("mime", "application/octet-stream")
@@ -284,6 +335,7 @@ class SynergiForegroundService : Service() {
 
     override fun onDestroy() {
         _isConnected.value = false
+        batteryJob?.cancel()
         fileServer?.stop()
         fileServer = null
         sseJob?.cancel()

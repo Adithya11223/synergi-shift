@@ -271,7 +271,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.7',
+    version: '2.4.8',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -337,7 +337,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ip: event.payload.ip || 'LAN',
           link: 'Wi-Fi 6 (LAN)',
           speedMbps: 1200,
-          battery: event.payload.battery ?? 88,
+          battery: typeof event.payload.battery === 'number' ? event.payload.battery : null,
+          charging: Boolean(event.payload.charging),
           lastSeen: 'Connected now',
           storageUsedGb: 0,
           storageTotalGb: 0,
@@ -355,6 +356,15 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ? `${dev.name} reconnected automatically!`
             : `${dev.name} paired over local Wi-Fi!`,
           'success'
+        );
+      } else if (event.type === 'device-battery' && event.payload?.deviceName) {
+        const key = String(event.payload.deviceName).trim().toLowerCase().replace(/\s+/g, ' ');
+        setDevices((prev) =>
+          prev.map((d) =>
+            d.name.trim().toLowerCase().replace(/\s+/g, ' ') === key
+              ? { ...d, battery: Number(event.payload.battery), charging: Boolean(event.payload.charging) }
+              : d
+          )
         );
       } else if (event.type === 'device-forgotten' && event.payload) {
         const key = String(event.payload.deviceName || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -376,7 +386,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
               ip: event.payload.ip || 'LAN',
               link: 'Wi-Fi 6 (LAN)',
               speedMbps: 1200,
-              battery: 88,
+              battery: typeof event.payload.battery === 'number' ? event.payload.battery : null,
+              charging: Boolean(event.payload.charging),
               lastSeen: 'Connected now',
               storageUsedGb: 0,
               storageTotalGb: 0,

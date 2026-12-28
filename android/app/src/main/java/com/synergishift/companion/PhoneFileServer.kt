@@ -13,6 +13,8 @@ import android.os.StatFs
 import android.provider.MediaStore
 import android.util.Size
 import android.webkit.MimeTypeMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -22,6 +24,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -40,6 +44,12 @@ import java.util.concurrent.Executors
 class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
     companion object {
         const val DEFAULT_PORT = 47821
+
+        private val _isRunning = MutableStateFlow(false)
+        val isRunning = _isRunning.asStateFlow()
+
+        private val _lastError = MutableStateFlow<String?>(null)
+        val lastError = _lastError.asStateFlow()
     }
 
     @Volatile
@@ -52,8 +62,13 @@ class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
         running = true
         pool.execute {
             try {
-                val ss = ServerSocket(port)
+                val ss = ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), port), 64)
+                }
                 serverSocket = ss
+                _isRunning.value = true
+                _lastError.value = null
                 while (running) {
                     val client = try {
                         ss.accept()
@@ -62,14 +77,18 @@ class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
                     }
                     pool.execute { handleClient(client) }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                _lastError.value = e.message ?: "Could not bind port $port"
                 running = false
+            } finally {
+                _isRunning.value = false
             }
         }
     }
 
     fun stop() {
         running = false
+        _isRunning.value = false
         try {
             serverSocket?.close()
         } catch (_: Exception) {

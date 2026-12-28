@@ -62,7 +62,10 @@ fun OnboardingScreen(
     fun checkOverlay(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx)
 
     fun checkCameraAndWifi(): Boolean =
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    val inputEnabled by com.synergishift.companion.SynergiInputService.enabled.collectAsState()
 
     var filesGranted by remember { mutableStateOf(checkMedia()) }
     var overlayGranted by remember { mutableStateOf(checkOverlay()) }
@@ -228,18 +231,28 @@ fun OnboardingScreen(
                 )
                 PermissionRowCard(
                     icon = Icons.Outlined.WifiFind,
-                    title = "Camera & Nearby Wi-Fi",
-                    subtitle = "Scan QR codes & discover local PCs",
+                    title = "Camera, Mic & Nearby Wi-Fi",
+                    subtitle = "Scan QR, mirror audio & discover PCs",
                     checked = wifiGranted,
                     onToggle = {
                         val perms = buildList {
                             add(Manifest.permission.CAMERA)
+                            add(Manifest.permission.RECORD_AUDIO)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 add(Manifest.permission.POST_NOTIFICATIONS)
                                 add(Manifest.permission.NEARBY_WIFI_DEVICES)
                             }
                         }.toTypedArray()
                         camLauncher.launch(perms)
+                    },
+                )
+                PermissionRowCard(
+                    icon = Icons.Outlined.TouchApp,
+                    title = "Touch Control (Accessibility)",
+                    subtitle = "Let laptop tap & swipe mirrored screen",
+                    checked = inputEnabled,
+                    onToggle = {
+                        ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     },
                 )
             }

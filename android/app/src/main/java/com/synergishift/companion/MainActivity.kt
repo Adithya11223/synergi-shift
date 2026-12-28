@@ -179,10 +179,15 @@ private fun SynergiCompanionApp(
     val mirrorError by ScreenMirrorService.lastError.collectAsState()
     val sseConnected by SynergiForegroundService.isConnected.collectAsState()
     val sseError by SynergiForegroundService.lastError.collectAsState()
+    val fileServerRunning by PhoneFileServer.isRunning.collectAsState()
+    val inputEnabled by SynergiInputService.enabled.collectAsState()
     val activeTransfer by TransferTracker.active.collectAsState()
     val transferHistory by TransferTracker.history.collectAsState()
     val incomingSharedText by sharedTextFlow.collectAsState()
     val incomingSharedUri by sharedUriFlow.collectAsState()
+
+    val allFilesGranted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+        android.os.Environment.isExternalStorageManager()
 
     fun setMsg(msg: String, isError: Boolean = false) {
         statusMsg = msg
@@ -260,7 +265,8 @@ private fun SynergiCompanionApp(
 
             setMsg("Connecting to laptop...")
             val devId = SessionStore.getDeviceId(ctx)
-            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName, devId)
+            val bat = BatteryHelper.read(ctx)
+            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName, devId, bat.level, bat.charging)
             val tok = res.body?.optString("token").orEmpty()
             val pcHostname = res.body?.optString("hostname").orEmpty().ifBlank { "Desktop PC" }
             busy = false
@@ -506,8 +512,9 @@ private fun SynergiCompanionApp(
                     busy = true
                     setMsg("Reconnecting to ${pc.name}...")
                     val devId = SessionStore.getDeviceId(ctx)
+                    val bat = BatteryHelper.read(ctx)
                     // Known device auto-reconnect like Wi-Fi (no PIN needed until forgotten!)
-                    val recon = SynergiApi.reconnect(pc.hostUrl, devId, deviceName)
+                    val recon = SynergiApi.reconnect(pc.hostUrl, devId, deviceName, bat.level, bat.charging)
                     val reconTok = recon.body?.optString("token").orEmpty()
                     busy = false
                     if (recon.ok && reconTok.isNotEmpty()) {
@@ -585,6 +592,9 @@ private fun SynergiCompanionApp(
             computerName = pcName,
             computerIp = pcIp,
             sseConnected = sseConnected,
+            fileServerRunning = fileServerRunning,
+            allFilesGranted = allFilesGranted,
+            inputEnabled = inputEnabled,
             isMirroring = isMirroring,
             mirrorFramesSent = mirrorFrames,
             notifSyncEnabled = SessionStore.isNotifSyncEnabled(ctx),
@@ -595,6 +605,28 @@ private fun SynergiCompanionApp(
             onOpenTransfer = {
                 clearMsg()
                 route = MobileRoute.Transfer
+            },
+            onRequestAllFiles = {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    try {
+                        ctx.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:${ctx.packageName}"),
+                            )
+                        )
+                    } catch (_: Exception) {
+                        ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                }
+            },
+            onRequestInputControl = {
+                try {
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    setMsg("Enable 'SYNERGi Shift' in Accessibility to allow laptop touch control.")
+                } catch (_: Exception) {
+                    setMsg("Open Settings → Accessibility → SYNERGi Shift.", true)
+                }
             },
             onToggleMirror = {
                 if (isMirroring) {
