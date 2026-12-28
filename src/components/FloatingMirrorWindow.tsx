@@ -3,13 +3,19 @@ import { ArrowLeft, Circle, Square, RotateCw, X, Minus, Maximize2 } from 'lucide
 
 /**
  * Frameless, always-on-top, draggable & freely resizable floating phone mirror window
- * (vivo Office Kit style), loaded via `#floating-mirror`.
+ * with true AUTOMATIC portrait ↔ landscape rotation matching the live phone orientation.
  */
 export const FloatingMirrorWindow: React.FC = () => {
-  const [rotated, setRotated] = useState(false);
+  const [manualRotated, setManualRotated] = useState(false);
+  const [streamSize, setStreamSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [port, setPort] = useState(47820);
   const [fps, setFps] = useState(0);
+  const lastOrientationRef = useRef<'portrait' | 'landscape' | null>(null);
   const pointerDownRef = useRef<{ x: number; y: number; t: number } | null>(null);
+
+  const streamIsLandscape = streamSize.w > 0 && streamSize.h > 0 && streamSize.w > streamSize.h;
+  const effectiveManualRotate = manualRotated && !streamIsLandscape;
+  const isWide = streamIsLandscape || effectiveManualRotate;
 
   useEffect(() => {
     window.synergi?.getSystemInfo().then((info) => {
@@ -17,7 +23,24 @@ export const FloatingMirrorWindow: React.FC = () => {
     });
     const off = window.synergi?.onPhoneEvent((event) => {
       if ((event.type === 'stream-status' || event.type === 'stream-frame') && event.payload?.channel === 'screen') {
+        const w = Number(event.payload.width || 0);
+        const h = Number(event.payload.height || 0);
         setFps(Number(event.payload.fps || 0));
+        if (w > 0 && h > 0) {
+          setStreamSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+          const nextOrient: 'portrait' | 'landscape' = w > h ? 'landscape' : 'portrait';
+          if (lastOrientationRef.current !== nextOrient) {
+            lastOrientationRef.current = nextOrient;
+            setManualRotated(false);
+            if (nextOrient === 'landscape') {
+              const targetH = 390;
+              const targetW = Math.min(900, Math.max(580, Math.round((w / h) * (targetH - 72))));
+              window.synergi?.resizeFloatingMirror(targetW, targetH);
+            } else {
+              window.synergi?.resizeFloatingMirror(340, 700);
+            }
+          }
+        }
       }
     });
     return () => {
@@ -37,9 +60,9 @@ export const FloatingMirrorWindow: React.FC = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     let nx = (e.clientX - rect.left) / Math.max(1, rect.width);
     let ny = (e.clientY - rect.top) / Math.max(1, rect.height);
-    if (rotated) {
-      const rx = ny;
-      const ry = 1 - nx;
+    if (effectiveManualRotate) {
+      const rx = 1 - ny;
+      const ry = nx;
       nx = rx;
       ny = ry;
     }
@@ -50,23 +73,23 @@ export const FloatingMirrorWindow: React.FC = () => {
   };
 
   const handleToggleRotate = () => {
-    const next = !rotated;
-    setRotated(next);
-    if (next) window.synergi?.resizeFloatingMirror(720, 380);
+    const next = !manualRotated;
+    setManualRotated(next);
+    if (next) window.synergi?.resizeFloatingMirror(720, 390);
     else window.synergi?.resizeFloatingMirror(340, 700);
   };
 
   const applyPreset = (w: number, h: number) => {
-    if (rotated) window.synergi?.resizeFloatingMirror(h, w);
+    if (isWide) window.synergi?.resizeFloatingMirror(h, w);
     else window.synergi?.resizeFloatingMirror(w, h);
   };
 
   return (
     <div className="w-screen h-screen bg-black flex flex-col overflow-hidden select-none text-white">
       {/* Draggable slim title bar */}
-      <div className="h-9 px-2.5 flex items-center justify-between bg-[#0B1C30] border-b border-white/10 shrink-0 app-drag">
+      <div className="h-9 px-2.5 flex items-center justify-between bg-[#07151A] border-b border-white/10 shrink-0 app-drag">
         <div className="flex items-center gap-1.5 font-mono text-[11px] text-white/85">
-          <span className="w-2 h-2 rounded-full bg-[#82F5C1]" />
+          <span className="w-2 h-2 rounded-full bg-[#79DB8D]" />
           <span>Mirror{fps > 0 ? ` • ${fps} FPS` : ''}</span>
         </div>
         <div className="flex items-center gap-1 app-no-drag">
@@ -98,7 +121,7 @@ export const FloatingMirrorWindow: React.FC = () => {
             type="button"
             title="Rotate"
             onClick={handleToggleRotate}
-            className="w-6 h-6 rounded hover:bg-white/15 flex items-center justify-center"
+            className={`w-6 h-6 rounded hover:bg-white/15 flex items-center justify-center ${effectiveManualRotate ? 'bg-white/20' : ''}`}
           >
             <RotateCw className="w-3.5 h-3.5" />
           </button>
@@ -141,10 +164,12 @@ export const FloatingMirrorWindow: React.FC = () => {
               });
           }}
           style={
-            rotated
+            effectiveManualRotate
               ? {
-                  width: '100vh',
+                  width: 'calc(100vh - 72px)',
                   height: '100vw',
+                  maxWidth: 'none',
+                  maxHeight: 'none',
                   transform: 'rotate(-90deg)',
                 }
               : undefined
@@ -154,7 +179,7 @@ export const FloatingMirrorWindow: React.FC = () => {
       </div>
 
       {/* Slim bottom nav bar */}
-      <div className="h-9 bg-[#0B1C30] border-t border-white/10 flex items-center justify-around shrink-0">
+      <div className="h-9 bg-[#07151A] border-t border-white/10 flex items-center justify-around shrink-0">
         <button
           type="button"
           onClick={() => pushInput({ action: 'nav', key: 'back' })}
@@ -185,7 +210,7 @@ export const FloatingMirrorWindow: React.FC = () => {
           className="p-1.5 rounded hover:bg-white/10 opacity-70"
           title="Reset size"
         >
-          {rotated ? <Maximize2 className="w-3.5 h-3.5" /> : <Minus className="w-3.5 h-3.5" />}
+          {isWide ? <Maximize2 className="w-3.5 h-3.5" /> : <Minus className="w-3.5 h-3.5" />}
         </button>
       </div>
     </div>

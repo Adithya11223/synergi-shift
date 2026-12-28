@@ -244,17 +244,22 @@ function registerIpc() {
     return { ok: true, removed: lanServer ? lanServer.forgetDevice(idOrName) : false };
   });
 
+  ipcMain.handle('synergi:is-floating-mirror-open', () =>
+    Boolean(floatingMirrorWindow && !floatingMirrorWindow.isDestroyed())
+  );
+
   ipcMain.handle('synergi:open-floating-mirror', () => {
     if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {
       floatingMirrorWindow.show();
       floatingMirrorWindow.focus();
+      mainWindow?.webContents.send('synergi:floating-mirror-state', true);
       return true;
     }
     floatingMirrorWindow = new BrowserWindow({
       width: 340,
       height: 700,
       minWidth: 220,
-      minHeight: 360,
+      minHeight: 220,
       frame: false,
       alwaysOnTop: true,
       resizable: true,
@@ -277,8 +282,10 @@ function registerIpc() {
     } else {
       floatingMirrorWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: 'floating-mirror' });
     }
+    mainWindow?.webContents.send('synergi:floating-mirror-state', true);
     floatingMirrorWindow.on('closed', () => {
       floatingMirrorWindow = null;
+      mainWindow?.webContents.send('synergi:floating-mirror-state', false);
     });
     return true;
   });
@@ -296,6 +303,7 @@ function registerIpc() {
       floatingMirrorWindow.close();
     }
     floatingMirrorWindow = null;
+    mainWindow?.webContents.send('synergi:floating-mirror-state', false);
     return true;
   });
 

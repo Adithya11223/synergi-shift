@@ -60,6 +60,16 @@ export const MirrorScreen: React.FC = () => {
   const [quality, setQuality] = useState<'sd' | 'hd' | 'fhd'>('hd');
   const [sizeScale, setSizeScale] = useState<number>(100); // 70%..125% vivo-style resize slider
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [floatingOpen, setFloatingOpen] = useState(false);
+
+  // Pause main MJPEG view whenever the pop-out floating window is active (zero duplicate stream decode!)
+  useEffect(() => {
+    window.synergi?.isFloatingMirrorOpen?.().then((open) => setFloatingOpen(Boolean(open)));
+    const off = window.synergi?.onFloatingMirrorState?.((open) => setFloatingOpen(Boolean(open)));
+    return () => {
+      off?.();
+    };
+  }, []);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState({ w: 640, h: 640 });
@@ -348,7 +358,28 @@ export const MirrorScreen: React.FC = () => {
                 : 'rounded-[30px] bg-surface-container-low border-[5px] border-outline-variant'
             }`}
           >
-            {liveScreen ? (
+            {liveScreen && floatingOpen ? (
+              <div className="w-full h-full flex flex-col items-center justify-center text-center gap-4 px-6 bg-surface-container-low/95">
+                <div className="w-14 h-14 rounded-2xl bg-primary-container/15 text-primary flex items-center justify-center border border-primary/25">
+                  <PictureInPicture2 className="w-7 h-7" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="font-headline text-title-md text-on-surface">
+                    Active in Floating Window
+                  </span>
+                  <span className="font-body text-body-sm text-on-surface-variant max-w-[220px]">
+                    Paused here to save resources while mirroring in the pop-out window.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.synergi?.closeFloatingMirror?.()}
+                  className="px-4 py-2 rounded-DEFAULT bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm shadow-sm"
+                >
+                  Bring Back Here
+                </button>
+              </div>
+            ) : liveScreen ? (
               <>
                 <img
                   src={liveScreen.mjpegUrl}
