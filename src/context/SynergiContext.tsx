@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { playSound, setSoundsEnabled } from '../utils/sounds';
 import {
   SEED_CLIPBOARD,
   SEED_DEVICES,
@@ -320,7 +321,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.6.0',
+    version: '2.6.1',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -334,6 +335,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
+    if (tone === 'error') playSound('error');
+    else if (tone === 'success' && /received|sent|saved|copied|moved|complete/i.test(text)) playSound('success');
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3400);
@@ -373,6 +376,12 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSystemInfo((prev) => ({
           ...prev,
           pin: event.payload.pin,
+          companionUrl: event.payload.companionUrl || prev.companionUrl,
+        }));
+      } else if (event.type === 'network-changed' && event.payload?.localIp) {
+        setSystemInfo((prev) => ({
+          ...prev,
+          localIp: event.payload.localIp,
           companionUrl: event.payload.companionUrl || prev.companionUrl,
         }));
       } else if (event.type === 'paired' && event.payload?.deviceName) {
@@ -434,27 +443,47 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const cleanName = String(event.payload.deviceName || 'Android Phone').trim();
         const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
         setSystemInfo((prev) => ({ ...prev, connectedCount: Math.max(1, prev.connectedCount ?? 1) }));
-        setDevices((prev) =>
-          dedupeDevices([
-            {
-              id: `dev-${key}`,
-              name: cleanName,
-              model: 'Android Companion • Known Device',
-              status: 'active',
-              ip: event.payload.ip || 'LAN',
-              link: 'Wi-Fi 6 (LAN)',
-              speedMbps: 1200,
-              battery: typeof event.payload.battery === 'number' ? event.payload.battery : null,
-              charging: Boolean(event.payload.charging),
-              lastSeen: 'Connected now',
-              storageUsedGb: 0,
-              storageTotalGb: 0,
-            },
+        setDevices((prev) => {
+          const existing = prev.find((d) => d.name.trim().toLowerCase().replace(/\s+/g, ' ') === key);
+          if (!existing || existing.status !== 'active') {
+            playSound('connect');
+          }
+          const updated: PairedDevice = {
+            id: existing?.id || `dev-${key}`,
+            name: cleanName,
+            model: existing?.model || 'Android Companion • Known Device',
+            manufacturer: existing?.manufacturer || '',
+            status: 'active',
+            ip: event.payload.ip || existing?.ip || 'LAN',
+            link: existing?.link || 'Wi-Fi 6 (LAN)',
+            speedMbps: existing?.speedMbps || 1200,
+            battery: typeof event.payload.battery === 'number' ? event.payload.battery : (existing?.battery ?? null),
+            charging: typeof event.payload.charging === 'boolean' ? event.payload.charging : (existing?.charging ?? false),
+            signalBars: existing?.signalBars ?? null,
+            networkType: existing?.networkType || '',
+            lastSeen: 'Connected now',
+            storageUsedGb: existing?.storageUsedGb || 0,
+            storageTotalGb: existing?.storageTotalGb || 0,
+          };
+          return dedupeDevices([
+            updated,
             ...prev
               .filter((d) => d.name.trim().toLowerCase().replace(/\s+/g, ' ') !== key)
               .map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
-          ])
-        );
+          ]);
+        });
+      } else if (event.type === 'device-offline' && event.payload?.deviceName) {
+        const key = String(event.payload.deviceName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        setDevices((prev) => {
+          const wasActive = prev.some((d) => d.name.trim().toLowerCase().replace(/\s+/g, ' ') === key && d.status === 'active');
+          if (wasActive) playSound('disconnect');
+          return prev.map((d) =>
+            d.name.trim().toLowerCase().replace(/\s+/g, ' ') === key
+              ? { ...d, status: 'offline' as const, lastSeen: 'Reconnecting...' }
+              : d
+          );
+        });
+        setSystemInfo((prev) => ({ ...prev, connectedCount: 0 }));
       } else if ((event.type === 'stream-status' || event.type === 'stream-frame') && event.payload) {
         const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
         const port = systemInfo.serverPort || 47820;
@@ -663,6 +692,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
               downloadFolder: prev.downloadFolder === SEED_SETTINGS.downloadFolder ? info.downloadDir : prev.downloadFolder,
             }));
             window.synergi.setMinimizeToTray(settings.minimizeToTray);
+            window.synergi.setLaunchAtLogin(settings.launchOnStartup);
+            setSoundsEnabled(settings.soundEffects !== false);
           }
         } catch {
           // keep fallback
@@ -1667,6 +1698,9 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       if (typeof patch.downloadFolder === 'string' && window.synergi?.isElectron) {
         window.synergi.setDownloadFolder(patch.downloadFolder);
+      }
+      if (typeof patch.soundEffects === 'boolean') {
+        setSoundsEnabled(patch.soundEffects);
       }
       return next;
     });

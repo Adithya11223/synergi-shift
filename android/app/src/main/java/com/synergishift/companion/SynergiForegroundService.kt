@@ -10,6 +10,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -64,6 +66,33 @@ class SynergiForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var sseJob: Job? = null
     private var batteryJob: Job? = null
+    private var heartbeatJob: Job? = null
+    private var lastConnectedFlag = false
+
+    private fun playCue(type: String) {
+        try {
+            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 42)
+            when (type) {
+                "connect" -> tg.startTone(ToneGenerator.TONE_PROP_ACK, 160)
+                "disconnect" -> tg.startTone(ToneGenerator.TONE_PROP_NACK, 240)
+                "success" -> tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+                "error" -> tg.startTone(ToneGenerator.TONE_SUP_ERROR, 260)
+            }
+            scope.launch {
+                delay(400)
+                try { tg.release() } catch (_: Exception) {}
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun setLinkState(connected: Boolean) {
+        _isConnected.value = connected
+        if (connected != lastConnectedFlag) {
+            lastConnectedFlag = connected
+            playCue(if (connected) "connect" else "disconnect")
+        }
+    }
     private var fileServer: PhoneFileServer? = null
     private var mediaWatcher: MediaCaptureWatcher? = null
     private var callManager: SynergiCallManager? = null
@@ -116,15 +145,16 @@ class SynergiForegroundService : Service() {
         if (networkCallback != null) return
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            // Listen to ALL networks (Wi-Fi, Mobile Hotspot ap0/wlan1, USB tethering)
             val req = NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     if (!_isConnected.value) startSseLoop()
                 }
                 override fun onLost(network: Network) {
-                    _isConnected.value = false
+                    setLinkState(false)
                 }
             }
             cm.registerNetworkCallback(req, cb)
@@ -193,8 +223,38 @@ class SynergiForegroundService : Service() {
         registerNetworkCallback()
         BatteryHelper.startDisplayInfoWatcher(this)
         startSseLoop()
+        startHeartbeatLoop()
         startBatteryHeartbeat()
         return START_STICKY
+    }
+
+    private fun startHeartbeatLoop() {
+        heartbeatJob?.cancel()
+        heartbeatJob = scope.launch {
+            var missCount = 0
+            while (isActive) {
+                delay(4000)
+                val host = SessionStore.getHostUrl(this@SynergiForegroundService)
+                val token = SessionStore.getToken(this@SynergiForegroundService)
+                if (host.isBlank() || token.isNullOrBlank()) {
+                    missCount = 0
+                    continue
+                }
+                val res = SynergiApi.heartbeat(host, token)
+                if (res.ok) {
+                    missCount = 0
+                    if (!_isConnected.value) setLinkState(true)
+                } else {
+                    missCount++
+                    if (missCount >= 2) {
+                        missCount = 0
+                        setLinkState(false)
+                        // Force immediate re-discovery / reconnect so phone & PC never drift out of sync!
+                        startSseLoop()
+                    }
+                }
+            }
+        }
     }
 
     private fun startBatteryHeartbeat() {
@@ -229,11 +289,12 @@ class SynergiForegroundService : Service() {
     private fun startSseLoop() {
         sseJob?.cancel()
         sseJob = scope.launch {
+            var consecutiveFailures = 0
             while (isActive) {
                 val host = SessionStore.getHostUrl(this@SynergiForegroundService)
                 val token = SessionStore.getToken(this@SynergiForegroundService)
                 if (host.isBlank() || token.isNullOrBlank()) {
-                    _isConnected.value = false
+                    setLinkState(false)
                     delay(2000)
                     continue
                 }
@@ -243,14 +304,15 @@ class SynergiForegroundService : Service() {
                     val url = URL("${host.trimEnd('/')}/api/phone-events?token=$encoded")
                     conn = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
-                        connectTimeout = 8000
-                        readTimeout = 45000
+                        connectTimeout = 5000
+                        readTimeout = 22000
                         setRequestProperty("Accept", "text/event-stream")
                         setRequestProperty("Cache-Control", "no-cache")
                     }
                     val code = conn.responseCode
                     if (code == 200) {
-                        _isConnected.value = true
+                        consecutiveFailures = 0
+                        setLinkState(true)
                         _lastError.value = null
                         // Advertise embedded phone file server port + immediate battery & 5G signal snapshot
                         scope.launch {
@@ -277,7 +339,7 @@ class SynergiForegroundService : Service() {
                             }
                         }
                     } else if (code == 401) {
-                        // Laptop app may have restarted (RAM tokens reset) — try silent /api/reconnect FIRST before giving up!
+                        // Laptop app may have restarted (RAM tokens reset) — silent /api/reconnect FIRST!
                         val devId = SessionStore.getDeviceId(this@SynergiForegroundService)
                         val devName = SessionStore.getDeviceName(this@SynergiForegroundService)
                         val snap = BatteryHelper.read(this@SynergiForegroundService)
@@ -287,24 +349,47 @@ class SynergiForegroundService : Service() {
                             val pcName = recon.body?.optString("hostname") ?: SessionStore.getPairedComputer(this@SynergiForegroundService)?.name ?: "Desktop PC"
                             SessionStore.saveSession(this@SynergiForegroundService, host, newTok, devName, pcName)
                             _lastError.value = null
-                            delay(350)
+                            consecutiveFailures = 0
+                            delay(300)
                             continue
                         }
-                        _isConnected.value = false
+                        setLinkState(false)
                         _lastError.value = "Reconnecting to laptop..."
-                        delay(4000)
+                        delay(2500)
                         continue
                     } else {
-                        _isConnected.value = false
+                        consecutiveFailures++
+                        setLinkState(false)
                         _lastError.value = "Laptop returned HTTP $code"
                     }
                 } catch (e: Exception) {
-                    _isConnected.value = false
+                    consecutiveFailures++
+                    setLinkState(false)
                     _lastError.value = e.message ?: "Lost connection to laptop"
                 } finally {
                     try {
                         conn?.disconnect()
                     } catch (_: Exception) {
+                    }
+                }
+
+                // Vivo Office Kit-style automatic Hotspot / Wi-Fi IP discovery on disconnect!
+                if (consecutiveFailures >= 2 && SessionStore.getPairedComputer(this@SynergiForegroundService) != null) {
+                    _lastError.value = "Searching Wi-Fi & Hotspot for laptop..."
+                    val discovered = NetworkDiscovery.findLaptop()
+                    if (!discovered.isNullOrBlank()) {
+                        val devId = SessionStore.getDeviceId(this@SynergiForegroundService)
+                        val devName = SessionStore.getDeviceName(this@SynergiForegroundService)
+                        val snap = BatteryHelper.read(this@SynergiForegroundService)
+                        val recon = SynergiApi.reconnect(discovered, devId, devName, snap.level, snap.charging, snap.signalBars ?: -1, snap.networkType)
+                        val newTok = recon.body?.optString("token").orEmpty()
+                        if (recon.ok && newTok.isNotBlank()) {
+                            val pcName = recon.body?.optString("hostname") ?: SessionStore.getPairedComputer(this@SynergiForegroundService)?.name ?: "Desktop PC"
+                            SessionStore.saveSession(this@SynergiForegroundService, discovered, newTok, devName, pcName)
+                            consecutiveFailures = 0
+                            _lastError.value = null
+                            continue
+                        }
                     }
                 }
                 delay(1200)
@@ -437,6 +522,7 @@ class SynergiForegroundService : Service() {
 
                 if (bytes != null) {
                     saveToDownloads(fileName, mime, bytes)
+                    playCue("success")
                     val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                     TransferTracker.record(
                         this,
@@ -453,6 +539,7 @@ class SynergiForegroundService : Service() {
                     delay(1800)
                     TransferTracker.updateActive(null)
                 } else {
+                    playCue("error")
                     DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, 0, 0, "error")
                     TransferTracker.updateActive(null)
                 }
@@ -495,6 +582,7 @@ class SynergiForegroundService : Service() {
 
     override fun onDestroy() {
         _isConnected.value = false
+        heartbeatJob?.cancel()
         unregisterNetworkCallback()
         releaseKeepAliveLocks()
         batteryJob?.cancel()

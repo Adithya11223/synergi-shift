@@ -230,7 +230,12 @@ function registerIpc() {
 
   ipcMain.handle('synergi:set-launch-at-login', (_evt, enabled) => {
     try {
-      app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+      const open = Boolean(enabled);
+      if (process.platform === 'win32') {
+        app.setLoginItemSettings({ openAtLogin: open, path: process.execPath });
+      } else {
+        app.setLoginItemSettings({ openAtLogin: open });
+      }
       return true;
     } catch {
       return false;

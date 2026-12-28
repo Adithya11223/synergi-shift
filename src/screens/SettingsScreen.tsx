@@ -160,6 +160,12 @@ export const SettingsScreen: React.FC = () => {
               set: (v: boolean) => updateSettings({ launchOnStartup: v }),
             },
             {
+              title: 'Sound feedback & alerts',
+              desc: 'Play sounds for connect, disconnect, transfer success & errors',
+              value: settings.soundEffects !== false,
+              set: (v: boolean) => updateSettings({ soundEffects: v }),
+            },
+            {
               title: 'Keep running in menu bar',
               desc: 'Stay connected in the background when the window closes',
               value: settings.minimizeToTray,

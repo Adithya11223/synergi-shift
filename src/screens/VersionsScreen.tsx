@@ -26,10 +26,22 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.6.1',
+    date: 'Dec 29, 2026',
+    tag: 'v2.6.1',
+    latest: true,
+    highlights: [
+      'Vivo Office Kit-style instant Hotspot & Wi-Fi auto-reconnect (UDP discovery beacon on port 47823 + dynamic IP refresh)',
+      'Synchronized bidirectional heartbeat every 4s with 10s watchdog so phone and laptop never show conflicting Connected / Disconnected states',
+      'Preserves live battery, 5G signal bars, and storage when reconnecting automatically',
+      'Sound feedback & alerts on both desktop and phone (connect, disconnect, transfer success, failure & error alerts) with a toggle in Settings',
+      'Reliable Start on PC Startup login item registration on both Windows and macOS',
+    ],
+  },
+  {
     version: '2.6.0',
     date: 'Dec 29, 2026',
     tag: 'v2.6.0',
-    latest: true,
     highlights: [
       'Full Camera Sharing (Phone as Webcam): Front/Back camera, Orientation (Auto/Portrait/Landscape), 480p / 720p / 1080p resolution, 30 / 60 FPS frame rate, Low / Medium / High bitrate & Picture Mirroring synced live with Android',
       'Call Handoff popup on desktop: incoming & active phone calls sync live with caller name/number and Answer / Hang up controls',

@@ -73,6 +73,9 @@ object SynergiApi {
 
     suspend fun ping(baseUrl: String): ApiResult = getJson(baseUrl, "/api/ping", timeoutMs = 2500)
 
+    suspend fun heartbeat(baseUrl: String, token: String): ApiResult =
+        postJson(baseUrl, "/api/heartbeat", JSONObject(), token, readTimeoutMs = 3500)
+
     suspend fun checkSession(baseUrl: String, token: String): ApiResult =
         getJson(baseUrl, "/api/session", token = token, timeoutMs = 3500)
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('node:http');
+const dgram = require('node:dgram');
 const net = require('node:net');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -779,7 +780,116 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     webcam: { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 },
     screen: { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 },
   };
-  const localIp = getLocalIp();
+  let localIp = getLocalIp();
+  const deviceOnlineState = new Map(); // token -> boolean
+  const deviceLastSeen = new Map(); // token -> timestamp ms
+
+  const getAllBroadcastTargets = () => {
+    const targets = new Set(['255.255.255.255']);
+    try {
+      const ifaces = os.networkInterfaces();
+      for (const name of Object.keys(ifaces)) {
+        const isVirtual = /^(utun|awdl|llw|docker|veth|vmnet|br-|lo|tap|tun)/i.test(name);
+        if (isVirtual) continue;
+        for (const info of ifaces[name] || []) {
+          if (info.family === 'IPv4' && !info.internal && isPrivateLanIpv4(info.address)) {
+            const parts = info.address.split('.');
+            if (parts.length === 4) targets.add(`${parts[0]}.${parts[1]}.${parts[2]}.255`);
+          }
+        }
+      }
+    } catch {}
+    return Array.from(targets);
+  };
+
+  const markDeviceOnline = (token, dev) => {
+    if (!token || !dev) return;
+    const now = Date.now();
+    dev.lastSeenAt = now;
+    deviceLastSeen.set(token, now);
+    if (deviceOnlineState.get(token) !== true) {
+      deviceOnlineState.set(token, true);
+      broadcastDesktop({
+        type: 'device-online',
+        payload: { deviceId: token, deviceName: dev.deviceName || 'Android Phone', ip: dev.ip || localIp },
+      });
+    }
+  };
+
+  // Dynamic IP refresh so switching from Home Wi-Fi to Phone Hotspot updates immediately
+  const ipRefreshTimer = setInterval(() => {
+    const fresh = getLocalIp();
+    if (fresh && fresh !== localIp) {
+      localIp = fresh;
+      broadcastDesktop({
+        type: 'network-changed',
+        payload: { localIp, companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}` },
+      });
+    }
+  }, 2500);
+
+  // Unified watchdog: single source of truth — never flicker offline during active heartbeats
+  const watchdogTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [token, isOnline] of deviceOnlineState.entries()) {
+      if (!isOnline) continue;
+      const hasSse = Array.from(phoneClients.values()).includes(token);
+      const last = deviceLastSeen.get(token) || 0;
+      if (!hasSse && now - last > 10000) {
+        deviceOnlineState.set(token, false);
+        const dev = validTokens.get(token);
+        broadcastDesktop({
+          type: 'device-offline',
+          payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone' },
+        });
+      }
+    }
+  }, 3000);
+
+  // Vivo Office Kit-style UDP discovery beacon (port 47823) — works over Wi-Fi AND Mobile Hotspot!
+  const DISCOVERY_PORT = 47823;
+  let udpBeacon = null;
+  let beaconTimer = null;
+  const startUdpBeacon = () => {
+    try {
+      const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+      sock.on('error', () => {});
+      sock.on('message', (msg, rinfo) => {
+        const text = msg.toString('utf8').trim();
+        if (text === 'SYNERGI_DISCOVER' || text.startsWith('SYNERGI_DISCOVER')) {
+          const reply = Buffer.from(
+            JSON.stringify({
+              app: 'SYNERGiShift',
+              hostname,
+              ip: getLocalIp(),
+              port: activePort,
+            })
+          );
+          sock.send(reply, rinfo.port, rinfo.address, () => {});
+        }
+      });
+      sock.bind(DISCOVERY_PORT, '0.0.0.0', () => {
+        try { sock.setBroadcast(true); } catch {}
+        const broadcastOnce = () => {
+          const payload = Buffer.from(
+            JSON.stringify({
+              app: 'SYNERGiShift',
+              hostname,
+              ip: getLocalIp(),
+              port: activePort,
+            })
+          );
+          for (const target of getAllBroadcastTargets()) {
+            try { sock.send(payload, DISCOVERY_PORT, target, () => {}); } catch {}
+          }
+        };
+        broadcastOnce();
+        beaconTimer = setInterval(broadcastOnce, 2200);
+      });
+      udpBeacon = sock;
+    } catch {}
+  };
+  startUdpBeacon();
 
   const writeMjpegChunk = (res, jpegBuf) => {
     try {
@@ -902,7 +1012,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.6.0',
+      version: '2.6.1',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1105,10 +1215,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       res.write(': connected\n\n');
       phoneClients.set(res, token);
       const dev = validTokens.get(token);
-      broadcastDesktop({
-        type: 'device-online',
-        payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone', ip: dev?.ip || localIp },
-      });
+      markDeviceOnline(token, dev);
 
       const keepAlive = setInterval(() => {
         try {
@@ -1117,20 +1224,11 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           clearInterval(keepAlive);
           phoneClients.delete(res);
         }
-      }, 10000);
+      }, 6000);
       req.on('close', () => {
         clearInterval(keepAlive);
         phoneClients.delete(res);
-        // 4s grace window so screen-off Wi-Fi blips & silent auto-reconnects don't flicker Offline!
-        setTimeout(() => {
-          const stillConnected = Array.from(phoneClients.values()).includes(token);
-          if (!stillConnected) {
-            broadcastDesktop({
-              type: 'device-offline',
-              payload: { deviceId: token, deviceName: dev?.deviceName || 'Android Phone' },
-            });
-          }
-        }, 4000);
+        // Watchdog handles true offline transition once SSE AND heartbeats are silent for >10s
       });
       return;
     }
@@ -1568,6 +1666,14 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     }
 
     try {
+      if (req.method === 'POST' && url.pathname === '/api/heartbeat') {
+        const dev = validTokens.get(token);
+        markDeviceOnline(token, dev);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, serverTime: Date.now(), hostname, ip: localIp }));
+        return;
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/clipboard') {
         const body = await readBodyJson(req);
         const content = String(body.content || '').trim();
@@ -1981,6 +2087,10 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       desktopClients.clear();
       phoneClients.clear();
       audioClients.clear();
+      try { clearInterval(ipRefreshTimer); } catch {}
+      try { clearInterval(watchdogTimer); } catch {}
+      try { clearInterval(beaconTimer); } catch {}
+      try { udpBeacon?.close(); } catch {}
       try { tcpServer.close(); } catch {}
       server.close();
     },

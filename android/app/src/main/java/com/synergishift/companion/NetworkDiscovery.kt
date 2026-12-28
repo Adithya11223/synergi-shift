@@ -7,15 +7,50 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.URL
 
 object NetworkDiscovery {
+    const val DISCOVERY_UDP_PORT = 47823
+
     private fun isPrivateLan(ip: String): Boolean =
         ip.startsWith("192.168.") || ip.startsWith("10.") ||
             Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(ip)
+
+    private fun localBroadcastAddresses(): List<InetAddress> {
+        val result = LinkedHashSet<String>()
+        result.add("255.255.255.255")
+        try {
+            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
+            for (iface in ifaces) {
+                if (!iface.isUp || iface.isLoopback) continue
+                for (ifaceAddr in iface.interfaceAddresses) {
+                    val bcast = ifaceAddr.broadcast
+                    if (bcast is Inet4Address && !bcast.isLoopbackAddress) {
+                        bcast.hostAddress?.let { result.add(it) }
+                    }
+                    val addr = ifaceAddr.address
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        if (isPrivateLan(ip)) {
+                            val parts = ip.split(".")
+                            if (parts.size == 4) {
+                                result.add("${parts[0]}.${parts[1]}.${parts[2]}.255")
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result.mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }
+    }
 
     private fun localSubnets(): List<String> {
         val prefixes = LinkedHashSet<String>()
@@ -26,7 +61,6 @@ object NetworkDiscovery {
                 for (addr in iface.inetAddresses) {
                     if (addr is Inet4Address && !addr.isLoopbackAddress) {
                         val ip = addr.hostAddress ?: continue
-                        // Skip carrier-grade NAT (e.g. 100.95.x.x cellular) & link-local
                         if (isPrivateLan(ip)) {
                             val parts = ip.split(".")
                             if (parts.size == 4) {
@@ -44,8 +78,8 @@ object NetworkDiscovery {
     private fun pingHost(ip: String, port: Int = 47820): Boolean {
         return try {
             val conn = (URL("http://$ip:$port/api/ping").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 350
-                readTimeout = 350
+                connectTimeout = 320
+                readTimeout = 320
                 requestMethod = "GET"
             }
             val ok = conn.responseCode == 200
@@ -57,10 +91,79 @@ object NetworkDiscovery {
     }
 
     /**
-     * Scans active private Wi-Fi & Android Hotspot subnets in parallel to auto-locate
-     * the SYNERGi Shift desktop server on port 47820.
+     * Ultra-fast Vivo Office Kit-style discovery:
+     * 1. Broadcasts UDP probe + listens for PC beacon on port 47823 across ALL
+     *    active interfaces (Home Wi-Fi, Phone Mobile Hotspot ap0/wlan1, USB tether).
+     * 2. Falls back to parallel HTTP subnet scan on port 47820 if UDP broadcast is blocked.
      */
+    private suspend fun discoverViaUdp(port: Int, waitMs: Int = 1800): String? = withContext(Dispatchers.IO) {
+        var sock: DatagramSocket? = null
+        try {
+            sock = DatagramSocket(null).apply {
+                reuseAddress = true
+                broadcast = true
+                soTimeout = 450
+                bind(java.net.InetSocketAddress(DISCOVERY_UDP_PORT))
+            }
+        } catch (_: Exception) {
+            // Port already bound; fall back to ephemeral port
+            try {
+                sock = DatagramSocket().apply {
+                    broadcast = true
+                    soTimeout = 450
+                }
+            } catch (_: Exception) {
+                return@withContext null
+            }
+        }
+
+        try {
+            val probe = "SYNERGI_DISCOVER".toByteArray(Charsets.UTF_8)
+            for (target in localBroadcastAddresses()) {
+                try {
+                    sock.send(DatagramPacket(probe, probe.size, target, DISCOVERY_UDP_PORT))
+                } catch (_: Exception) {
+                }
+            }
+
+            val buf = ByteArray(1024)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    sock.receive(pkt)
+                    val txt = String(pkt.data, pkt.offset, pkt.length, Charsets.UTF_8).trim()
+                    if (txt.startsWith("{")) {
+                        val json = JSONObject(txt)
+                        if (json.optString("app") == "SYNERGiShift") {
+                            val replyPort = json.optInt("port", port).takeIf { it in 1024..65535 } ?: port
+                            val senderIp = pkt.address?.hostAddress?.takeIf { isPrivateLan(it) }
+                            val advIp = json.optString("ip").takeIf { isPrivateLan(it) }
+                            val chosen = when {
+                                senderIp != null && pingHost(senderIp, replyPort) -> senderIp
+                                advIp != null && pingHost(advIp, replyPort) -> advIp
+                                else -> null
+                            }
+                            if (chosen != null) return@withContext "http://$chosen:$replyPort"
+                        }
+                    }
+                } catch (_: java.net.SocketTimeoutException) {
+                    // Re-probe once mid-wait
+                } catch (_: Exception) {
+                    break
+                }
+            }
+        } finally {
+            try { sock.close() } catch (_: Exception) {}
+        }
+        null
+    }
+
     suspend fun findLaptop(port: Int = 47820): String? = withContext(Dispatchers.IO) {
+        // Fast path: UDP beacon works instantly on BOTH Home Wi-Fi and Mobile Hotspot!
+        discoverViaUdp(port)?.let { return@withContext it }
+
+        // Fallback path: parallel HTTP scan across all active Wi-Fi / Hotspot subnets
         val subnets = localSubnets()
         if (subnets.isEmpty()) return@withContext null
 
