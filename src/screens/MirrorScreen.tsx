@@ -343,12 +343,12 @@ export const MirrorScreen: React.FC = () => {
     pushToast('Saved screenshot to computer', 'success');
   };
 
-  const isWideView = manualRotate || streamIsLandscape;
+  const isWideView = manualRotate || streamIsLandscape || stageSize.w < 540 || stageSize.h < 470;
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 lg:gap-5 min-w-0 w-full h-full items-stretch overflow-x-hidden">
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-5 min-w-0 w-full lg:h-full items-stretch overflow-x-hidden">
       {/* Center Stage: Resizable Edge-to-Edge Phone Frame + Non-Overlapping Control Dock */}
-      <section ref={stageRef} className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[320px] min-w-0 overflow-hidden">
+      <section ref={stageRef} className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[280px] min-w-0">
         <div className={`flex items-center justify-center gap-3 min-h-0 ${isWideView ? 'flex-col' : 'flex-row'}`}>
           <div
             style={{ width: boxDims.w, height: boxDims.h }}
@@ -496,10 +496,10 @@ export const MirrorScreen: React.FC = () => {
             )}
           </div>
 
-          {/* Non-overlapping Control Dock (horizontal below phone in Landscape, vertical beside in Portrait!) */}
+          {/* Non-overlapping Control Dock (horizontal below phone on wide/compact windows, vertical beside on tall desktop!) */}
           <div
-            className={`bg-surface-container-high/95 backdrop-blur-md border border-outline-variant rounded-2xl p-2 flex gap-1.5 shadow-[0_12px_32px_rgba(11,28,48,0.08)] shrink-0 ${
-              isWideView ? 'flex-row items-center' : 'flex-col'
+            className={`bg-surface-container-high/95 backdrop-blur-md border border-outline-variant rounded-2xl p-1.5 flex flex-wrap justify-center gap-1 shadow-[0_12px_32px_rgba(11,28,48,0.08)] shrink-0 ${
+              isWideView ? 'flex-row items-center max-w-full' : 'flex-col'
             }`}
           >
             <button type="button" title="Back" onClick={() => handleNav('back')} className="w-9 h-9 rounded-xl hover:bg-surface-container flex items-center justify-center">

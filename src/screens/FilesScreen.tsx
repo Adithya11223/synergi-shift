@@ -477,12 +477,12 @@ export const FilesScreen: React.FC = () => {
         </div>
       </header>
 
-      {/* Main 2-Pane Stitch Layout: Fixed 220px Category Rail | Full-Width Drop-Enabled Grid */}
-      <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0">
-        {/* Left Category Rail with Bottom Storage Bar (never truncates labels!) */}
-        <aside className="w-full lg:w-[196px] xl:w-[224px] shrink-0 glass-panel border border-outline-variant/45 rounded-lg p-2.5 lg:p-3 flex flex-col justify-between gap-3 overflow-y-auto">
-          <div className="flex flex-col gap-1">
-            <span className="px-2.5 pb-1.5 font-label text-label-sm text-on-surface-variant">Categories</span>
+      {/* Main 2-Pane Stitch Layout: Side Category Rail on >=768px (shows file grid immediately even at 820px!) */}
+      <div className="flex-1 flex flex-col md:flex-row gap-3.5 min-h-0">
+        {/* Left Category Rail (horizontal scrollable pills below md, sleek rail on md+) */}
+        <aside className="w-full md:w-[186px] lg:w-[216px] shrink-0 glass-panel border border-outline-variant/45 rounded-lg p-2.5 flex flex-row md:flex-col justify-between gap-2 overflow-x-auto md:overflow-y-auto">
+          <div className="flex flex-row md:flex-col gap-1 shrink-0">
+            <span className="hidden md:block px-2.5 pb-1.5 font-label text-label-sm text-on-surface-variant">Categories</span>
             {CATEGORIES.map(({ key, label, icon: Icon }) => {
               const active = category === key;
               const count = summary?.counts?.[key];
@@ -496,7 +496,7 @@ export const FilesScreen: React.FC = () => {
                     if (key !== 'storage') setStoragePath('');
                     setSelectedIds(new Set());
                   }}
-                  className={`w-full px-3 py-2 rounded-DEFAULT flex items-center justify-between gap-2 text-left ${
+                  className={`md:w-full px-3 py-1.5 md:py-2 rounded-DEFAULT flex items-center justify-between gap-2 text-left shrink-0 whitespace-nowrap ${
                     active
                       ? 'bg-primary-container text-on-primary-container font-semibold shadow-sm'
                       : 'text-on-surface-variant hover:bg-surface-container-high/70 hover:text-on-surface'
@@ -504,7 +504,7 @@ export const FilesScreen: React.FC = () => {
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="text-[13px] truncate">{label}</span>
+                    <span className="text-[12.5px] md:text-[13px] truncate">{label}</span>
                   </span>
                   {typeof count === 'number' && (
                     <span className={`font-mono text-[10.5px] tabular-nums shrink-0 ${active ? 'opacity-90' : 'opacity-65'}`}>
@@ -517,7 +517,7 @@ export const FilesScreen: React.FC = () => {
           </div>
 
           {totalGb > 0 && (
-            <div className="p-2.5 rounded-DEFAULT bg-surface-container-low/75 border border-outline-variant/35 flex flex-col gap-1.5">
+            <div className="hidden md:flex p-2.5 rounded-DEFAULT bg-surface-container-low/75 border border-outline-variant/35 flex-col gap-1.5">
               <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
                 <span>Storage</span>
                 <span className="font-mono tabular-nums">{pctUsed}%</span>

@@ -122,7 +122,7 @@ const FrontAndroidPhone: React.FC<{
         style={{ background: 'linear-gradient(160deg, #2DD4BF, #38BDF8)' }}
       />
       {/* Precise 9:19.5 metallic flagship bezel */}
-      <div className="relative w-[154px] h-[328px] rounded-[30px] bg-gradient-to-b from-[#394A54] via-[#131C22] to-[#23313A] p-[3.5px] shadow-[0_26px_54px_rgba(0,0,0,0.44),0_0_0_1px_rgba(255,255,255,0.18)]">
+      <div className="relative w-[124px] h-[264px] lg:w-[154px] lg:h-[328px] rounded-[26px] lg:rounded-[30px] bg-gradient-to-b from-[#394A54] via-[#131C22] to-[#23313A] p-[3.5px] shadow-[0_26px_54px_rgba(0,0,0,0.44),0_0_0_1px_rgba(255,255,255,0.18)]">
         {/* Crisp Edge-to-Edge Glass Display */}
         <div
           className="w-full h-full rounded-[26.5px] relative overflow-hidden flex flex-col justify-between px-3.5 py-2.5 select-none"
@@ -250,7 +250,7 @@ export const ConnectScreen: React.FC = () => {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-6 glass-panel border border-outline-variant/45 rounded-lg p-7 flex flex-col items-center text-center gap-5">
+        <section className="lg:col-span-6 glass-panel border border-outline-variant/45 rounded-lg p-5 lg:p-7 flex flex-col items-center text-center gap-4 lg:gap-5">
           {activeDevice && !showQrOverride ? (
             <>
               <div className="w-full flex items-center justify-between gap-2 flex-wrap">
