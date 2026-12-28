@@ -1,7 +1,9 @@
 package com.synergishift.companion.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,22 +28,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Exact Frosted Azure & Mint tokens from Stitch design-systems/synergi-shift/DESIGN.md
+// SYNERGi Shift — Mist Pearl & Deep Teal tokens (matching approved desktop Stitch redesign)
 object SynergiColors {
-    val Surface = Color(0xFFF2F5FB)
-    val SurfaceLow = Color(0xFFE8EEF7)
+    val Surface = Color(0xFFF1FBFF)
+    val SurfaceLow = Color(0xFFE6F6FC)
     val SurfaceCard = Color(0xFFFFFFFF)
-    val SurfaceHigh = Color(0xFFEDF2FA)
-    val Ink = Color(0xFF0B1C30)
-    val InkMuted = Color(0xFF414753)
-    val OutlineVariant = Color(0xFFC1C6D5)
-    val Primary = Color(0xFF0066CC)
-    val PrimaryDark = Color(0xFF004E9F)
-    val Secondary = Color(0xFF006C4A)
-    val SecondaryContainer = Color(0xFF82F5C1)
-    val OnSecondaryContainer = Color(0xFF004B32)
-    val Error = Color(0xFFBF0715)
-    val ErrorContainer = Color(0xFFFFDAD6)
+    val SurfaceHigh = Color(0xFFDEF1F8)
+    val Ink = Color(0xFF1F363D)
+    val InkMuted = Color(0xFF4C636A)
+    val OutlineVariant = Color(0xFFB3CBD3)
+    val Primary = Color(0xFF1B6871)
+    val PrimaryDark = Color(0xFF14525A)
+    val Secondary = Color(0xFF006D30)
+    val SecondaryContainer = Color(0xFFD2F5DC)
+    val OnSecondaryContainer = Color(0xFF00441D)
+    val Error = Color(0xFFA83836)
+    val ErrorContainer = Color(0xFFFDE2E1)
 }
 
 fun formatFileSize(bytes: Long): String = when {
@@ -176,6 +178,7 @@ fun StitchToggle(
     )
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 22.dp else 2.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "toggleThumb",
     )
     Box(
