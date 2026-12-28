@@ -8,8 +8,11 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.telephony.CellSignalStrengthGsm
 import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
+import android.telephony.CellSignalStrengthWcdma
+import android.telephony.SignalStrength
 import android.telephony.TelephonyManager
 
 data class BatterySnapshot(
@@ -20,6 +23,12 @@ data class BatterySnapshot(
 )
 
 object BatteryHelper {
+    @Volatile
+    private var cachedBars: Int? = null
+
+    @Volatile
+    private var cachedNetType: String = ""
+
     fun read(ctx: Context): BatterySnapshot {
         val (level, charging) = try {
             val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -41,11 +50,13 @@ object BatteryHelper {
         }
 
         val (bars, netType) = readSignal(ctx)
+        if (bars != null && bars > 0) cachedBars = bars
+        if (netType.isNotEmpty()) cachedNetType = netType
         return BatterySnapshot(
             level = level,
             charging = charging,
-            signalBars = bars,
-            networkType = netType,
+            signalBars = bars ?: cachedBars,
+            networkType = netType.ifEmpty { cachedNetType },
         )
     }
 
@@ -53,32 +64,53 @@ object BatteryHelper {
         var bestBars: Int? = null
         var netLabel = ""
 
-        // 1. Real cellular signal (handles both 5G SA and 5G NSA + 4G LTE on Android 10–15!)
+        // 1. Real cellular signal (5G SA/NSA + 4G LTE + 3G + 2G)
         try {
             val tm = ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
             if (tm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val ss = tm.signalStrength
+                val ss: SignalStrength? = tm.signalStrength
                 if (ss != null) {
-                    val lvl = ss.level.coerceIn(0, 4)
-                    bestBars = lvl
+                    val overall = ss.level.coerceIn(0, 4)
+                    bestBars = overall
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val nr = ss.getCellSignalStrengths(CellSignalStrengthNr::class.java).firstOrNull()
-                        val lte = ss.getCellSignalStrengths(CellSignalStrengthLte::class.java).firstOrNull()
+                        val nrList = ss.getCellSignalStrengths(CellSignalStrengthNr::class.java)
+                        val lteList = ss.getCellSignalStrengths(CellSignalStrengthLte::class.java)
+                        val wcdmaList = ss.getCellSignalStrengths(CellSignalStrengthWcdma::class.java)
+                        val gsmList = ss.getCellSignalStrengths(CellSignalStrengthGsm::class.java)
                         when {
-                            nr != null -> {
+                            nrList.isNotEmpty() -> {
                                 netLabel = "5G"
-                                bestBars = nr.level.coerceIn(0, 4).let { if (it == 0 && lvl > 0) lvl else it }
+                                val nrLvl = nrList.maxOf { it.level.coerceIn(0, 4) }
+                                bestBars = if (nrLvl > 0) nrLvl else overall
                             }
-                            lte != null && bestBars == 0 -> {
-                                bestBars = lte.level.coerceIn(0, 4)
+                            lteList.isNotEmpty() -> {
+                                netLabel = "4G"
+                                val lteLvl = lteList.maxOf { it.level.coerceIn(0, 4) }
+                                bestBars = if (lteLvl > 0) lteLvl else overall
+                            }
+                            wcdmaList.isNotEmpty() -> {
+                                netLabel = "3G"
+                                val wLvl = wcdmaList.maxOf { it.level.coerceIn(0, 4) }
+                                bestBars = if (wLvl > 0) wLvl else overall
+                            }
+                            gsmList.isNotEmpty() -> {
+                                netLabel = "2G"
+                                val gLvl = gsmList.maxOf { it.level.coerceIn(0, 4) }
+                                bestBars = if (gLvl > 0) gLvl else overall
                             }
                         }
                     }
                 }
 
+                // Override label with dataNetworkType if accessible (requires READ_PHONE_STATE on some OEM ROMs)
                 if (netLabel.isEmpty() && tm.simState == TelephonyManager.SIM_STATE_READY) {
-                    netLabel = when (tm.dataNetworkType) {
+                    val typeInt = try {
+                        tm.dataNetworkType
+                    } catch (_: SecurityException) {
+                        TelephonyManager.NETWORK_TYPE_UNKNOWN
+                    }
+                    netLabel = when (typeInt) {
                         TelephonyManager.NETWORK_TYPE_NR -> "5G"
                         TelephonyManager.NETWORK_TYPE_LTE -> "4G"
                         TelephonyManager.NETWORK_TYPE_HSPAP,
@@ -89,22 +121,17 @@ object BatteryHelper {
                         else -> ""
                     }
                 }
-
-                // Fallback: if 5G NSA is active, many phones report NR in network voice/data type or display info
-                if (netLabel == "4G" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ss != null) {
-                    val hasNr = ss.cellSignalStrengths.any { it is CellSignalStrengthNr }
-                    if (hasNr) netLabel = "5G"
-                }
             }
         } catch (_: Exception) {
-            // SecurityException on restricted carrier ROMs — fall back below
+            // Fall back to Wi-Fi bars below
         }
 
-        if (bestBars != null && bestBars > 0 && netLabel.isNotEmpty()) {
-            return bestBars to netLabel
+        val finalCellularBars = bestBars
+        if (finalCellularBars != null && finalCellularBars > 0 && netLabel.isNotEmpty()) {
+            return finalCellularBars to netLabel
         }
 
-        // 2. Fallback: live Wi-Fi signal strength (0..4)
+        // 2. Fallback: live Wi-Fi signal strength (0..4) when on Wi-Fi or when carrier blocks cellular read
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
@@ -113,11 +140,12 @@ object BatteryHelper {
                 @Suppress("DEPRECATION")
                 val rssi = wm?.connectionInfo?.rssi ?: -100
                 val wifiLevel = WifiManager.calculateSignalLevel(rssi, 5).coerceIn(1, 4)
-                return (bestBars?.takeIf { it > 0 } ?: wifiLevel) to (netLabel.ifEmpty { "Wi-Fi" })
+                val outBars = if (finalCellularBars != null && finalCellularBars > 0) finalCellularBars else wifiLevel
+                return outBars to netLabel.ifEmpty { "Wi-Fi" }
             }
         } catch (_: Exception) {
         }
 
-        return bestBars to netLabel
+        return finalCellularBars to netLabel
     }
 }

@@ -114,23 +114,26 @@ class SynergiForegroundService : Service() {
         batteryJob = scope.launch {
             var lastLevel = -1
             var lastCharging = false
-            var lastBars = -1
+            var lastBars = -99
+            var lastNet = ""
             while (isActive) {
                 val host = SessionStore.getHostUrl(this@SynergiForegroundService)
                 val token = SessionStore.getToken(this@SynergiForegroundService)
                 if (host.isNotBlank() && !token.isNullOrBlank()) {
                     val snap = BatteryHelper.read(this@SynergiForegroundService)
-                    if (snap.level > 0 && (snap.level != lastLevel || snap.charging != lastCharging || snap.signalBars != lastBars)) {
+                    val curBars = snap.signalBars ?: -1
+                    if (snap.level > 0 && (snap.level != lastLevel || snap.charging != lastCharging || curBars != lastBars || snap.networkType != lastNet)) {
                         lastLevel = snap.level
                         lastCharging = snap.charging
-                        lastBars = snap.signalBars
+                        lastBars = curBars
+                        lastNet = snap.networkType
                         SynergiApi.reportBattery(
                             host, token, snap.level, snap.charging,
-                            snap.signalBars ?: -1, snap.networkType
+                            curBars, snap.networkType
                         )
                     }
                 }
-                delay(15000)
+                delay(10000)
             }
         }
     }
