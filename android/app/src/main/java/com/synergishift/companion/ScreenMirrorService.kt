@@ -97,15 +97,23 @@ class ScreenMirrorService : Service() {
                 _quality.value = nextQuality
                 needsResize = true
             }
+            val inst = activeInstance ?: return
             if (needsResize) {
-                activeInstance?.resizeVirtualDisplay()
+                inst.resizeVirtualDisplay()
+            } else {
+                inst.pushMirrorStatus()
             }
         }
 
         fun setAudioRouting(ctx: Context, mode: String, muted: Boolean) {
             _audioMode.value = mode
             _audioMuted.value = muted
-            activeInstance?.applyPhoneMuteState(ctx, mode, muted)
+            val inst = activeInstance ?: return
+            inst.applyPhoneMuteState(ctx, mode, muted)
+            if ((mode == "laptop" || mode == "both") && !muted) {
+                inst.ensureAudioCaptureRunning()
+            }
+            inst.pushMirrorStatus()
         }
 
         fun start(ctx: Context, resultCode: Int, data: Intent) {
@@ -147,6 +155,39 @@ class ScreenMirrorService : Service() {
     private var audioJob: Job? = null
     private var audioRecord: AudioRecord? = null
     private var savedMusicVolume: Int? = null
+    @Volatile
+    private var audioCapturing = false
+    @Volatile
+    private var audioErrorMsg = ""
+
+    private fun pushMirrorStatus() {
+        val host = SessionStore.getHostUrl(this)
+        val tok = SessionStore.getToken(this)
+        if (host.isBlank() || tok.isNullOrBlank()) return
+        scope.launch {
+            SynergiApi.reportMirrorStatus(
+                baseUrl = host,
+                token = tok,
+                width = currentW,
+                height = currentH,
+                targetFps = _targetFps.value,
+                quality = _quality.value,
+                audioMode = _audioMode.value,
+                audioCapturing = audioCapturing,
+                audioError = audioErrorMsg,
+            )
+        }
+    }
+
+    private fun ensureAudioCaptureRunning() {
+        val proj = mediaProjection ?: return
+        if (audioCapturing && audioJob?.isActive == true) return
+        val host = SessionStore.getHostUrl(this)
+        val tok = SessionStore.getToken(this)
+        if (host.isNotBlank() && !tok.isNullOrBlank()) {
+            startAudioCapture(proj, host, tok)
+        }
+    }
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -225,19 +266,27 @@ class ScreenMirrorService : Service() {
     private fun resizeVirtualDisplay() {
         val vd = virtualDisplay ?: return
         val handler = bgHandler ?: return
-        val (w, h, dpi) = computeCaptureSize()
-        if (w == currentW && h == currentH) return
-        currentW = w
-        currentH = h
-        try {
-            val newReader = createConfiguredReader(w, h, handler)
-            val oldReader = imageReader
-            imageReader = newReader
-            vd.resize(w, h, dpi)
-            vd.surface = newReader.surface
-            oldReader?.close()
-        } catch (e: Exception) {
-            _lastError.value = "Resize error: ${e.message}"
+        handler.post {
+            val (w, h, dpi) = computeCaptureSize()
+            if (w == currentW && h == currentH) {
+                pushMirrorStatus()
+                return@post
+            }
+            currentW = w
+            currentH = h
+            try {
+                val oldReader = imageReader
+                val newReader = createConfiguredReader(w, h, handler)
+                vd.surface = null
+                imageReader = newReader
+                vd.resize(w, h, dpi)
+                vd.surface = newReader.surface
+                oldReader?.close()
+                pushMirrorStatus()
+            } catch (e: Exception) {
+                _lastError.value = "Resize error: ${e.message}"
+                pushMirrorStatus()
+            }
         }
     }
 
@@ -306,30 +355,38 @@ class ScreenMirrorService : Service() {
             val shouldMutePhone = mode == "laptop" && !muted
             if (shouldMutePhone) {
                 val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if (savedMusicVolume == null) {
+                if (savedMusicVolume == null && cur > 0) {
                     savedMusicVolume = cur
                 }
-                if (cur > 0) {
-                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_REMOVE_SOUND_AND_VIBRATE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
                 }
             } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+                }
                 savedMusicVolume?.let { prev ->
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
                     savedMusicVolume = null
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            audioErrorMsg = "Mute blocked: ${e.message}"
         }
     }
 
     private fun restorePhoneVolume() {
-        savedMusicVolume?.let { prev ->
-            try {
-                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+            }
+            savedMusicVolume?.let { prev ->
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
-            } catch (_: Exception) {}
-            savedMusicVolume = null
-        }
+            }
+        } catch (_: Exception) {}
+        savedMusicVolume = null
     }
 
     @SuppressLint("MissingPermission")
@@ -337,7 +394,10 @@ class ScreenMirrorService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val hasMicPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMicPerm) {
-            _lastError.value = "Grant Microphone permission on phone to stream mirror audio."
+            audioCapturing = false
+            audioErrorMsg = "Grant Microphone permission on phone"
+            _lastError.value = audioErrorMsg
+            pushMirrorStatus()
             return
         }
         audioJob?.cancel()
@@ -366,7 +426,10 @@ class ScreenMirrorService : Service() {
                     .setBufferSizeInBytes(minBuf * 2)
                     .build()
             } catch (e: Exception) {
-                _lastError.value = "Audio capture unavailable: ${e.message}"
+                audioCapturing = false
+                audioErrorMsg = "Audio capture unavailable: ${e.message}"
+                _lastError.value = audioErrorMsg
+                pushMirrorStatus()
                 return@launch
             }
             audioRecord = record
@@ -375,6 +438,9 @@ class ScreenMirrorService : Service() {
             var dos: DataOutputStream? = null
             try {
                 record.startRecording()
+                audioCapturing = true
+                audioErrorMsg = ""
+                pushMirrorStatus()
                 val pcmBuf = ByteArray(2048)
                 val hostIp = Uri.parse(hostUrl).host ?: return@launch
 
@@ -414,6 +480,7 @@ class ScreenMirrorService : Service() {
                 }
             } catch (_: Exception) {
             } finally {
+                audioCapturing = false
                 try { record.stop() } catch (_: Exception) {}
                 try { record.release() } catch (_: Exception) {}
                 audioRecord = null
@@ -558,6 +625,7 @@ class ScreenMirrorService : Service() {
             if (host.isNotBlank() && !tok.isNullOrBlank()) {
                 applyPhoneMuteState(this, _audioMode.value, _audioMuted.value)
                 startAudioCapture(projection, host, tok)
+                pushMirrorStatus()
             }
         } catch (e: Exception) {
             _lastError.value = "Mirror start failed: ${e.message}"

@@ -183,10 +183,21 @@ interface SynergiContextValue {
   liveTransfer: LiveTransferProgress | null;
   mediaPopup: MediaPopupItem | null;
   dismissMediaPopup: () => void;
+  mirrorStatus: MirrorStatusAck | null;
   availableUpdate: AvailableUpdate | null;
   checkingUpdate: boolean;
   checkForUpdates: (manual?: boolean) => Promise<void>;
   dismissUpdateBanner: () => void;
+}
+
+export interface MirrorStatusAck {
+  width: number;
+  height: number;
+  targetFps: number;
+  quality: string;
+  audioMode: string;
+  audioCapturing: boolean;
+  audioError: string;
 }
 
 export interface MediaPopupItem {
@@ -277,6 +288,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [liveTransfer, setLiveTransfer] = useState<LiveTransferProgress | null>(null);
   const [mediaPopup, setMediaPopup] = useState<MediaPopupItem | null>(null);
   const dismissMediaPopup = useCallback(() => setMediaPopup(null), []);
+  const [mirrorStatus, setMirrorStatus] = useState<MirrorStatusAck | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
@@ -288,7 +300,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.10',
+    version: '2.4.11',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -433,6 +445,16 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } else if (event.type === 'stream-stopped' && event.payload?.channel) {
         const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
         setLiveStreams((prev) => ({ ...prev, [ch]: null }));
+      } else if (event.type === 'mirror-status' && event.payload) {
+        setMirrorStatus({
+          width: Number(event.payload.width || 0),
+          height: Number(event.payload.height || 0),
+          targetFps: Number(event.payload.targetFps || 60),
+          quality: String(event.payload.quality || 'hd'),
+          audioMode: String(event.payload.audioMode || 'laptop'),
+          audioCapturing: Boolean(event.payload.audioCapturing),
+          audioError: String(event.payload.audioError || ''),
+        });
       } else if (event.type === 'media-popup' && event.payload?.previewDataUrl) {
         setMediaPopup({
           id: String(event.payload.id || `mp-${Date.now()}`),
@@ -500,13 +522,14 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } else if (event.type === 'notification' && event.payload?.body) {
         setNotifications((prev) => [
           {
-            id: `notif-${Date.now()}`,
+            id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
             app: (event.payload.app as NotificationApp) || 'Messages (SMS)',
             title: event.payload.title || 'Phone Notification',
             body: event.payload.body,
             timeLabel: 'Just now',
-            canReply: true,
-            accent: 'secondary',
+            canReply: Boolean(event.payload.canReply !== false),
+            notifKey: event.payload.notifKey ? String(event.payload.notifKey) : undefined,
+            accent: event.payload.app === 'WhatsApp' ? 'secondary' : 'primary',
           },
           ...prev,
         ]);
@@ -1343,11 +1366,21 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (id: string, text: string) => {
       const clean = text.trim();
       if (!clean) return;
+      const target = notifications.find((n) => n.id === id);
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, repliedText: clean } : n)));
-      pushToPhone('reply', { text: clean, notificationId: id });
-      pushToast('Reply sent via Android Companion', 'success');
+      pushToPhone('reply', {
+        text: clean,
+        notificationId: id,
+        notifKey: target?.notifKey || '',
+      });
+      pushToast(
+        target?.notifKey
+          ? `Sent reply to ${target.app} on phone!`
+          : 'Reply forwarded to phone notification.',
+        'success'
+      );
     },
-    [pushToast, pushToPhone]
+    [notifications, pushToast, pushToPhone]
   );
 
   const dismissNotification = useCallback((id: string) => {
@@ -1601,6 +1634,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     liveTransfer,
     mediaPopup,
     dismissMediaPopup,
+    mirrorStatus,
     availableUpdate,
     checkingUpdate,
     checkForUpdates,

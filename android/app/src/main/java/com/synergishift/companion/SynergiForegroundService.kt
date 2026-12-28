@@ -217,7 +217,19 @@ class SynergiForegroundService : Service() {
                 val body = payload.optString("body")
                 notifyUser(title, body.take(100))
             }
-            "reply", "info" -> {
+            "reply" -> {
+                val text = payload.optString("text").trim()
+                val notifKey = payload.optString("notifKey").trim()
+                if (text.isNotEmpty() && notifKey.isNotEmpty()) {
+                    val sent = SynergiNotificationListener.sendDirectReply(this, notifKey, text)
+                    if (!sent) {
+                        notifyUser("Could not send reply", "Notification expired or app does not support quick reply.")
+                    }
+                } else if (text.isNotEmpty()) {
+                    notifyUser("Reply received from PC", text.take(100))
+                }
+            }
+            "info" -> {
                 val text = payload.optString("text")
                 if (text.isNotEmpty()) notifyUser("Message from PC", text.take(100))
             }

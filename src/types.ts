@@ -112,6 +112,7 @@ export interface PhoneNotification {
   body: string;
   timeLabel: string;
   canReply?: boolean;
+  notifKey?: string;
   repliedText?: string;
   dismissed?: boolean;
   accent?: 'primary' | 'secondary';

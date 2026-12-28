@@ -157,12 +157,45 @@ object SynergiApi {
         app: String,
         title: String,
         body: String,
+        notifKey: String = "",
+        canReply: Boolean = false,
     ): ApiResult =
         postJson(
             baseUrl,
             "/api/notification",
-            JSONObject().put("app", app).put("title", title).put("body", body),
+            JSONObject()
+                .put("app", app)
+                .put("title", title)
+                .put("body", body)
+                .put("notifKey", notifKey)
+                .put("canReply", canReply),
             token,
+        )
+
+    suspend fun reportMirrorStatus(
+        baseUrl: String,
+        token: String,
+        width: Int,
+        height: Int,
+        targetFps: Int,
+        quality: String,
+        audioMode: String,
+        audioCapturing: Boolean,
+        audioError: String = "",
+    ): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/mirror-status",
+            JSONObject()
+                .put("width", width)
+                .put("height", height)
+                .put("targetFps", targetFps)
+                .put("quality", quality)
+                .put("audioMode", audioMode)
+                .put("audioCapturing", audioCapturing)
+                .put("audioError", audioError),
+            token,
+            readTimeoutMs = 4000,
         )
 
     suspend fun sendRemote(baseUrl: String, token: String, payload: JSONObject): ApiResult =

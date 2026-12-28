@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.10',
+      version: '2.4.11',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1546,6 +1546,27 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             app: body.app || 'Messages (SMS)',
             title: String(body.title || 'Android'),
             body: String(body.body || ''),
+            notifKey: String(body.notifKey || ''),
+            canReply: Boolean(body.canReply),
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/mirror-status') {
+        const body = await readBodyJson(req);
+        broadcastDesktop({
+          type: 'mirror-status',
+          payload: {
+            width: Number(body.width || 0),
+            height: Number(body.height || 0),
+            targetFps: Number(body.targetFps || 60),
+            quality: String(body.quality || 'hd'),
+            audioMode: String(body.audioMode || 'laptop'),
+            audioCapturing: Boolean(body.audioCapturing),
+            audioError: String(body.audioError || ''),
           },
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });

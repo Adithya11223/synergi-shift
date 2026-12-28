@@ -46,6 +46,7 @@ export const MirrorScreen: React.FC = () => {
     copyImageToClipboard,
     pushToast,
     liveStreams,
+    mirrorStatus,
     liveTransfer,
     transfers,
     cancelTransfer,
@@ -110,6 +111,18 @@ export const MirrorScreen: React.FC = () => {
       muted: mirrorAudioMuted,
     });
   }, [settings.mirrorAudioOutput, mirrorAudioMuted, pushToPhone]);
+
+  // Whenever live mirroring begins (or reconnects), immediately push our active quality, FPS & audio settings
+  const hasLiveScreen = Boolean(liveScreen);
+  useEffect(() => {
+    if (!hasLiveScreen) return;
+    pushToPhone('mirror-config', { targetFps, quality });
+    pushToPhone('mirror-audio', {
+      mode: settings.mirrorAudioOutput,
+      muted: mirrorAudioMuted,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLiveScreen]);
 
   // Real Web Audio API player for live PCM 16-bit 24kHz mono stream
   useEffect(() => {
@@ -524,11 +537,15 @@ export const MirrorScreen: React.FC = () => {
                   {liveScreen.fps > 0 ? `${liveScreen.fps} FPS` : 'LIVE'}
                 </span>
                 <span>•</span>
-                <span>{quality.toUpperCase()}</span>
-                {liveScreen.width > 0 && (
+                <span>{(mirrorStatus?.quality || quality).toUpperCase()}</span>
+                {((mirrorStatus && mirrorStatus.width > 0) || liveScreen.width > 0) && (
                   <>
                     <span>•</span>
-                    <span>{liveScreen.width}×{liveScreen.height}</span>
+                    <span>
+                      {mirrorStatus && mirrorStatus.width > 0
+                        ? `${mirrorStatus.width}×${mirrorStatus.height}`
+                        : `${liveScreen.width}×${liveScreen.height}`}
+                    </span>
                   </>
                 )}
               </>
@@ -559,7 +576,11 @@ export const MirrorScreen: React.FC = () => {
               <Sparkles className="w-4 h-4 text-primary" />
               <h2 className="font-headline text-title-md text-on-surface">Quality</h2>
             </div>
-            <span className="font-mono text-[11px] text-secondary">TCP Direct</span>
+            <span className="font-mono text-[11px] text-secondary">
+              {mirrorStatus && mirrorStatus.width > 0
+                ? `${mirrorStatus.width}×${mirrorStatus.height} • ${mirrorStatus.targetFps} FPS`
+                : 'TCP Direct'}
+            </span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
             {QUALITY_OPTIONS.map((q) => (
@@ -607,8 +628,14 @@ export const MirrorScreen: React.FC = () => {
               <Speaker className="w-4 h-4 text-primary shrink-0" />
               <h2 className="font-headline text-title-md text-on-surface truncate">Mirror Sound Output</h2>
             </div>
-            <span className="font-mono text-[11px] text-secondary whitespace-nowrap shrink-0">
-              {audioPlaying ? 'Audio Live' : 'Ready'}
+            <span className={`font-mono text-[11px] whitespace-nowrap shrink-0 ${mirrorStatus?.audioError ? 'text-amber-600' : 'text-secondary'}`}>
+              {mirrorStatus?.audioError
+                ? 'Perm Needed'
+                : audioPlaying
+                  ? 'Audio Live'
+                  : mirrorStatus?.audioCapturing
+                    ? 'Capturing'
+                    : 'Ready'}
             </span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
@@ -627,6 +654,11 @@ export const MirrorScreen: React.FC = () => {
               </button>
             ))}
           </div>
+          {mirrorStatus?.audioError && (
+            <p className="text-[11px] leading-snug text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              {mirrorStatus.audioError}
+            </p>
+          )}
           <div className="flex items-center justify-between pt-0.5">
             <button type="button" onClick={() => navigate('webcam')} className="inline-flex items-center gap-1 font-label text-[12px] text-primary hover:underline">
               <Video className="w-3.5 h-3.5" /> Webcam

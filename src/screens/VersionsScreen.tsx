@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.11',
+    date: 'Dec 29, 2026',
+    tag: 'v2.4.11',
+    latest: true,
+    highlights: [
+      'FIXED Screen Mirror Quality (SD / HD / FHD) & Refresh Rate (30 / 60 / 90 / 120 FPS): thread-safe VirtualDisplay resize (detach surface → resize → re-attach) with live mirror-status acknowledgement pill showing actual phone resolution, quality & FPS!',
+      'FIXED Mirror Sound Output (Laptop / Phone / Both): added MODIFY_AUDIO_SETTINGS permission, automatic AudioPlaybackCapture restart when switching back from Phone mode, clean phone volume save/mute/restore, and clear permission status hint',
+      'FIXED Live WhatsApp / SMS / Telegram / Gmail / Slack Direct Reply: real Android RemoteInput integration sends replies typed inside SYNERGi Shift Desktop straight into the phone conversation',
+      'Auto-pushes active desktop Quality, Refresh Rate & Audio Output settings immediately when a live screen mirror session starts',
+    ],
+  },
+  {
     version: '2.4.10',
     date: 'Dec 29, 2026',
     tag: 'v2.4.10',
-    latest: true,
     highlights: [
       'Instant Mobile Screenshot & Image-Download Desktop Pop-up (original Frosted Azure & Mint Liquid Glass card) with 1-click Copy & Save actions!',
       'Android MediaCaptureWatcher ContentObserver watches newly taken screenshots & downloaded images in real time',
