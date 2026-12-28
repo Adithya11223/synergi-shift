@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && cp dist/index.html dist/app.html && cp dist/downloads.html dist/index.html",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/downloads", "destination": "/downloads.html" }
