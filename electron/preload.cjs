@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('synergi', {
   setAlwaysOnTop: (flag) => ipcRenderer.invoke('synergi:set-always-on-top', flag),
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke('synergi:set-launch-at-login', enabled),
   setMinimizeToTray: (enabled) => ipcRenderer.invoke('synergi:set-minimize-to-tray', enabled),
+  forgetDevice: (idOrName) => ipcRenderer.invoke('synergi:forget-device', idOrName),
   pushToPhone: (type, payload) => ipcRenderer.invoke('synergi:push-to-phone', { type, payload }),
   shareFileToPhone: (name, mime, dataUrl) =>
     ipcRenderer.invoke('synergi:share-file-to-phone', { name, mime, dataUrl }),

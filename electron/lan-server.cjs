@@ -629,6 +629,150 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
   const streamFrames = { webcam: null, screen: null }; // latest live frame metadata per channel
   const rawBuffers = { webcam: null, screen: null }; // latest raw JPEG Buffer per channel
   const mjpegClients = { webcam: new Set(), screen: new Set() }; // direct multipart/x-mixed-replace consumers
+  const knownDevicesPath = path.join(os.homedir(), '.synergi-shift-known-devices.json');
+  const knownDevices = new Map(); // stableDeviceId -> { deviceId, deviceName, ip, filePort, pairedAt, islandProfile }
+
+  try {
+    if (fs.existsSync(knownDevicesPath)) {
+      const savedList = JSON.parse(fs.readFileSync(knownDevicesPath, 'utf8'));
+      if (Array.isArray(savedList)) {
+        for (const item of savedList) {
+          if (item && item.deviceId && item.deviceName) {
+            knownDevices.set(item.deviceId, item);
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore corrupt cache
+  }
+
+  const persistKnownDevices = () => {
+    try {
+      fs.writeFileSync(knownDevicesPath, JSON.stringify(Array.from(knownDevices.values()), null, 2), 'utf8');
+    } catch {
+      // ignore
+    }
+  };
+
+  const normalizeKey = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+  const upsertTokenForDevice = ({ deviceId, deviceName, ip, filePort }) => {
+    const cleanName = String(deviceName || 'Android Phone').slice(0, 60);
+    const stableId = String(deviceId || `name-${normalizeKey(cleanName)}`).slice(0, 80);
+    const nameKey = normalizeKey(cleanName);
+    const islandProfile = resolveIslandProfile(cleanName);
+    const now = Date.now();
+
+    // Remove stale duplicate tokens for the exact same known deviceId OR deviceName!
+    for (const [oldTok, oldDev] of Array.from(validTokens.entries())) {
+      if (oldDev.deviceId === stableId || normalizeKey(oldDev.deviceName) === nameKey) {
+        validTokens.delete(oldTok);
+        for (const [res, tok] of Array.from(phoneClients.entries())) {
+          if (tok === oldTok) {
+            try { res.end(); } catch {}
+            phoneClients.delete(res);
+          }
+        }
+      }
+    }
+    // Remove stale knownDevices sharing the same display name with a different temp id
+    for (const [oldId, oldKnown] of Array.from(knownDevices.entries())) {
+      if (oldId !== stableId && normalizeKey(oldKnown.deviceName) === nameKey) {
+        knownDevices.delete(oldId);
+      }
+    }
+
+    const token = `${stableId}-${now}-${Math.random().toString(36).slice(2, 8)}`;
+    const record = {
+      deviceId: stableId,
+      deviceName: cleanName,
+      ip: ip || localIp,
+      filePort: Number(filePort || 47821),
+      pairedAt: now,
+      lastSeenAt: now,
+      islandProfile,
+    };
+    validTokens.set(token, record);
+    knownDevices.set(stableId, {
+      deviceId: stableId,
+      deviceName: cleanName,
+      ip: record.ip,
+      filePort: record.filePort,
+      pairedAt: record.pairedAt,
+      islandProfile,
+    });
+    persistKnownDevices();
+    return { token, record };
+  };
+
+  const forgetDevice = (deviceIdOrName) => {
+    const needle = normalizeKey(deviceIdOrName);
+    let removed = false;
+    for (const [tok, dev] of Array.from(validTokens.entries())) {
+      if (dev.deviceId === deviceIdOrName || normalizeKey(dev.deviceName) === needle || `live-${tok}` === deviceIdOrName) {
+        validTokens.delete(tok);
+        removed = true;
+        for (const [res, t] of Array.from(phoneClients.entries())) {
+          if (t === tok) {
+            try { res.end(); } catch {}
+            phoneClients.delete(res);
+          }
+        }
+      }
+    }
+    for (const [id, k] of Array.from(knownDevices.entries())) {
+      if (id === deviceIdOrName || normalizeKey(k.deviceName) === needle) {
+        knownDevices.delete(id);
+        removed = true;
+      }
+    }
+    if (removed) persistKnownDevices();
+    return removed;
+  };
+
+  const getActivePhoneTarget = () => {
+    const activeTokens = new Set(phoneClients.values());
+    for (const [tok, dev] of validTokens.entries()) {
+      if (activeTokens.has(tok) && dev.ip) {
+        return { token: tok, ip: dev.ip, filePort: dev.filePort || 47821, deviceName: dev.deviceName };
+      }
+    }
+    // Fallback to most recently seen valid token
+    let best = null;
+    for (const [tok, dev] of validTokens.entries()) {
+      if (!best || (dev.lastSeenAt || 0) > (best.lastSeenAt || 0)) {
+        best = { token: tok, ip: dev.ip, filePort: dev.filePort || 47821, deviceName: dev.deviceName, lastSeenAt: dev.lastSeenAt || 0 };
+      }
+    }
+    return best;
+  };
+
+  const proxyPhoneFetch = (target, remotePath, res) => {
+    const reqUrl = `http://${target.ip}:${target.filePort}${remotePath}`;
+    const pReq = http.get(
+      reqUrl,
+      { headers: { 'x-synergi-token': target.token }, timeout: 15000 },
+      (pRes) => {
+        res.writeHead(pRes.statusCode || 200, {
+          'Content-Type': pRes.headers['content-type'] || 'application/octet-stream',
+          ...(pRes.headers['content-length'] ? { 'Content-Length': pRes.headers['content-length'] } : {}),
+          ...(pRes.headers['content-disposition'] ? { 'Content-Disposition': pRes.headers['content-disposition'] } : {}),
+          'Cache-Control': pRes.headers['cache-control'] || 'no-store',
+        });
+        pRes.pipe(res);
+      }
+    );
+    pReq.on('timeout', () => {
+      pReq.destroy(new Error('Phone file server timeout'));
+    });
+    pReq.on('error', (err) => {
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: `Phone unreachable: ${err.message}` }));
+      }
+    });
+  };
   const streamStats = {
     webcam: { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 },
     screen: { count: 0, windowStart: Date.now(), lastNotify: 0, fps: 0 },
@@ -756,7 +900,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.6',
+      version: '2.4.7',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1048,6 +1192,175 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       return;
     }
 
+    // Loopback proxy endpoints for real Android MediaStore / WhatsApp / Storage browsing
+    if (req.method === 'GET' && url.pathname.startsWith('/api/phone-fs/')) {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      const target = getActivePhoneTarget();
+      if (!target) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'No phone connected' }));
+        return;
+      }
+      if (url.pathname === '/api/phone-fs/summary') {
+        proxyPhoneFetch(target, '/summary', res);
+        return;
+      }
+      if (url.pathname === '/api/phone-fs/list') {
+        proxyPhoneFetch(target, `/list${url.search}`, res);
+        return;
+      }
+      if (url.pathname === '/api/phone-fs/thumb') {
+        proxyPhoneFetch(target, `/thumb${url.search}`, res);
+        return;
+      }
+      if (url.pathname === '/api/phone-fs/download') {
+        proxyPhoneFetch(target, `/file${url.search}`, res);
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unknown phone-fs endpoint' }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/phone-fs/save-to-downloads') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      const target = getActivePhoneTarget();
+      if (!target) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'No phone connected' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const safeName = sanitizeFileName(body.name || `phone_${Date.now()}`);
+        fs.mkdirSync(resolvedDownloads, { recursive: true });
+        let finalName = safeName;
+        let outPath = path.join(resolvedDownloads, finalName);
+        if (fs.existsSync(outPath)) {
+          const ext = path.extname(safeName);
+          const stem = path.basename(safeName, ext);
+          finalName = `${stem}-${Date.now()}${ext}`;
+          outPath = path.join(resolvedDownloads, finalName);
+        }
+        const qs = new URLSearchParams();
+        if (body.uriId) qs.set('id', String(body.uriId));
+        if (body.type) qs.set('type', String(body.type));
+        if (body.path) qs.set('path', String(body.path));
+        qs.set('name', safeName);
+        await new Promise((resolve, reject) => {
+          const pReq = http.get(
+            `http://${target.ip}:${target.filePort}/file?${qs.toString()}`,
+            { headers: { 'x-synergi-token': target.token }, timeout: 60000 },
+            (pRes) => {
+              if ((pRes.statusCode || 500) >= 400) {
+                reject(new Error(`Phone returned HTTP ${pRes.statusCode}`));
+                pRes.resume();
+                return;
+              }
+              const ws = fs.createWriteStream(outPath);
+              pRes.pipe(ws);
+              ws.on('finish', () => ws.close(resolve));
+              ws.on('error', reject);
+              pRes.on('error', reject);
+            }
+          );
+          pReq.on('error', reject);
+        });
+        const sizeBytes = fs.statSync(outPath).size;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, name: finalName, savedPath: outPath, sizeBytes, downloadDir: resolvedDownloads }));
+      } catch (err) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/forget-device') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const removed = forgetDevice(String(body.id || body.name || ''));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, removed }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/download-dir') {
+      if (!isLoopback(req)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Local only' }));
+        return;
+      }
+      try {
+        const body = await readBodyJson(req);
+        const dir = setDownloadDir(String(body.dir || ''));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, downloadDir: dir }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/reconnect') {
+      try {
+        const body = await readBodyJson(req);
+        const deviceId = String(body.deviceId || '');
+        const deviceName = String(body.deviceName || 'Android Phone').slice(0, 60);
+        const clientIp = (req.socket.remoteAddress || '').replace('::ffff:', '') || localIp;
+        const nameKey = normalizeKey(deviceName);
+        const known =
+          (deviceId && knownDevices.get(deviceId)) ||
+          Array.from(knownDevices.values()).find((k) => normalizeKey(k.deviceName) === nameKey);
+        if (!known) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Device not paired yet — scan QR code or enter PIN.' }));
+          return;
+        }
+        const { token, record } = upsertTokenForDevice({
+          deviceId: known.deviceId,
+          deviceName: deviceName || known.deviceName,
+          ip: clientIp,
+          filePort: body.filePort || known.filePort || 47821,
+        });
+        broadcastDesktop({
+          type: 'paired',
+          payload: {
+            deviceId: record.deviceId,
+            deviceName: record.deviceName,
+            ip: clientIp,
+            battery: 88,
+            islandProfile: record.islandProfile,
+            reconnected: true,
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, token, hostname, islandSupported: Boolean(record.islandProfile), islandProfile: record.islandProfile }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/pair') {
       try {
         const body = await readBodyJson(req);
@@ -1058,23 +1371,26 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           res.end(JSON.stringify({ error: 'Invalid pairing PIN. Check the laptop screen.' }));
           return;
         }
-        const token = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
         const deviceName = String(body.deviceName || 'Android Phone').slice(0, 60);
         const clientIp = (req.socket.remoteAddress || '').replace('::ffff:', '') || localIp;
-        const islandProfile = resolveIslandProfile(deviceName);
-        validTokens.set(token, { deviceName, ip: clientIp, pairedAt: Date.now(), islandProfile });
+        const { token, record } = upsertTokenForDevice({
+          deviceId: body.deviceId,
+          deviceName,
+          ip: clientIp,
+          filePort: body.filePort || 47821,
+        });
         broadcastDesktop({
           type: 'paired',
           payload: {
-            deviceId: token,
-            deviceName,
+            deviceId: record.deviceId,
+            deviceName: record.deviceName,
             ip: clientIp,
             battery: 88,
-            islandProfile,
+            islandProfile: record.islandProfile,
           },
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, token, hostname, islandSupported: Boolean(islandProfile), islandProfile }));
+        res.end(JSON.stringify({ ok: true, token, hostname, islandSupported: Boolean(record.islandProfile), islandProfile: record.islandProfile }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
@@ -1095,6 +1411,40 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       const dev = validTokens.get(token);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, hostname, deviceName: dev?.deviceName || 'Android Phone' }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/phone-ready') {
+      try {
+        const body = await readBodyJson(req);
+        const dev = validTokens.get(token);
+        if (dev) {
+          dev.filePort = Number(body.filePort || 47821);
+          dev.ip = (req.socket.remoteAddress || '').replace('::ffff:', '') || dev.ip;
+          const k = knownDevices.get(dev.deviceId);
+          if (k) {
+            k.filePort = dev.filePort;
+            k.ip = dev.ip;
+            persistKnownDevices();
+          }
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/unpair') {
+      const dev = validTokens.get(token);
+      if (dev) {
+        forgetDevice(dev.deviceId || dev.deviceName);
+        broadcastDesktop({ type: 'device-forgotten', payload: { deviceId: dev.deviceId, deviceName: dev.deviceName } });
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
       return;
     }
 
@@ -1331,6 +1681,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     getInfo,
     refreshPin,
     setDownloadDir,
+    forgetDevice,
     pushToPhones,
     shareFileFromDesktop,
     close: () => {

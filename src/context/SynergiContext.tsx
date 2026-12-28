@@ -208,13 +208,25 @@ export interface LiveStreamFrame {
   updatedAt: number;
 }
 
+function dedupeDevices(list: PairedDevice[]): PairedDevice[] {
+  const seen = new Map<string, PairedDevice>();
+  for (const d of list) {
+    const key = String(d.name || d.id).trim().toLowerCase().replace(/\s+/g, ' ');
+    const prev = seen.get(key);
+    if (!prev || (d.status === 'active' && prev.status !== 'active')) {
+      seen.set(key, d);
+    }
+  }
+  return Array.from(seen.values());
+}
+
 const SynergiContext = createContext<SynergiContextValue | null>(null);
 
 export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const persisted = useMemo(() => loadPersisted(), []);
 
   const [route, setRoute] = useState<ScreenRoute>('connect');
-  const [devices, setDevices] = useState<PairedDevice[]>(persisted?.devices ?? SEED_DEVICES);
+  const [devices, setDevices] = useState<PairedDevice[]>(dedupeDevices(persisted?.devices ?? SEED_DEVICES));
   const [files, setFiles] = useState<PhoneFileItem[]>(persisted?.files ?? SEED_FILES);
   const [activeFolder, setActiveFolder] = useState<PhoneFolder>('DCIM');
   const [gallery, setGallery] = useState<GalleryItem[]>(persisted?.gallery ?? SEED_GALLERY);
@@ -259,7 +271,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.6',
+    version: '2.4.7',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -315,57 +327,65 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
           companionUrl: event.payload.companionUrl || prev.companionUrl,
         }));
       } else if (event.type === 'paired' && event.payload?.deviceName) {
+        const cleanName = String(event.payload.deviceName).trim();
+        const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
         const dev: PairedDevice = {
-          id: `live-${event.payload.deviceId || Date.now()}`,
-          name: event.payload.deviceName,
-          model: event.payload.model || 'Android Companion • Live LAN',
+          id: `dev-${key}`,
+          name: cleanName,
+          model: event.payload.model || 'Android Companion • Known Device',
           status: 'active',
           ip: event.payload.ip || 'LAN',
           link: 'Wi-Fi 6 (LAN)',
           speedMbps: 1200,
-          battery: event.payload.battery ?? 90,
+          battery: event.payload.battery ?? 88,
           lastSeen: 'Connected now',
-          storageUsedGb: 128,
-          storageTotalGb: 256,
+          storageUsedGb: 0,
+          storageTotalGb: 0,
         };
-        setDevices((prev) => [
-          dev,
-          ...prev
-            .filter((d) => d.id !== dev.id)
-            .map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
-        ]);
-        pushToast(`${dev.name} paired over local Wi-Fi!`, 'success');
-      } else if (event.type === 'device-online' && event.payload?.deviceId) {
-        const id = `live-${event.payload.deviceId}`;
-        setSystemInfo((prev) => ({ ...prev, connectedCount: (prev.connectedCount ?? 0) + 1 }));
-        setDevices((prev) => {
-          const exists = prev.some((d) => d.id === id);
-          if (exists) {
-            return prev.map((d) =>
-              d.id === id
-                ? { ...d, status: 'active', lastSeen: 'Connected now' }
-                : d.status === 'active'
-                  ? { ...d, status: 'ready' }
-                  : d
-            );
-          }
-          return [
+        setDevices((prev) =>
+          dedupeDevices([
+            dev,
+            ...prev
+              .filter((d) => d.name.trim().toLowerCase().replace(/\s+/g, ' ') !== key)
+              .map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
+          ])
+        );
+        pushToast(
+          event.payload.reconnected
+            ? `${dev.name} reconnected automatically!`
+            : `${dev.name} paired over local Wi-Fi!`,
+          'success'
+        );
+      } else if (event.type === 'device-forgotten' && event.payload) {
+        const key = String(event.payload.deviceName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        setDevices((prev) =>
+          prev.filter((d) => d.name.trim().toLowerCase().replace(/\s+/g, ' ') !== key)
+        );
+        pushToast(`Forgot ${event.payload.deviceName || 'device'}`, 'info');
+      } else if (event.type === 'device-online' && event.payload?.deviceName) {
+        const cleanName = String(event.payload.deviceName || 'Android Phone').trim();
+        const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
+        setSystemInfo((prev) => ({ ...prev, connectedCount: Math.max(1, prev.connectedCount ?? 1) }));
+        setDevices((prev) =>
+          dedupeDevices([
             {
-              id,
-              name: event.payload.deviceName || 'Android Phone',
-              model: 'Android Companion • Live LAN',
+              id: `dev-${key}`,
+              name: cleanName,
+              model: 'Android Companion • Known Device',
               status: 'active',
               ip: event.payload.ip || 'LAN',
               link: 'Wi-Fi 6 (LAN)',
               speedMbps: 1200,
               battery: 88,
               lastSeen: 'Connected now',
-              storageUsedGb: 128,
-              storageTotalGb: 256,
+              storageUsedGb: 0,
+              storageTotalGb: 0,
             },
-            ...prev.map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
-          ];
-        });
+            ...prev
+              .filter((d) => d.name.trim().toLowerCase().replace(/\s+/g, ' ') !== key)
+              .map((d) => (d.status === 'active' ? { ...d, status: 'ready' as const } : d)),
+          ])
+        );
       } else if ((event.type === 'stream-status' || event.type === 'stream-frame') && event.payload) {
         const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
         const port = systemInfo.serverPort || 47820;
@@ -699,8 +719,18 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const unpairDevice = useCallback(
     (id: string) => {
       const target = devices.find((d) => d.id === id);
-      setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, status: 'offline', lastSeen: 'Unpaired' } : d)));
-      pushToast(`Unpaired ${target?.name ?? 'device'}`, 'info');
+      const idOrName = target?.name || id;
+      if (window.synergi?.forgetDevice) {
+        window.synergi.forgetDevice(idOrName).catch(() => {});
+      } else {
+        fetch('/api/forget-device', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id: idOrName, name: target?.name }),
+        }).catch(() => {});
+      }
+      setDevices((prev) => prev.filter((d) => d.id !== id));
+      pushToast(`Forgot ${target?.name ?? 'device'} — scan QR code to pair again.`, 'info');
     },
     [devices, pushToast]
   );

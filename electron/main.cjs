@@ -239,6 +239,10 @@ function registerIpc() {
     return minimizeToTray;
   });
 
+  ipcMain.handle('synergi:forget-device', (_evt, idOrName) => {
+    return { ok: true, removed: lanServer ? lanServer.forgetDevice(idOrName) : false };
+  });
+
   ipcMain.handle('synergi:push-to-phone', (_evt, { type, payload }) => {
     const delivered = lanServer ? lanServer.pushToPhones({ type, payload }) : 0;
     return { ok: true, delivered };

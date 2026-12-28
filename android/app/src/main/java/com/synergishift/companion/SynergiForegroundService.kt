@@ -57,6 +57,7 @@ class SynergiForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var sseJob: Job? = null
+    private var fileServer: PhoneFileServer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -95,6 +96,9 @@ class SynergiForegroundService : Service() {
             }
         }
 
+        if (fileServer == null) {
+            fileServer = PhoneFileServer(this, PhoneFileServer.DEFAULT_PORT).also { it.start() }
+        }
         startSseLoop()
         return START_STICKY
     }
@@ -125,6 +129,10 @@ class SynergiForegroundService : Service() {
                     if (code == 200) {
                         _isConnected.value = true
                         _lastError.value = null
+                        // Advertise embedded phone file server port for live MediaStore/WhatsApp browsing
+                        scope.launch {
+                            SynergiApi.registerFilePort(host, token, PhoneFileServer.DEFAULT_PORT)
+                        }
                         BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
                             var line: String?
                             while (isActive) {
@@ -276,6 +284,8 @@ class SynergiForegroundService : Service() {
 
     override fun onDestroy() {
         _isConnected.value = false
+        fileServer?.stop()
+        fileServer = null
         sseJob?.cancel()
         scope.cancel()
         super.onDestroy()

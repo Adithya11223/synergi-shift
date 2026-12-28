@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.7',
+    date: 'Dec 29, 2026',
+    tag: 'v2.4.7',
+    latest: true,
+    highlights: [
+      'Known Devices (Wi-Fi style): Deduplicates paired phones permanently and reconnects silently via /api/reconnect until you tap Forget Device — no repeated QR scanning!',
+      'Full vivo-Office-Kit-style Phone File Manager: Real live MediaStore counts & browsing for Recent files, Images, Videos, Audio, Documents, WhatsApp, Telegram & Phone Storage with JPEG thumbnails',
+      'Embedded authenticated Android PhoneFileServer (port 47821) + loopback desktop proxy (zero CORS, no 35 MB Base64 limit!)',
+      'Instant 2-way Drag & Drop: Drag any phone file to save straight into your selected default download folder (with Open Folder button), or drag PC files to send to your phone',
+    ],
+  },
+  {
     version: '2.4.6',
     date: 'Dec 29, 2026',
     tag: 'v2.4.6',
-    latest: true,
     highlights: [
       'FIXED Screen Mirror layout: edge-to-edge full-bleed phone bezel sized precisely to real stream aspect ratio (zero double status bar or gray side gutters)',
       'HUGE latency fix: switched from Base64/JSON/IPC per frame to raw binary JPEG upload (/api/stream/raw) + direct zero-IPC MJPEG streaming (/api/stream/mjpeg) for ~3–4× faster frame rate',

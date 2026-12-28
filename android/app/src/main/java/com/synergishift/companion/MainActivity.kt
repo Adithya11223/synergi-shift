@@ -259,7 +259,8 @@ private fun SynergiCompanionApp(
             }
 
             setMsg("Connecting to laptop...")
-            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName)
+            val devId = SessionStore.getDeviceId(ctx)
+            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName, devId)
             val tok = res.body?.optString("token").orEmpty()
             val pcHostname = res.body?.optString("hostname").orEmpty().ifBlank { "Desktop PC" }
             busy = false
@@ -503,16 +504,31 @@ private fun SynergiCompanionApp(
             onReconnectPaired = { pc ->
                 scope.launch {
                     busy = true
-                    setMsg("Checking ${pc.name}...")
-                    val ping = SynergiApi.ping(pc.hostUrl)
+                    setMsg("Reconnecting to ${pc.name}...")
+                    val devId = SessionStore.getDeviceId(ctx)
+                    // Known device auto-reconnect like Wi-Fi (no PIN needed until forgotten!)
+                    val recon = SynergiApi.reconnect(pc.hostUrl, devId, deviceName)
+                    val reconTok = recon.body?.optString("token").orEmpty()
                     busy = false
-                    if (ping.ok) {
+                    if (recon.ok && reconTok.isNotEmpty()) {
                         hostUrl = pc.hostUrl
-                        discoveredIp = pc.ip
-                        setMsg("Found ${pc.name}! Enter the 6-digit PIN.")
-                        route = MobileRoute.PairingCode
+                        token = reconTok
+                        val pcHostname = recon.body?.optString("hostname").orEmpty().ifBlank { pc.name }
+                        SessionStore.saveSession(ctx, pc.hostUrl, reconTok, deviceName, pcHostname)
+                        pairedComputer = SessionStore.getPairedComputer(ctx)
+                        startSyncService()
+                        clearMsg()
+                        route = MobileRoute.Status
                     } else {
-                        setMsg("${pc.name} is offline on Wi-Fi. Open SYNERGi Shift on your laptop or scan the QR code.", true)
+                        val ping = SynergiApi.ping(pc.hostUrl)
+                        if (ping.ok) {
+                            hostUrl = pc.hostUrl
+                            discoveredIp = pc.ip
+                            setMsg("Found ${pc.name}! Enter the 6-digit PIN to re-pair.")
+                            route = MobileRoute.PairingCode
+                        } else {
+                            setMsg("${pc.name} is offline on Wi-Fi. Open SYNERGi Shift on your laptop or scan the QR code.", true)
+                        }
                     }
                 }
             },
@@ -692,6 +708,11 @@ private fun SynergiCompanionApp(
             onManagePermissions = { route = MobileRoute.Onboarding },
             onForgetComputer = {
                 if (isMirroring) ScreenMirrorService.stop(ctx)
+                val oldTok = token
+                val oldHost = hostUrl
+                if (!oldTok.isNullOrBlank() && oldHost.isNotBlank()) {
+                    scope.launch { SynergiApi.unpair(oldHost, oldTok) }
+                }
                 SessionStore.forgetPairedComputer(ctx)
                 token = null
                 hostUrl = ""

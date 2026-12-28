@@ -75,14 +75,38 @@ object SynergiApi {
     suspend fun checkSession(baseUrl: String, token: String): ApiResult =
         getJson(baseUrl, "/api/session", token = token, timeoutMs = 3500)
 
-    suspend fun pair(baseUrl: String, pin: String, deviceName: String): ApiResult =
+    suspend fun pair(baseUrl: String, pin: String, deviceName: String, deviceId: String = ""): ApiResult =
         postJson(
             baseUrl,
             "/api/pair",
             JSONObject()
                 .put("pin", pin.filter { it.isDigit() })
-                .put("deviceName", deviceName),
+                .put("deviceName", deviceName)
+                .put("deviceId", deviceId)
+                .put("filePort", PhoneFileServer.DEFAULT_PORT),
         )
+
+    suspend fun reconnect(baseUrl: String, deviceId: String, deviceName: String): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/reconnect",
+            JSONObject()
+                .put("deviceId", deviceId)
+                .put("deviceName", deviceName)
+                .put("filePort", PhoneFileServer.DEFAULT_PORT),
+        )
+
+    suspend fun registerFilePort(baseUrl: String, token: String, filePort: Int): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/phone-ready",
+            JSONObject().put("filePort", filePort),
+            token,
+            readTimeoutMs = 4000,
+        )
+
+    suspend fun unpair(baseUrl: String, token: String): ApiResult =
+        postJson(baseUrl, "/api/unpair", JSONObject(), token, readTimeoutMs = 3000)
 
     suspend fun sendClipboard(baseUrl: String, token: String, content: String): ApiResult =
         postJson(baseUrl, "/api/clipboard", JSONObject().put("content", content), token)

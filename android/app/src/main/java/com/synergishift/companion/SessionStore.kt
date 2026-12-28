@@ -63,6 +63,7 @@ object TransferTracker {
 
 object SessionStore {
     private const val PREFS = "synergi_shift_prefs"
+    private const val KEY_DEVICE_ID = "device_uid"
     private const val KEY_HOST = "host_url"
     private const val KEY_TOKEN = "token"
     private const val KEY_DEVICE = "device_name"
@@ -91,6 +92,15 @@ object SessionStore {
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun getDeviceId(ctx: Context): String {
+        val p = prefs(ctx)
+        val existing = p.getString(KEY_DEVICE_ID, null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = "dev-${java.util.UUID.randomUUID().toString().take(12)}"
+        p.edit().putString(KEY_DEVICE_ID, created).apply()
+        return created
+    }
 
     fun getHostUrl(ctx: Context): String {
         val stored = prefs(ctx).getString(KEY_HOST, "") ?: ""
