@@ -66,9 +66,9 @@ export const VersionsScreen: React.FC = () => {
 
   const [repoInput, setRepoInput] = useState<string>(() => {
     try {
-      return localStorage.getItem(REPO_KEY) || '';
+      return localStorage.getItem(REPO_KEY) || 'Adithya11223/synergi-shift';
     } catch {
-      return '';
+      return 'Adithya11223/synergi-shift';
     }
   });
   const [copiedKey, setCopiedKey] = useState<string | null>(null);

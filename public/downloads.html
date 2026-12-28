@@ -120,7 +120,7 @@
       document.getElementById('macTag').style.display = 'inline-block';
     }
     const input = document.getElementById('repoInput');
-    const saved = localStorage.getItem('synergi_shift_github_repo') || '';
+    const saved = localStorage.getItem('synergi_shift_github_repo') || 'Adithya11223/synergi-shift';
     input.value = saved;
     const apply = () => {
       const clean = input.value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\/+$/,'');
