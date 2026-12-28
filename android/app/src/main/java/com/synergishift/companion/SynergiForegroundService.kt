@@ -218,8 +218,9 @@ class SynergiForegroundService : Service() {
                 if (text.isNotEmpty()) notifyUser("Message from PC", text.take(100))
             }
             "mirror-config" -> {
-                val fps = payload.optInt("targetFps", 0)
-                if (fps > 0) ScreenMirrorService.setTargetFps(fps)
+                val fps = payload.optInt("targetFps", 0).takeIf { it > 0 }
+                val q = payload.optString("quality").takeIf { it.isNotBlank() }
+                ScreenMirrorService.updateConfig(fps, q)
             }
             "mirror-audio" -> {
                 val mode = payload.optString("mode", "laptop")

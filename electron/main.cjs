@@ -7,6 +7,7 @@ const os = require('node:os');
 const { startLanServer } = require('./lan-server.cjs');
 
 let mainWindow = null;
+let floatingMirrorWindow = null;
 let tray = null;
 let trayMenu = null;
 let lanServer = null;
@@ -243,6 +244,61 @@ function registerIpc() {
     return { ok: true, removed: lanServer ? lanServer.forgetDevice(idOrName) : false };
   });
 
+  ipcMain.handle('synergi:open-floating-mirror', () => {
+    if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {
+      floatingMirrorWindow.show();
+      floatingMirrorWindow.focus();
+      return true;
+    }
+    floatingMirrorWindow = new BrowserWindow({
+      width: 340,
+      height: 700,
+      minWidth: 220,
+      minHeight: 360,
+      frame: false,
+      alwaysOnTop: true,
+      resizable: true,
+      transparent: false,
+      backgroundColor: '#000000',
+      title: 'SYNERGi Mirror',
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    if (isDev && process.env.VITE_DEV_SERVER_URL) {
+      floatingMirrorWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}#floating-mirror`);
+    } else if (isDev) {
+      floatingMirrorWindow.loadURL('http://localhost:5173#floating-mirror').catch(() => {
+        floatingMirrorWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: 'floating-mirror' });
+      });
+    } else {
+      floatingMirrorWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: 'floating-mirror' });
+    }
+    floatingMirrorWindow.on('closed', () => {
+      floatingMirrorWindow = null;
+    });
+    return true;
+  });
+
+  ipcMain.handle('synergi:resize-floating-mirror', (_evt, { width, height }) => {
+    if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {
+      floatingMirrorWindow.setSize(Math.max(220, Math.round(width)), Math.max(220, Math.round(height)));
+      return true;
+    }
+    return false;
+  });
+
+  ipcMain.handle('synergi:close-floating-mirror', () => {
+    if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {
+      floatingMirrorWindow.close();
+    }
+    floatingMirrorWindow = null;
+    return true;
+  });
+
   ipcMain.handle('synergi:push-to-phone', (_evt, { type, payload }) => {
     const delivered = lanServer ? lanServer.pushToPhones({ type, payload }) : 0;
     return { ok: true, delivered };
@@ -298,6 +354,9 @@ app.whenReady().then(() => {
     downloadDir: activeDownloadDir,
     onEvent: (event) => {
       mainWindow?.webContents.send('synergi:phone-event', event);
+      if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {
+        floatingMirrorWindow.webContents.send('synergi:phone-event', event);
+      }
     },
   });
 

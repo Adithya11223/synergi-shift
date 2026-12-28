@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('synergi', {
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke('synergi:set-launch-at-login', enabled),
   setMinimizeToTray: (enabled) => ipcRenderer.invoke('synergi:set-minimize-to-tray', enabled),
   forgetDevice: (idOrName) => ipcRenderer.invoke('synergi:forget-device', idOrName),
+  openFloatingMirror: () => ipcRenderer.invoke('synergi:open-floating-mirror'),
+  resizeFloatingMirror: (width, height) => ipcRenderer.invoke('synergi:resize-floating-mirror', { width, height }),
+  closeFloatingMirror: () => ipcRenderer.invoke('synergi:close-floating-mirror'),
   pushToPhone: (type, payload) => ipcRenderer.invoke('synergi:push-to-phone', { type, payload }),
   shareFileToPhone: (name, mime, dataUrl) =>
     ipcRenderer.invoke('synergi:share-file-to-phone', { name, mime, dataUrl }),

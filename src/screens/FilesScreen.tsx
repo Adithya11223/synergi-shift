@@ -21,6 +21,10 @@ import {
   CloudUpload,
   ChevronRight,
   Play,
+  X,
+  ChevronLeft,
+  CheckSquare,
+  Square as SquareIcon,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 
@@ -105,6 +109,7 @@ export const FilesScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [previewItem, setPreviewItem] = useState<RemoteItem | null>(null);
   const [pcDragOver, setPcDragOver] = useState(false);
   const [saveDragOver, setSaveDragOver] = useState(false);
   const [savingName, setSavingName] = useState<string | null>(null);
@@ -195,6 +200,50 @@ export const FilesScreen: React.FC = () => {
     } finally {
       setSavingName(null);
     }
+  };
+
+  const fileStreamUrl = (item: RemoteItem) => {
+    const qs = new URLSearchParams();
+    if (item.uriId > 0) qs.set('id', String(item.uriId));
+    if (item.type) qs.set('type', item.type);
+    if (item.path) qs.set('path', item.path);
+    qs.set('name', item.name);
+    return `${apiBase}/api/phone-fs/download?${qs.toString()}`;
+  };
+
+  const previewableItems = items.filter((i) => i.kind === 'image' || i.kind === 'video');
+  const stepPreview = (delta: number) => {
+    if (!previewItem || previewableItems.length === 0) return;
+    const idx = previewableItems.findIndex((i) => i.id === previewItem.id);
+    const nextIdx = (idx + delta + previewableItems.length) % previewableItems.length;
+    setPreviewItem(previewableItems[nextIdx]);
+  };
+
+  useEffect(() => {
+    if (!previewItem) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewItem(null);
+      if (e.key === 'ArrowRight') stepPreview(1);
+      if (e.key === 'ArrowLeft') stepPreview(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectableItems = items.filter((i) => i.kind !== 'folder');
+  const allSelected = selectableItems.length > 0 && selectableItems.every((i) => selectedIds.has(i.id));
+  const toggleSelectAll = () => {
+    if (allSelected) setSelectedIds(new Set());
+    else setSelectedIds(new Set(selectableItems.map((i) => i.id)));
   };
 
   const handleSaveSelected = async () => {
@@ -359,11 +408,19 @@ export const FilesScreen: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={toggleSelectAll}
+            className="inline-flex items-center gap-1.5 bg-surface-container border border-outline-variant hover:border-primary text-on-surface font-label text-label-sm px-3 py-2 rounded-full"
+          >
+            {allSelected ? <CheckSquare className="w-4 h-4 text-primary" /> : <SquareIcon className="w-4 h-4" />}
+            {selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Select all'}
+          </button>
+          <button
+            type="button"
             onClick={handleSaveSelected}
             className="inline-flex items-center gap-1.5 bg-surface-container border border-outline-variant hover:border-primary text-on-surface font-label text-label-sm px-3.5 py-2 rounded-full"
           >
             <Download className="w-4 h-4 text-primary" />
-            Save to PC
+            {selectedIds.size > 0 ? `Save ${selectedIds.size} to PC` : 'Save to PC'}
           </button>
         </div>
       </header>
@@ -478,23 +535,36 @@ export const FilesScreen: React.FC = () => {
                       onClick={() => {
                         if (item.kind === 'folder') {
                           setStoragePath(item.path);
-                          return;
+                        } else if (item.kind === 'image' || item.kind === 'video') {
+                          setPreviewItem(item);
+                        } else {
+                          toggleSelect(item.id);
                         }
-                        setSelectedIds((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(item.id)) next.delete(item.id);
-                          else next.add(item.id);
-                          return next;
-                        });
                       }}
-                      onDoubleClick={() => saveRemoteItemToDefaultFolder(item)}
-                      className={`bg-surface-container border rounded-xl p-2.5 flex flex-col gap-2 cursor-pointer transition-all ${
+                      className={`group relative bg-surface-container border rounded-xl p-2.5 flex flex-col gap-2 cursor-pointer transition-all ${
                         selected
                           ? 'border-primary ring-2 ring-primary/20'
                           : 'border-outline-variant hover:border-primary/60'
                       }`}
-                      title="Drag to Save box or double-click to save to default download folder"
+                      title="Click photo/video to preview • Check box to multi-select • Drag to save box to download"
                     >
+                      {item.kind !== 'folder' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSelect(item.id);
+                          }}
+                          aria-label={selected ? 'Deselect file' : 'Select file'}
+                          className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-md flex items-center justify-center transition-all ${
+                            selected
+                              ? 'bg-primary text-white shadow'
+                              : 'bg-white/85 text-on-surface border border-outline-variant opacity-80 group-hover:opacity-100'
+                          }`}
+                        >
+                          {selected ? <CheckSquare className="w-4 h-4" /> : <SquareIcon className="w-4 h-4" />}
+                        </button>
+                      )}
                       <div className="relative w-full h-24 rounded-lg bg-surface-container-low overflow-hidden flex items-center justify-center">
                         {item.hasThumb ? (
                           <img
@@ -538,34 +608,55 @@ export const FilesScreen: React.FC = () => {
               </div>
             ) : (
               <div className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden divide-y divide-outline-variant">
-                {items.map((item) => (
-                  <div
-                    key={item.id}
-                    draggable={item.kind !== 'folder'}
-                    onDragStart={(e) => handlePhoneItemDragStart(e, item)}
-                    onClick={() => (item.kind === 'folder' ? setStoragePath(item.path) : saveRemoteItemToDefaultFolder(item))}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-container-low cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-md bg-surface-container-low overflow-hidden flex items-center justify-center shrink-0 [&>svg]:w-5 [&>svg]:h-5">
-                        {item.hasThumb ? (
-                          <img src={thumbUrl(item)} alt="" loading="lazy" className="w-full h-full object-cover" />
-                        ) : (
-                          renderIcon(item)
+                {items.map((item) => {
+                  const selected = selectedIds.has(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      draggable={item.kind !== 'folder'}
+                      onDragStart={(e) => handlePhoneItemDragStart(e, item)}
+                      onClick={() => {
+                        if (item.kind === 'folder') setStoragePath(item.path);
+                        else if (item.kind === 'image' || item.kind === 'video') setPreviewItem(item);
+                        else toggleSelect(item.id);
+                      }}
+                      className={`flex items-center justify-between gap-3 px-4 py-2.5 cursor-pointer ${
+                        selected ? 'bg-primary/5' : 'hover:bg-surface-container-low'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {item.kind !== 'folder' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleSelect(item.id);
+                            }}
+                            className="shrink-0 text-primary"
+                          >
+                            {selected ? <CheckSquare className="w-4 h-4" /> : <SquareIcon className="w-4 h-4 text-outline" />}
+                          </button>
                         )}
+                        <div className="w-9 h-9 rounded-md bg-surface-container-low overflow-hidden flex items-center justify-center shrink-0 [&>svg]:w-5 [&>svg]:h-5">
+                          {item.hasThumb ? (
+                            <img src={thumbUrl(item)} alt="" loading="lazy" className="w-full h-full object-cover" />
+                          ) : (
+                            renderIcon(item)
+                          )}
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-headline text-[13.5px] font-semibold text-on-surface truncate">
+                            {item.name}
+                          </span>
+                          <span className="font-mono text-[11px] text-on-surface-variant truncate">{item.path}</span>
+                        </div>
                       </div>
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-headline text-[13.5px] font-semibold text-on-surface truncate">
-                          {item.name}
-                        </span>
-                        <span className="font-mono text-[11px] text-on-surface-variant truncate">{item.path}</span>
-                      </div>
+                      <span className="font-mono text-[11.5px] text-on-surface-variant whitespace-nowrap shrink-0 tabular-nums">
+                        {item.kind === 'folder' ? `${item.itemCount ?? 0} items` : formatBytes(item.sizeBytes)}
+                      </span>
                     </div>
-                    <span className="font-mono text-[11.5px] text-on-surface-variant whitespace-nowrap shrink-0 tabular-nums">
-                      {item.kind === 'folder' ? `${item.itemCount ?? 0} items` : formatBytes(item.sizeBytes)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -635,6 +726,84 @@ export const FilesScreen: React.FC = () => {
           </div>
         </aside>
       </div>
+
+      {/* Full-Screen Frosted Image & Video Preview Lightbox */}
+      {previewItem && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-4"
+          onClick={() => setPreviewItem(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-5xl flex items-center justify-between gap-3 text-white"
+          >
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-title-md truncate">{previewItem.name}</span>
+              <span className="font-mono text-[12px] text-white/70">
+                {formatBytes(previewItem.sizeBytes)} • {formatDate(previewItem.modifiedMs)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => saveRemoteItemToDefaultFolder(previewItem)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm"
+              >
+                <Download className="w-4 h-4" />
+                Save to PC
+              </button>
+              <button
+                type="button"
+                aria-label="Close Preview"
+                onClick={() => setPreviewItem(null)}
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-5xl flex-1 min-h-0 flex items-center justify-center"
+          >
+            <button
+              type="button"
+              aria-label="Previous"
+              onClick={() => stepPreview(-1)}
+              className="absolute left-2 z-10 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+
+            {previewItem.kind === 'video' ? (
+              <video
+                key={previewItem.id}
+                src={fileStreamUrl(previewItem)}
+                controls
+                autoPlay
+                className="max-h-full max-w-full rounded-xl shadow-2xl bg-black"
+              />
+            ) : (
+              <img
+                key={previewItem.id}
+                src={fileStreamUrl(previewItem)}
+                alt={previewItem.name}
+                className="max-h-full max-w-full object-contain rounded-xl shadow-2xl"
+              />
+            )}
+
+            <button
+              type="button"
+              aria-label="Next"
+              onClick={() => stepPreview(1)}
+              className="absolute right-2 z-10 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center"
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

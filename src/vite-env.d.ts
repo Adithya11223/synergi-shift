@@ -30,6 +30,9 @@ export interface SynergiDesktopAPI {
   setLaunchAtLogin: (enabled: boolean) => Promise<boolean>;
   setMinimizeToTray: (enabled: boolean) => Promise<boolean>;
   forgetDevice: (idOrName: string) => Promise<{ ok: boolean; removed: boolean }>;
+  openFloatingMirror: () => Promise<boolean>;
+  resizeFloatingMirror: (width: number, height: number) => Promise<boolean>;
+  closeFloatingMirror: () => Promise<boolean>;
   pushToPhone: (type: string, payload: Record<string, any>) => Promise<{ ok: boolean; delivered: number }>;
   shareFileToPhone: (name: string, mime: string, dataUrl: string) => Promise<{ ok: boolean; name?: string; downloadUrl?: string; sizeBytes?: number; delivered?: number; error?: string }>;
   saveFileToDisk: (name: string, base64Data: string, targetDir?: string) => Promise<{ ok: boolean; path?: string; error?: string }>;

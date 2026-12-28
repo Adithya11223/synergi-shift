@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -30,6 +31,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -48,10 +51,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * High-speed Android MediaProjection foreground service:
- *  - Persistent raw TCP video socket (port 47822, TCP_NODELAY) — zero HTTP/Base64/JSON per frame!
- *  - Dynamic target FPS control (30 / 60 / 90 / 120 FPS) pushed live from desktop.
- *  - Internal AudioPlaybackCapture (Android 10+) streamed over persistent TCP (port 47822)
- *    with real Laptop / Phone / Both routing!
+ *  - Persistent raw TCP video socket (port 47822, TCP_NODELAY) — near-zero latency!
+ *  - Dynamic target FPS (30 / 60 / 90 / 120) AND Quality (SD 480p / HD 720p / FHD 1080p).
+ *  - Automatic portrait <-> landscape VirtualDisplay resize on phone rotation.
+ *  - Internal AudioPlaybackCapture (Android 10+) streamed over TCP 47822, cleanly
+ *    saving/muting/restoring phone media volume when routing audio to Laptop.
  */
 class ScreenMirrorService : Service() {
     companion object {
@@ -72,6 +76,9 @@ class ScreenMirrorService : Service() {
         private val _targetFps = MutableStateFlow(60)
         val targetFps = _targetFps.asStateFlow()
 
+        private val _quality = MutableStateFlow("hd") // "sd" | "hd" | "fhd"
+        val quality = _quality.asStateFlow()
+
         private val _audioMode = MutableStateFlow("laptop") // "laptop" | "phone" | "both"
         private val _audioMuted = MutableStateFlow(false)
 
@@ -81,8 +88,18 @@ class ScreenMirrorService : Service() {
         @Volatile
         private var activeInstance: ScreenMirrorService? = null
 
-        fun setTargetFps(fps: Int) {
-            _targetFps.value = fps.coerceIn(15, 120)
+        fun updateConfig(fps: Int?, nextQuality: String?) {
+            var needsResize = false
+            if (fps != null && fps > 0) {
+                _targetFps.value = fps.coerceIn(15, 120)
+            }
+            if (nextQuality != null && nextQuality in listOf("sd", "hd", "fhd") && nextQuality != _quality.value) {
+                _quality.value = nextQuality
+                needsResize = true
+            }
+            if (needsResize) {
+                activeInstance?.resizeVirtualDisplay()
+            }
         }
 
         fun setAudioRouting(ctx: Context, mode: String, muted: Boolean) {
@@ -123,11 +140,13 @@ class ScreenMirrorService : Service() {
     private var bgThread: HandlerThread? = null
     private var bgHandler: Handler? = null
 
+    private var currentW = 480
+    private var currentH = 1056
     private var videoSocket: Socket? = null
     private var videoOut: DataOutputStream? = null
     private var audioJob: Job? = null
     private var audioRecord: AudioRecord? = null
-    private var mutedByUs = false
+    private var savedMusicVolume: Int? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -146,6 +165,13 @@ class ScreenMirrorService : Service() {
                 NotificationManager.IMPORTANCE_LOW,
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (_isMirroring.value) {
+            resizeVirtualDisplay()
         }
     }
 
@@ -175,6 +201,44 @@ class ScreenMirrorService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun computeCaptureSize(): Triple<Int, Int, Int> {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealMetrics(dm)
+        val realW = dm.widthPixels.coerceAtLeast(360)
+        val realH = dm.heightPixels.coerceAtLeast(360)
+        val shortEdge = minOf(realW, realH).toFloat()
+        val targetShort = when (_quality.value) {
+            "fhd" -> 1080f
+            "hd" -> 720f
+            else -> 480f
+        }
+        val scale = (targetShort / shortEdge).coerceAtMost(1f)
+        val outW = ((realW * scale).toInt().coerceAtLeast(240) / 2) * 2
+        val outH = ((realH * scale).toInt().coerceAtLeast(240) / 2) * 2
+        return Triple(outW, outH, dm.densityDpi.coerceAtLeast(160))
+    }
+
+    private fun resizeVirtualDisplay() {
+        val vd = virtualDisplay ?: return
+        val handler = bgHandler ?: return
+        val (w, h, dpi) = computeCaptureSize()
+        if (w == currentW && h == currentH) return
+        currentW = w
+        currentH = h
+        try {
+            val newReader = createConfiguredReader(w, h, handler)
+            val oldReader = imageReader
+            imageReader = newReader
+            vd.resize(w, h, dpi)
+            vd.surface = newReader.surface
+            oldReader?.close()
+        } catch (e: Exception) {
+            _lastError.value = "Resize error: ${e.message}"
+        }
     }
 
     private fun startForegroundCompat(): Boolean {
@@ -215,8 +279,8 @@ class ScreenMirrorService : Service() {
             val hostIp = Uri.parse(hostUrl).host ?: return null
             val sock = Socket(hostIp, STREAM_TCP_PORT).apply {
                 tcpNoDelay = true
-                sendBufferSize = 256 * 1024
-                soTimeout = 5000
+                sendBufferSize = 512 * 1024
+                soTimeout = 4000
             }
             val dos = DataOutputStream(sock.getOutputStream())
             dos.write("SYNERGI-VIDEO $token screen\n".toByteArray(Charsets.UTF_8))
@@ -230,15 +294,9 @@ class ScreenMirrorService : Service() {
     }
 
     private fun closeVideoSocket() {
-        try {
-            videoOut?.close()
-        } catch (_: Exception) {
-        }
+        try { videoOut?.close() } catch (_: Exception) {}
         videoOut = null
-        try {
-            videoSocket?.close()
-        } catch (_: Exception) {
-        }
+        try { videoSocket?.close() } catch (_: Exception) {}
         videoSocket = null
     }
 
@@ -246,14 +304,31 @@ class ScreenMirrorService : Service() {
         try {
             val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val shouldMutePhone = mode == "laptop" && !muted
-            if (shouldMutePhone && !mutedByUs) {
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
-                mutedByUs = true
-            } else if (!shouldMutePhone && mutedByUs) {
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-                mutedByUs = false
+            if (shouldMutePhone) {
+                val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (savedMusicVolume == null) {
+                    savedMusicVolume = cur
+                }
+                if (cur > 0) {
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                }
+            } else {
+                savedMusicVolume?.let { prev ->
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
+                    savedMusicVolume = null
+                }
             }
         } catch (_: Exception) {
+        }
+    }
+
+    private fun restorePhoneVolume() {
+        savedMusicVolume?.let { prev ->
+            try {
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
+            } catch (_: Exception) {}
+            savedMusicVolume = null
         }
     }
 
@@ -262,7 +337,7 @@ class ScreenMirrorService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val hasMicPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMicPerm) {
-            _lastError.value = "Grant Microphone permission on phone to mirror screen audio."
+            _lastError.value = "Grant Microphone permission on phone to stream mirror audio."
             return
         }
         audioJob?.cancel()
@@ -309,9 +384,7 @@ class ScreenMirrorService : Service() {
 
                     val mode = _audioMode.value
                     val shouldSendToLaptop = (mode == "laptop" || mode == "both") && !_audioMuted.value
-                    if (!shouldSendToLaptop) {
-                        continue
-                    }
+                    if (!shouldSendToLaptop) continue
 
                     if (dos == null || sock == null || sock.isClosed) {
                         try {
@@ -350,17 +423,104 @@ class ScreenMirrorService : Service() {
         }
     }
 
+    private fun createConfiguredReader(targetW: Int, targetH: Int, handler: Handler): ImageReader {
+        val reader = ImageReader.newInstance(targetW, targetH, PixelFormat.RGBA_8888, 2)
+        reader.setOnImageAvailableListener({ r ->
+            val image = try {
+                r.acquireLatestImage()
+            } catch (_: Exception) {
+                null
+            } ?: return@setOnImageAvailableListener
+
+            val now = System.currentTimeMillis()
+            val minIntervalMs = (1000L / _targetFps.value.coerceIn(15, 120)).coerceAtLeast(8L)
+            if (now - lastSentMs < minIntervalMs || !uploading.compareAndSet(false, true)) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
+            lastSentMs = now
+
+            val outW = image.width
+            val outH = image.height
+            val jpegBytes = try {
+                val plane = image.planes[0]
+                val buffer = plane.buffer
+                buffer.rewind()
+                val pixelStride = plane.pixelStride
+                val rowStride = plane.rowStride
+                val rowPadding = (rowStride - pixelStride * outW).coerceAtLeast(0)
+                val paddedW = outW + (rowPadding / pixelStride)
+                val bmp = Bitmap.createBitmap(paddedW, outH, Bitmap.Config.ARGB_8888)
+                bmp.copyPixelsFromBuffer(buffer)
+                val cropped = if (paddedW != outW) {
+                    Bitmap.createBitmap(bmp, 0, 0, outW, outH).also { bmp.recycle() }
+                } else bmp
+                val jpegQ = when (_quality.value) {
+                    "fhd" -> 74
+                    "hd" -> 62
+                    else -> 48
+                }
+                val baos = ByteArrayOutputStream()
+                cropped.compress(Bitmap.CompressFormat.JPEG, jpegQ, baos)
+                cropped.recycle()
+                baos.toByteArray()
+            } catch (e: Exception) {
+                _lastError.value = "Frame capture error: ${e.message}"
+                null
+            } finally {
+                image.close()
+            }
+
+            if (jpegBytes == null) {
+                uploading.set(false)
+                return@setOnImageAvailableListener
+            }
+
+            val host = SessionStore.getHostUrl(this)
+            val tok = SessionStore.getToken(this)
+            if (host.isBlank() || tok.isNullOrBlank()) {
+                _lastError.value = "Not paired with laptop."
+                uploading.set(false)
+                return@setOnImageAvailableListener
+            }
+
+            scope.launch {
+                try {
+                    val dos = ensureVideoSocket(host, tok)
+                    if (dos != null) {
+                        try {
+                            dos.writeInt(jpegBytes.size)
+                            dos.writeShort(outW)
+                            dos.writeShort(outH)
+                            dos.write(jpegBytes)
+                            dos.flush()
+                            _framesSent.value = _framesSent.value + 1
+                            _lastError.value = null
+                            return@launch
+                        } catch (_: Exception) {
+                            closeVideoSocket()
+                        }
+                    }
+                    val res = SynergiApi.sendStreamFrameRaw(host, tok, "screen", jpegBytes, outW, outH)
+                    if (res.ok) {
+                        _framesSent.value = _framesSent.value + 1
+                        _lastError.value = null
+                    } else {
+                        _lastError.value = "Mirror upload failed: ${res.error}"
+                    }
+                } finally {
+                    uploading.set(false)
+                }
+            }
+        }, handler)
+        return reader
+    }
+
     private fun beginCapture(resultCode: Int, data: Intent) {
         stopMirroring()
-
-        val metrics = resources.displayMetrics
-        val srcW = metrics.widthPixels.coerceAtLeast(360)
-        val srcH = metrics.heightPixels.coerceAtLeast(640)
-        val maxW = if (_targetFps.value >= 90) 400f else 480f
-        val scale = (maxW / srcW.toFloat()).coerceAtMost(1f)
-        val targetW = ((srcW * scale).toInt().coerceAtLeast(240) / 2) * 2
-        val targetH = ((srcH * scale).toInt().coerceAtLeast(320) / 2) * 2
-        val dpi = metrics.densityDpi.coerceAtLeast(160)
+        val (targetW, targetH, dpi) = computeCaptureSize()
+        currentW = targetW
+        currentH = targetH
 
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -377,93 +537,8 @@ class ScreenMirrorService : Service() {
             bgThread = thread
             bgHandler = handler
 
-            val reader = ImageReader.newInstance(targetW, targetH, PixelFormat.RGBA_8888, 3)
+            val reader = createConfiguredReader(targetW, targetH, handler)
             imageReader = reader
-
-            reader.setOnImageAvailableListener({ r ->
-                val image = try {
-                    r.acquireLatestImage()
-                } catch (_: Exception) {
-                    null
-                } ?: return@setOnImageAvailableListener
-
-                val now = System.currentTimeMillis()
-                val minIntervalMs = (1000L / _targetFps.value.coerceIn(15, 120)).coerceAtLeast(8L)
-                if (now - lastSentMs < minIntervalMs || !uploading.compareAndSet(false, true)) {
-                    image.close()
-                    return@setOnImageAvailableListener
-                }
-                lastSentMs = now
-
-                val jpegBytes = try {
-                    val plane = image.planes[0]
-                    val buffer = plane.buffer
-                    buffer.rewind()
-                    val pixelStride = plane.pixelStride
-                    val rowStride = plane.rowStride
-                    val rowPadding = (rowStride - pixelStride * image.width).coerceAtLeast(0)
-                    val paddedW = image.width + (rowPadding / pixelStride)
-                    val bmp = Bitmap.createBitmap(paddedW, image.height, Bitmap.Config.ARGB_8888)
-                    bmp.copyPixelsFromBuffer(buffer)
-                    val cropped = if (paddedW != image.width) {
-                        Bitmap.createBitmap(bmp, 0, 0, image.width, image.height).also { bmp.recycle() }
-                    } else bmp
-                    val quality = if (_targetFps.value >= 90) 44 else 52
-                    val baos = ByteArrayOutputStream()
-                    cropped.compress(Bitmap.CompressFormat.JPEG, quality, baos)
-                    cropped.recycle()
-                    baos.toByteArray()
-                } catch (e: Exception) {
-                    _lastError.value = "Frame capture error: ${e.message}"
-                    null
-                } finally {
-                    image.close()
-                }
-
-                if (jpegBytes == null) {
-                    uploading.set(false)
-                    return@setOnImageAvailableListener
-                }
-
-                val host = SessionStore.getHostUrl(this)
-                val tok = SessionStore.getToken(this)
-                if (host.isBlank() || tok.isNullOrBlank()) {
-                    _lastError.value = "Not paired with laptop."
-                    uploading.set(false)
-                    return@setOnImageAvailableListener
-                }
-
-                scope.launch {
-                    try {
-                        // Primary: persistent TCP binary socket (zero HTTP overhead -> max FPS & lowest latency!)
-                        val dos = ensureVideoSocket(host, tok)
-                        if (dos != null) {
-                            try {
-                                dos.writeInt(jpegBytes.size)
-                                dos.writeShort(targetW)
-                                dos.writeShort(targetH)
-                                dos.write(jpegBytes)
-                                dos.flush()
-                                _framesSent.value = _framesSent.value + 1
-                                _lastError.value = null
-                                return@launch
-                            } catch (_: Exception) {
-                                closeVideoSocket()
-                            }
-                        }
-                        // Fallback: raw HTTP JPEG upload
-                        val res = SynergiApi.sendStreamFrameRaw(host, tok, "screen", jpegBytes, targetW, targetH)
-                        if (res.ok) {
-                            _framesSent.value = _framesSent.value + 1
-                            _lastError.value = null
-                        } else {
-                            _lastError.value = "Mirror upload failed: ${res.error}"
-                        }
-                    } finally {
-                        uploading.set(false)
-                    }
-                }
-            }, handler)
 
             virtualDisplay = projection.createVirtualDisplay(
                 "SynergiShiftMirror",
@@ -496,13 +571,7 @@ class ScreenMirrorService : Service() {
         _isMirroring.value = false
         audioJob?.cancel()
         audioJob = null
-        if (mutedByUs) {
-            try {
-                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-            } catch (_: Exception) {}
-            mutedByUs = false
-        }
+        restorePhoneVolume()
         closeVideoSocket()
         try { virtualDisplay?.release() } catch (_: Exception) {}
         virtualDisplay = null

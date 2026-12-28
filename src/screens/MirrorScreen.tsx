@@ -17,11 +17,18 @@ import {
   Check,
   X,
   Gauge,
+  PictureInPicture2,
+  Sparkles,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 import { resolveDynamicIslandProfile } from '../data/dynamicIsland';
 
 const FPS_OPTIONS = [30, 60, 90, 120] as const;
+const QUALITY_OPTIONS: Array<{ id: 'sd' | 'hd' | 'fhd'; label: string; hint: string }> = [
+  { id: 'sd', label: 'SD', hint: '480p' },
+  { id: 'hd', label: 'HD', hint: '720p' },
+  { id: 'fhd', label: 'FHD', hint: '1080p' },
+];
 
 export const MirrorScreen: React.FC = () => {
   const {
@@ -49,12 +56,26 @@ export const MirrorScreen: React.FC = () => {
   const [islandExpanded, setIslandExpanded] = useState(false);
   const [recentShot, setRecentShot] = useState<string | null>(null);
   const [targetFps, setTargetFps] = useState<number>(60);
+  const [quality, setQuality] = useState<'sd' | 'hd' | 'fhd'>('hd');
+  const [sizeScale, setSizeScale] = useState<number>(100); // 70%..125% vivo-style resize slider
   const [audioPlaying, setAudioPlaying] = useState(false);
 
-  const imgRef = useRef<HTMLImageElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState({ w: 640, h: 640 });
   const pointerDownRef = useRef<{ x: number; y: number; t: number } | null>(null);
 
-  // Push control command straight to the connected Android phone via SSE
+  // Track available stage width/height so landscape NEVER overlaps dock or side panel!
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect;
+      if (r) setStageSize({ w: r.width, h: r.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const pushToPhone = useCallback(async (type: string, payload: Record<string, any>) => {
     try {
       if (window.synergi?.isElectron) {
@@ -71,14 +92,18 @@ export const MirrorScreen: React.FC = () => {
     }
   }, []);
 
-  // Push FPS changes live to Android ScreenMirrorService
   const handleFpsChange = (fps: number) => {
     setTargetFps(fps);
-    pushToPhone('mirror-config', { targetFps: fps });
-    pushToast(`Target refresh set to ${fps} FPS`, 'info');
+    pushToPhone('mirror-config', { targetFps: fps, quality });
+    pushToast(`Target refresh: ${fps} FPS`, 'info');
   };
 
-  // Push Audio routing mode live to Android ScreenMirrorService
+  const handleQualityChange = (q: 'sd' | 'hd' | 'fhd') => {
+    setQuality(q);
+    pushToPhone('mirror-config', { targetFps, quality: q });
+    pushToast(`Quality set to ${q.toUpperCase()}`, 'info');
+  };
+
   useEffect(() => {
     pushToPhone('mirror-audio', {
       mode: settings.mirrorAudioOutput,
@@ -86,7 +111,7 @@ export const MirrorScreen: React.FC = () => {
     });
   }, [settings.mirrorAudioOutput, mirrorAudioMuted, pushToPhone]);
 
-  // Real Web Audio API player for live PCM 16-bit 24kHz mono stream from Android
+  // Real Web Audio API player for live PCM 16-bit 24kHz mono stream
   useEffect(() => {
     const shouldPlayOnLaptop =
       Boolean(liveScreen) &&
@@ -113,11 +138,11 @@ export const MirrorScreen: React.FC = () => {
         const port = systemInfo.serverPort || 47820;
         const res = await fetch(`http://127.0.0.1:${port}/api/audio/stream`, { signal: ac.signal });
         if (!res.ok || !res.body) return;
-        setAudioPlaying(true);
         const reader = res.body.getReader();
         while (!cancelled) {
           const { done, value } = await reader.read();
           if (done || !value) break;
+          setAudioPlaying(true);
           const combined = new Uint8Array(leftover.length + value.length);
           combined.set(leftover, 0);
           combined.set(value, leftover.length);
@@ -153,14 +178,42 @@ export const MirrorScreen: React.FC = () => {
     };
   }, [liveScreen?.channel, mirrorAudioMuted, settings.mirrorAudioOutput, systemInfo.serverPort]);
 
-  // Real laptop-to-phone touch & swipe input mapping
+  // Compute exact container box for portrait OR properly-rotated landscape (ZERO black sliver & ZERO overlap!)
+  const streamIsLandscape = Boolean(liveScreen && liveScreen.width > liveScreen.height);
+  const manualRotate = mirrorRotated && !streamIsLandscape;
+
+  const boxDims = useMemo(() => {
+    const rawRatio =
+      liveScreen && liveScreen.width > 0 && liveScreen.height > 0
+        ? liveScreen.width / liveScreen.height
+        : 9 / 20;
+    const effectiveRatio = manualRotate ? 1 / rawRatio : rawRatio;
+
+    const availW = Math.max(240, stageSize.w - (manualRotate || streamIsLandscape ? 32 : 96));
+    const availH = Math.max(220, stageSize.h - 90);
+    const scaleFactor = sizeScale / 100;
+
+    let w = availW;
+    let h = w / effectiveRatio;
+    if (h > availH) {
+      h = availH;
+      w = h * effectiveRatio;
+    }
+    w = Math.min(availW, Math.round(w * scaleFactor));
+    h = Math.min(availH, Math.round(h * scaleFactor));
+    // Re-lock aspect ratio after clamping
+    if (w / h > effectiveRatio) w = Math.round(h * effectiveRatio);
+    else h = Math.round(w / effectiveRatio);
+    return { w: Math.max(200, w), h: Math.max(160, h) };
+  }, [liveScreen, manualRotate, streamIsLandscape, stageSize, sizeScale]);
+
   const toNorm = (e: React.PointerEvent<HTMLImageElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     let nx = (e.clientX - rect.left) / Math.max(1, rect.width);
     let ny = (e.clientY - rect.top) / Math.max(1, rect.height);
-    if (mirrorRotated) {
-      const rx = ny;
-      const ry = 1 - nx;
+    if (manualRotate) {
+      const rx = 1 - ny;
+      const ry = nx;
       nx = rx;
       ny = ry;
     }
@@ -200,6 +253,15 @@ export const MirrorScreen: React.FC = () => {
     pushToPhone('input', { action: 'nav', key });
   };
 
+  const handlePopOut = async () => {
+    if (window.synergi?.openFloatingMirror) {
+      await window.synergi.openFloatingMirror();
+      pushToast('Opened floating resizable mirror window!', 'success');
+    } else {
+      window.open(`${window.location.origin}/#floating-mirror`, 'synergi-mirror', 'width=340,height=700,resizable=yes');
+    }
+  };
+
   const activeQueueTransfer = transfers.find((t) => t.status === 'active') ?? null;
   const islandState = liveTransfer
     ? {
@@ -220,14 +282,6 @@ export const MirrorScreen: React.FC = () => {
           status: 'active' as const,
         }
       : null;
-
-  const aspectRatio = useMemo(() => {
-    if (liveScreen && liveScreen.width > 0 && liveScreen.height > 0) {
-      const r = liveScreen.width / liveScreen.height;
-      return mirrorRotated ? 1 / r : r;
-    }
-    return mirrorRotated ? 20 / 9 : 9 / 20;
-  }, [liveScreen, mirrorRotated]);
 
   const latestNotifs = notifications
     .filter((n) => !n.dismissed && settings.notifFilters[n.app] !== false)
@@ -266,36 +320,42 @@ export const MirrorScreen: React.FC = () => {
     pushToast('Saved screenshot to computer', 'success');
   };
 
+  const isWideView = manualRotate || streamIsLandscape;
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg min-w-0 h-full items-center">
-      {/* Center: Interactive Edge-to-Edge Live Phone Frame + Slim Control Dock */}
-      <section className="xl:col-span-8 flex flex-col items-center justify-center gap-3 min-h-0">
-        <div className="flex items-center justify-center gap-4 min-h-0">
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0 h-full items-stretch">
+      {/* Center Stage: Resizable Edge-to-Edge Phone Frame + Non-Overlapping Control Dock */}
+      <section ref={stageRef} className="xl:col-span-8 flex flex-col items-center justify-center gap-3 min-h-0 min-w-0 overflow-hidden">
+        <div className={`flex items-center justify-center gap-3 min-h-0 ${isWideView ? 'flex-col' : 'flex-row'}`}>
           <div
-            style={{
-              aspectRatio: String(aspectRatio),
-              height: mirrorRotated ? 'min(360px, 52vh)' : 'min(720px, calc(100vh - 124px))',
-              maxWidth: mirrorRotated ? 'min(720px, 58vw)' : '380px',
-            }}
-            className={`relative overflow-hidden transition-all duration-300 shadow-[0_24px_64px_rgba(11,28,48,0.20)] ${
+            style={{ width: boxDims.w, height: boxDims.h }}
+            className={`relative overflow-hidden flex items-center justify-center transition-[width,height] duration-150 shadow-[0_24px_64px_rgba(11,28,48,0.22)] shrink-0 ${
               liveScreen
-                ? 'rounded-[34px] bg-black border-[6px] border-[#0F1F33]'
-                : 'rounded-[34px] bg-surface-container-low border-[5px] border-outline-variant'
+                ? 'rounded-[30px] bg-black border-[5px] border-[#0F1F33]'
+                : 'rounded-[30px] bg-surface-container-low border-[5px] border-outline-variant'
             }`}
           >
             {liveScreen ? (
               <>
                 <img
-                  ref={imgRef}
                   src={liveScreen.mjpegUrl}
                   alt="Live shared phone screen"
                   draggable={false}
                   onPointerDown={handlePointerDown}
                   onPointerUp={handlePointerUp}
-                  title="Click to tap • Drag to swipe on your phone (enable Accessibility Control on Android)"
-                  className={`w-full h-full object-contain bg-black select-none cursor-pointer ${
-                    mirrorRotated ? 'rotate-90' : ''
-                  }`}
+                  title="Click to tap • Drag to swipe on your phone"
+                  style={
+                    manualRotate
+                      ? {
+                          width: boxDims.h,
+                          height: boxDims.w,
+                          maxWidth: 'none',
+                          maxHeight: 'none',
+                          transform: 'rotate(-90deg)',
+                        }
+                      : { width: '100%', height: '100%' }
+                  }
+                  className="object-fill select-none cursor-pointer"
                 />
 
                 {islandProfile && islandState && (
@@ -303,12 +363,12 @@ export const MirrorScreen: React.FC = () => {
                     type="button"
                     onClick={() => setIslandExpanded((v) => !v)}
                     style={{
-                      width: islandExpanded ? 268 : Math.min(200, islandProfile.widthDp),
-                      height: islandExpanded ? 82 : Math.min(34, islandProfile.heightDp),
-                      borderRadius: islandExpanded ? 22 : islandProfile.cornerRadiusDp,
+                      width: islandExpanded ? 260 : Math.min(196, islandProfile.widthDp),
+                      height: islandExpanded ? 80 : Math.min(32, islandProfile.heightDp),
+                      borderRadius: islandExpanded ? 20 : islandProfile.cornerRadiusDp,
                       top: 8,
                     }}
-                    className="absolute left-1/2 -translate-x-1/2 z-20 bg-[#0B1C30]/95 backdrop-blur-md text-white border border-white/15 shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-all duration-200 px-3 flex flex-col justify-center overflow-hidden"
+                    className="absolute left-1/2 -translate-x-1/2 z-20 bg-[#0B1C30]/95 backdrop-blur-md text-white border border-white/15 shadow-lg px-3 flex flex-col justify-center overflow-hidden"
                   >
                     {!islandExpanded ? (
                       <div className="flex items-center justify-between gap-2 w-full">
@@ -320,17 +380,11 @@ export const MirrorScreen: React.FC = () => {
                           ) : (
                             <ArrowUp className="w-3.5 h-3.5 text-[#58A6FF]" />
                           )}
-                          <span className={islandState.status === 'completed' ? 'text-[#82F5C1]' : 'text-white'}>
-                            {islandState.pct}%
-                          </span>
+                          <span>{islandState.pct}%</span>
                         </span>
                         <span className="w-2.5 h-2.5 rounded-full bg-black ring-1 ring-white/20 shrink-0" />
                         <span className="font-mono text-[10px] text-white/85 tabular-nums truncate">
-                          {islandState.status === 'completed'
-                            ? islandState.direction === 'receiving'
-                              ? 'Done'
-                              : 'Sent'
-                            : `${islandState.speedMbPs} MB/s`}
+                          {islandState.speedMbPs} MB/s
                         </span>
                       </div>
                     ) : (
@@ -347,24 +401,16 @@ export const MirrorScreen: React.FC = () => {
                                 cancelTransfer(islandState.id!);
                                 setIslandExpanded(false);
                               }}
-                              className="text-white/70 hover:text-white"
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-3.5 h-3.5 text-white/75" />
                             </span>
                           )}
                         </div>
                         <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              islandState.status === 'completed' ? 'bg-[#82F5C1]' : 'bg-[#0066CC]'
-                            }`}
-                            style={{ width: `${islandState.pct}%` }}
-                          />
+                          <div className="h-full rounded-full bg-[#0066CC]" style={{ width: `${islandState.pct}%` }} />
                         </div>
-                        <div className="flex items-center justify-between font-mono text-[10px] text-white/80 tabular-nums">
-                          <span>
-                            {islandState.pct}% • {islandState.speedMbPs} MB/s
-                          </span>
+                        <div className="flex items-center justify-between font-mono text-[10px] text-white/80">
+                          <span>{islandState.pct}% • {islandState.speedMbPs} MB/s</span>
                           <span>{islandProfile.label}</span>
                         </div>
                       </div>
@@ -374,7 +420,6 @@ export const MirrorScreen: React.FC = () => {
               </>
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-center gap-3 px-6">
-                <div className="w-3 h-3 rounded-full bg-on-surface/25 absolute top-3.5 left-1/2 -translate-x-1/2" />
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center border ${
                     activeDevice
@@ -390,7 +435,7 @@ export const MirrorScreen: React.FC = () => {
                   </span>
                   <span className="font-body text-body-sm text-on-surface-variant">
                     {activeDevice
-                      ? 'Tap "Screen Mirroring" on the Android app to start live mirroring.'
+                      ? 'Tap "Screen Mirroring" on the Android app (choose Entire screen).'
                       : 'Scan the QR code on Home / Connect to mirror your phone live.'}
                   </span>
                 </div>
@@ -398,7 +443,7 @@ export const MirrorScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('connect')}
-                    className="px-4 py-2 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm transition-colors"
+                    className="px-4 py-2 rounded-full bg-primary-container hover:bg-primary text-on-primary-container font-label text-label-sm"
                   >
                     Connect Phone
                   </button>
@@ -407,140 +452,135 @@ export const MirrorScreen: React.FC = () => {
             )}
           </div>
 
-          {/* Slim Control Dock — REAL Android Back / Home / Recents! */}
-          <div className="bg-surface-container-high/95 backdrop-blur-md border border-outline-variant rounded-2xl p-2 flex flex-col gap-1.5 shadow-[0_12px_32px_rgba(11,28,48,0.08)]">
-            <button
-              type="button"
-              title="Back (Android)"
-              aria-label="Back"
-              onClick={() => handleNav('back')}
-              className="w-10 h-10 rounded-xl hover:bg-surface-container text-on-surface flex items-center justify-center"
-            >
-              <ArrowLeft className="w-5 h-5" />
+          {/* Non-overlapping Control Dock (horizontal below phone in Landscape, vertical beside in Portrait!) */}
+          <div
+            className={`bg-surface-container-high/95 backdrop-blur-md border border-outline-variant rounded-2xl p-2 flex gap-1.5 shadow-[0_12px_32px_rgba(11,28,48,0.08)] shrink-0 ${
+              isWideView ? 'flex-row items-center' : 'flex-col'
+            }`}
+          >
+            <button type="button" title="Back" onClick={() => handleNav('back')} className="w-9 h-9 rounded-xl hover:bg-surface-container flex items-center justify-center">
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <button type="button" title="Home" onClick={() => handleNav('home')} className="w-9 h-9 rounded-xl hover:bg-surface-container flex items-center justify-center">
+              <Circle className="w-4 h-4" />
+            </button>
+            <button type="button" title="Recents" onClick={() => handleNav('recents')} className="w-9 h-9 rounded-xl hover:bg-surface-container flex items-center justify-center">
+              <Square className="w-4 h-4" />
+            </button>
+            <div className={isWideView ? 'w-px h-6 bg-outline-variant mx-0.5' : 'h-px bg-outline-variant my-0.5'} />
+            <button type="button" title="Pop-out Floating Resizable Window" onClick={handlePopOut} className="w-9 h-9 rounded-xl hover:bg-surface-container text-primary flex items-center justify-center">
+              <PictureInPicture2 className="w-4 h-4" />
+            </button>
+            <button type="button" title="Screenshot" onClick={handleScreenshot} className="w-9 h-9 rounded-xl hover:bg-surface-container text-primary flex items-center justify-center">
+              <ScanLine className="w-4 h-4" />
+            </button>
+            <button type="button" title="Webcam" onClick={() => navigate('webcam')} className="w-9 h-9 rounded-xl hover:bg-surface-container text-primary flex items-center justify-center">
+              <Video className="w-4 h-4" />
             </button>
             <button
               type="button"
-              title="Home (Android)"
-              aria-label="Home"
-              onClick={() => handleNav('home')}
-              className="w-10 h-10 rounded-xl hover:bg-surface-container text-on-surface flex items-center justify-center"
-            >
-              <Circle className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              title="Recents (Android)"
-              aria-label="Recents"
-              onClick={() => handleNav('recents')}
-              className="w-10 h-10 rounded-xl hover:bg-surface-container text-on-surface flex items-center justify-center"
-            >
-              <Square className="w-[18px] h-[18px]" />
-            </button>
-            <div className="h-px bg-outline-variant my-0.5" />
-            <button
-              type="button"
-              title="Screenshot"
-              aria-label="Screenshot"
-              onClick={handleScreenshot}
-              className="w-10 h-10 rounded-xl hover:bg-surface-container text-primary flex items-center justify-center"
-            >
-              <ScanLine className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              title="Use Phone as Webcam"
-              aria-label="Use Phone as Webcam"
-              onClick={() => navigate('webcam')}
-              className="w-10 h-10 rounded-xl hover:bg-surface-container text-primary flex items-center justify-center"
-            >
-              <Video className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              title="Audio On/Off"
-              aria-label="Toggle Audio"
-              onClick={() => {
-                setMirrorAudioMuted(!mirrorAudioMuted);
-                pushToast(mirrorAudioMuted ? 'Mirror audio unmuted' : 'Mirror audio muted', 'info');
-              }}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
-                mirrorAudioMuted
-                  ? 'hover:bg-surface-container text-on-surface-variant'
-                  : 'bg-primary-container text-on-primary-container'
+              title="Audio Mute/Unmute"
+              onClick={() => setMirrorAudioMuted(!mirrorAudioMuted)}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                mirrorAudioMuted ? 'hover:bg-surface-container text-on-surface-variant' : 'bg-primary-container text-on-primary-container'
               }`}
             >
-              {mirrorAudioMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+              {mirrorAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
             <button
               type="button"
-              title="Rotate"
-              aria-label="Rotate Screen"
+              title="Rotate Landscape / Portrait"
               onClick={() => setMirrorRotated(!mirrorRotated)}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                mirrorRotated ? 'bg-primary/10 text-primary' : 'hover:bg-surface-container text-on-surface'
+              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                mirrorRotated ? 'bg-primary/15 text-primary' : 'hover:bg-surface-container'
               }`}
             >
-              <RotateCw className="w-5 h-5" />
+              <RotateCw className="w-4 h-4" />
             </button>
             <button
               type="button"
               title="Pin on Top"
-              aria-label="Pin on Top"
-              onClick={() => {
-                const next = !settings.pinMirrorOnTop;
-                updateSettings({ pinMirrorOnTop: next });
-                pushToast(next ? 'Window pinned on top' : 'Window unpinned', 'info');
-              }}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                settings.pinMirrorOnTop
-                  ? 'bg-secondary-container text-on-secondary-container'
-                  : 'hover:bg-surface-container text-secondary'
+              onClick={() => updateSettings({ pinMirrorOnTop: !settings.pinMirrorOnTop })}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                settings.pinMirrorOnTop ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container text-secondary'
               }`}
             >
-              <Pin className="w-5 h-5" />
+              <Pin className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Clean Live Telemetry Strip BELOW the phone */}
-        <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-surface-container/90 border border-outline-variant font-mono text-[11.5px] text-on-surface-variant tabular-nums">
-          <span className={`w-2 h-2 rounded-full ${liveScreen ? 'bg-secondary live-dot' : 'bg-outline'}`} />
-          <span className="font-semibold text-on-surface">
-            {liveScreen ? liveScreen.deviceName : activeDevice?.name || 'Standby'}
-          </span>
-          {liveScreen ? (
-            <>
-              <span>•</span>
-              <span className="text-secondary font-semibold">
-                {liveScreen.fps > 0 ? `${liveScreen.fps} FPS` : 'LIVE'} (Target {targetFps})
-              </span>
-              {liveScreen.width > 0 && (
-                <>
-                  <span>•</span>
-                  <span>
-                    {liveScreen.width}×{liveScreen.height}
-                  </span>
-                </>
-              )}
-              <span>•</span>
-              <span>TCP Direct</span>
-            </>
-          ) : (
-            <span>• Waiting for stream</span>
-          )}
+        {/* Clean Telemetry & Resize Slider Bar BELOW phone */}
+        <div className="flex items-center gap-3 flex-wrap justify-center">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container/90 border border-outline-variant font-mono text-[11.5px] text-on-surface-variant tabular-nums">
+            <span className={`w-2 h-2 rounded-full ${liveScreen ? 'bg-secondary live-dot' : 'bg-outline'}`} />
+            <span className="font-semibold text-on-surface">
+              {liveScreen ? liveScreen.deviceName : activeDevice?.name || 'Standby'}
+            </span>
+            {liveScreen && (
+              <>
+                <span>•</span>
+                <span className="text-secondary font-semibold">
+                  {liveScreen.fps > 0 ? `${liveScreen.fps} FPS` : 'LIVE'}
+                </span>
+                <span>•</span>
+                <span>{quality.toUpperCase()}</span>
+                {liveScreen.width > 0 && (
+                  <>
+                    <span>•</span>
+                    <span>{liveScreen.width}×{liveScreen.height}</span>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container/90 border border-outline-variant text-[11px] font-mono text-on-surface-variant">
+            <span>Size</span>
+            <input
+              type="range"
+              min={65}
+              max={115}
+              value={sizeScale}
+              onChange={(e) => setSizeScale(Number(e.target.value))}
+              className="w-20 accent-primary cursor-pointer"
+            />
+            <span className="w-8 tabular-nums">{sizeScale}%</span>
+          </div>
         </div>
       </section>
 
-      {/* Right-Side Panel: Target FPS, Audio Output Routing, Notifications & Screenshots */}
-      <aside className="xl:col-span-4 flex flex-col gap-gutter-md min-w-0">
-        {/* Target Refresh Rate Selector (30 / 60 / 90 / 120 FPS) */}
-        <div className="glass-panel border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
-          <div className="flex items-center justify-between gap-2">
+      {/* Right-Side Panel (scrollable cleanly so nothing ever overflows!) */}
+      <aside className="xl:col-span-4 flex flex-col gap-3.5 min-w-0 overflow-y-auto pr-1">
+        {/* Quality (SD / HD / FHD) + Refresh Rate (30 / 60 / 90 / 120 FPS) */}
+        <div className="glass-panel border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Gauge className="w-[18px] h-[18px] text-primary shrink-0" />
-              <h2 className="font-headline text-title-md text-on-surface">Refresh Rate</h2>
+              <Sparkles className="w-4 h-4 text-primary" />
+              <h2 className="font-headline text-title-md text-on-surface">Quality</h2>
             </div>
-            <span className="font-mono text-mono-sm text-secondary whitespace-nowrap">TCP Binary</span>
+            <span className="font-mono text-[11px] text-secondary">TCP Direct</span>
+          </div>
+          <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
+            {QUALITY_OPTIONS.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => handleQualityChange(q.id)}
+                className={`py-1.5 rounded-full font-label text-label-sm transition-colors ${
+                  quality === q.id
+                    ? 'bg-primary-container text-on-primary-container'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                {q.label} <span className="opacity-70 text-[10px]">{q.hint}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <Gauge className="w-4 h-4 text-primary" />
+            <span className="font-headline text-[13.5px] font-semibold text-on-surface">Refresh Rate</span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-4 gap-1">
             {FPS_OPTIONS.map((fps) => (
@@ -548,26 +588,26 @@ export const MirrorScreen: React.FC = () => {
                 key={fps}
                 type="button"
                 onClick={() => handleFpsChange(fps)}
-                className={`py-1.5 rounded-full font-label text-label-sm transition-colors ${
+                className={`py-1.5 rounded-full font-label text-[12px] transition-colors ${
                   targetFps === fps
                     ? 'bg-primary-container text-on-primary-container'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                {fps} FPS
+                {fps}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Mirror Sound Output Routing */}
-        <div className="glass-panel border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
+        {/* Mirror Sound Output */}
+        <div className="glass-panel border border-outline-variant rounded-xl p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Speaker className="w-[18px] h-[18px] text-primary shrink-0" />
+              <Speaker className="w-4 h-4 text-primary shrink-0" />
               <h2 className="font-headline text-title-md text-on-surface truncate">Mirror Sound Output</h2>
             </div>
-            <span className="font-mono text-mono-sm text-secondary whitespace-nowrap shrink-0">
+            <span className="font-mono text-[11px] text-secondary whitespace-nowrap shrink-0">
               {audioPlaying ? 'Audio Live' : 'Ready'}
             </span>
           </div>
@@ -587,95 +627,80 @@ export const MirrorScreen: React.FC = () => {
               </button>
             ))}
           </div>
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              onClick={() => navigate('webcam')}
-              className="inline-flex items-center gap-1.5 font-label text-label-sm text-primary hover:underline"
-            >
-              <Video className="w-4 h-4" />
-              <span>Switch to Phone Webcam</span>
+          <div className="flex items-center justify-between pt-0.5">
+            <button type="button" onClick={() => navigate('webcam')} className="inline-flex items-center gap-1 font-label text-[12px] text-primary hover:underline">
+              <Video className="w-3.5 h-3.5" /> Webcam
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('hotspot')}
-              className="inline-flex items-center gap-1.5 font-label text-label-sm text-primary hover:underline"
-            >
-              <Radio className="w-4 h-4" />
-              <span>Hotspot</span>
+            <button type="button" onClick={handlePopOut} className="inline-flex items-center gap-1 font-label text-[12px] text-primary hover:underline">
+              <PictureInPicture2 className="w-3.5 h-3.5" /> Floating Window
+            </button>
+            <button type="button" onClick={() => navigate('hotspot')} className="inline-flex items-center gap-1 font-label text-[12px] text-primary hover:underline">
+              <Radio className="w-3.5 h-3.5" /> Hotspot
             </button>
           </div>
         </div>
 
         {/* Live Phone Notifications */}
-        <div className="bg-surface-container-high border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="bg-surface-container-high border border-outline-variant rounded-xl p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-headline text-title-md text-on-surface truncate">Live Phone Notifications</h2>
             <button
               type="button"
               onClick={() => navigate('notifications')}
-              className="font-mono text-mono-sm text-primary hover:underline whitespace-nowrap shrink-0"
+              className="font-mono text-[11px] text-primary hover:underline whitespace-nowrap shrink-0"
             >
               {latestNotifs.length} new • View all
             </button>
           </div>
-
-          <div className="flex flex-col gap-gutter-sm">
+          <div className="flex flex-col gap-2">
             {latestNotifs.map((n) => (
               <div
                 key={n.id}
                 onClick={() => navigate('notifications')}
-                className="bg-surface-container border border-outline-variant hover:border-primary/50 rounded-lg p-gutter-md flex flex-col gap-1 cursor-pointer transition-colors"
+                className="bg-surface-container border border-outline-variant hover:border-primary/50 rounded-lg p-3 flex flex-col gap-0.5 cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`font-label text-label-sm truncate ${
-                      n.accent === 'secondary' ? 'text-secondary' : 'text-primary'
-                    }`}
-                  >
+                  <span className={`font-label text-[12px] truncate ${n.accent === 'secondary' ? 'text-secondary' : 'text-primary'}`}>
                     {n.title}
                   </span>
-                  <span className="font-mono text-mono-sm text-on-surface-variant whitespace-nowrap shrink-0">
+                  <span className="font-mono text-[11px] text-on-surface-variant whitespace-nowrap shrink-0">
                     {n.timeLabel}
                   </span>
                 </div>
-                <p className="font-body text-body-sm text-on-surface line-clamp-2">{n.body}</p>
+                <p className="font-body text-[12.5px] text-on-surface line-clamp-2">{n.body}</p>
               </div>
             ))}
             {latestNotifs.length === 0 && (
-              <div className="text-center py-4 text-body-sm text-on-surface-variant">All caught up!</div>
+              <div className="text-center py-3 text-[12.5px] text-on-surface-variant">All caught up!</div>
             )}
           </div>
         </div>
 
         {/* Recent Screenshots */}
-        <div className="bg-surface-container-high border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="bg-surface-container-high border border-outline-variant rounded-xl p-4 flex flex-col gap-2.5">
           <h2 className="font-headline text-title-md text-on-surface">Recent Screenshots</h2>
           {recentShot ? (
-            <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
-              <img src={recentShot} alt="Recent screenshot" className="w-full h-32 object-cover rounded-sm" />
-              <div className="flex items-center justify-between gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">Live capture</span>
-                <div className="flex items-center gap-gutter-sm">
-                  <button
-                    type="button"
-                    onClick={() => copyImageToClipboard(recentShot, 'Screenshot copied')}
-                    className="px-3 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary"
-                  >
-                    Copy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveRecentShot}
-                    className="px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label text-label-sm hover:bg-primary"
-                  >
-                    Save
-                  </button>
-                </div>
+            <div className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-col gap-2">
+              <img src={recentShot} alt="Recent screenshot" className="w-full h-28 object-cover rounded-sm" />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => copyImageToClipboard(recentShot, 'Screenshot copied')}
+                  className="px-3 py-1 rounded-lg bg-surface-container-high border border-outline-variant font-label text-label-sm"
+                >
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveRecentShot}
+                  className="px-3 py-1 rounded-lg bg-primary-container text-on-primary-container font-label text-label-sm"
+                >
+                  Save
+                </button>
               </div>
             </div>
           ) : (
-            <div className="bg-surface-container border border-dashed border-outline-variant rounded-lg p-6 text-center text-body-sm text-on-surface-variant">
+            <div className="bg-surface-container border border-dashed border-outline-variant rounded-lg p-4 text-center text-[12.5px] text-on-surface-variant">
               No screenshots captured yet.
             </div>
           )}

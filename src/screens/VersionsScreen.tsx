@@ -26,10 +26,23 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.9',
+    date: 'Dec 29, 2026',
+    tag: 'v2.4.9',
+    latest: true,
+    highlights: [
+      'FIXED Landscape Screen Mirror: automatic true landscape VirtualDisplay resize on phone rotation + proper swapped-axis manual rotation + non-overlapping dock layout!',
+      'Added Quality selector (SD 480p / HD 720p / FHD 1080p) alongside Refresh Rate (30 / 60 / 90 / 120 FPS) with 2-frame ImageReader buffer for near-zero latency',
+      'Added Pop-out Floating Resizable Mirror Window (always-on-top, draggable, S/M/L presets, vivo Office Kit style) + live Size slider',
+      'Android 14/15 Screen Mirror now defaults to Entire Screen (MediaProjectionConfig.createConfigForDefaultDisplay) so Phone, Contacts & WhatsApp mirror smoothly',
+      'FIXED Laptop audio mute: saves/zeroes/restores phone media volume cleanly when routing audio to Laptop',
+      'Phone Files: Single-click photo & video preview lightbox (playable HTML5 video, Prev/Next, keyboard arrows) + multi-select checkboxes + Select All + batch Save to PC!',
+    ],
+  },
+  {
     version: '2.4.8',
     date: 'Dec 29, 2026',
     tag: 'v2.4.8',
-    latest: true,
     highlights: [
       'Persistent raw TCP binary streaming (port 47822, TCP_NODELAY) + live 30 / 60 / 90 / 120 FPS Refresh Rate selector',
       'Real laptop-to-phone touch, swipe, Back, Home & Recents control via Android AccessibilityService (no root/ADB!)',

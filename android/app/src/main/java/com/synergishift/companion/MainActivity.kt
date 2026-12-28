@@ -634,7 +634,13 @@ private fun SynergiCompanionApp(
                     setMsg("Screen mirroring stopped.")
                 } else {
                     val mpm = ctx.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                    mirrorLauncher.launch(mpm.createScreenCaptureIntent())
+                    // Android 14+ (iQOO 13): default straight to Entire Screen so ALL apps mirror cleanly!
+                    val captureIntent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+                    } else {
+                        mpm.createScreenCaptureIntent()
+                    }
+                    mirrorLauncher.launch(captureIntent)
                 }
             },
             onOpenWebcam = {
