@@ -15,20 +15,23 @@ class SynergiNotificationListener : NotificationListenerService() {
         if (!SessionStore.isNotifSyncEnabled(this)) return
         val token = SessionStore.getToken(this) ?: return
         val host = SessionStore.getHostUrl(this)
-        if (sbn.packageName == packageName) return
+        if (host.isBlank() || sbn.packageName == packageName) return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         if (title.isEmpty() && text.isEmpty()) return
 
+        val pkg = sbn.packageName.lowercase()
         val appLabel = when {
-            sbn.packageName.contains("whatsapp") -> "WhatsApp"
-            sbn.packageName.contains("gm") || sbn.packageName.contains("mail") -> "Gmail"
-            sbn.packageName.contains("calendar") -> "Calendar"
-            sbn.packageName.contains("slack") -> "Slack"
+            pkg.contains("whatsapp") -> "WhatsApp"
+            pkg.contains("gm") || pkg.contains("mail") -> "Gmail"
+            pkg.contains("slack") -> "Slack"
+            pkg.contains("messaging") || pkg.contains("sms") || pkg.contains("mms") -> "Messages (SMS)"
             else -> "Messages (SMS)"
         }
+
+        if (!SessionStore.isAppAllowed(this, appLabel)) return
 
         scope.launch {
             SynergiApi.sendNotification(

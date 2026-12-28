@@ -12,8 +12,8 @@ android {
         applicationId = "com.synergishift.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.4.2"
+        versionCode = 4
+        versionName = "2.4.3"
     }
 
     buildTypes {
@@ -40,6 +40,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation(platform("androidx.compose:compose-bom:2024.11.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -47,5 +48,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+
+    // Live CameraX viewfinder for QR Scanner & Continuity Webcam
+    val cameraxVersion = "1.4.0"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+
+    // On-device ML Kit QR barcode scanning (works inside our custom Stitch viewfinder)
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 }

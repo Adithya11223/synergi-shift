@@ -257,7 +257,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.2',
+    version: '2.4.3',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -403,6 +403,10 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
           prev.map((d) => (d.id === id ? { ...d, status: 'ready', lastSeen: 'Disconnected' } : d))
         );
         pushToast(`${event.payload.deviceName || 'Phone'} disconnected`, 'info');
+      } else if (event.type === 'remote' && event.payload?.action) {
+        if (event.payload.action === 'command' && event.payload.command) {
+          pushToast(`Remote: ${String(event.payload.command).replace('_', ' ')}`, 'info');
+        }
       } else if (event.type === 'clipboard' && event.payload?.content) {
         const text = String(event.payload.content);
         const isUrl = /^https?:\/\//i.test(text.trim());

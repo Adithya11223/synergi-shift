@@ -698,7 +698,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.2',
+      version: '2.4.3',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1105,6 +1105,42 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             updatedAt: Date.now(),
           },
         });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/remote') {
+        const body = await readBodyJson(req, 64 * 1024);
+        const action = String(body.action || '');
+        const dev = validTokens.get(token);
+        const allowedCommands = new Set(['play_pause', 'next', 'prev', 'vol_up', 'vol_down', 'slide_next', 'slide_prev']);
+        if (action === 'move') {
+          broadcastDesktop({
+            type: 'remote',
+            payload: { action: 'move', dx: Math.round(Number(body.dx || 0)), dy: Math.round(Number(body.dy || 0)), deviceName: dev?.deviceName || 'Android Phone' },
+          });
+        } else if (action === 'click') {
+          const btn = ['left', 'right', 'double'].includes(body.button) ? body.button : 'left';
+          broadcastDesktop({
+            type: 'remote',
+            payload: { action: 'click', button: btn, deviceName: dev?.deviceName || 'Android Phone' },
+          });
+        } else if (action === 'command' && allowedCommands.has(String(body.command || ''))) {
+          const cmd = String(body.command);
+          broadcastDesktop({
+            type: 'remote',
+            payload: { action: 'command', command: cmd, deviceName: dev?.deviceName || 'Android Phone' },
+          });
+        } else if (action === 'text') {
+          const text = String(body.text || '').slice(0, 4000);
+          if (text) {
+            broadcastDesktop({
+              type: 'clipboard',
+              payload: { content: text },
+            });
+          }
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
         return;

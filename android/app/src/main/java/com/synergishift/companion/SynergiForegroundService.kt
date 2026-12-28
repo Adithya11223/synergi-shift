@@ -4,38 +4,248 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Environment
 import android.os.IBinder
+import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+/**
+ * Keeps the phone connected to the laptop's live SSE stream (/api/phone-events)
+ * so files, clipboard items, notes, and replies pushed from Windows/macOS arrive
+ * in real time and update the automatic Dynamic Island receiving pill.
+ */
 class SynergiForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "synergi_shift_sync"
+        private const val INBOX_CHANNEL_ID = "synergi_shift_inbox"
         private const val NOTIF_ID = 2401
+        private var inboxNotifCounter = 2500
     }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var sseJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(
-                CHANNEL_ID,
-                "SYNERGi Shift Continuity",
-                NotificationManager.IMPORTANCE_LOW,
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "SYNERGi Shift Continuity", NotificationManager.IMPORTANCE_LOW)
             )
-            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+            nm.createNotificationChannel(
+                NotificationChannel(INBOX_CHANNEL_ID, "SYNERGi Shift Received Items", NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val pcName = SessionStore.getPairedComputer(this)?.name ?: "your laptop"
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("SYNERGi Shift Connected")
-            .setContentText("Background Wi-Fi sync is active with your laptop.")
+            .setContentText("Live Wi-Fi sync active with $pcName.")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(true)
             .build()
-        startForeground(NOTIF_ID, notif)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
+
+        startSseLoop()
         return START_STICKY
+    }
+
+    private fun startSseLoop() {
+        sseJob?.cancel()
+        sseJob = scope.launch {
+            while (isActive) {
+                val host = SessionStore.getHostUrl(this@SynergiForegroundService)
+                val token = SessionStore.getToken(this@SynergiForegroundService)
+                if (host.isBlank() || token.isNullOrBlank()) {
+                    delay(2500)
+                    continue
+                }
+                var conn: HttpURLConnection? = null
+                try {
+                    val url = URL("${host.trimEnd('/')}/api/phone-events?token=${java.net.URLEncoder.encode(token, "UTF-8")}")
+                    conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8000
+                        readTimeout = 60000
+                        setRequestProperty("Accept", "text/event-stream")
+                    }
+                    if (conn.responseCode == 200) {
+                        BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
+                            var line: String?
+                            while (isActive) {
+                                line = reader.readLine()
+                                if (line == null) break
+                                if (line.startsWith("data:")) {
+                                    val jsonStr = line.removePrefix("data:").trim()
+                                    if (jsonStr.startsWith("{")) {
+                                        handleIncomingEvent(host, token, JSONObject(jsonStr))
+                                    }
+                                }
+                            }
+                        }
+                    } else if (conn.responseCode == 401) {
+                        SessionStore.clearSession(this@SynergiForegroundService)
+                        stopSelf()
+                        return@launch
+                    }
+                } catch (_: Exception) {
+                    // Retry softly
+                } finally {
+                    try {
+                        conn?.disconnect()
+                    } catch (_: Exception) {
+                    }
+                }
+                delay(3500)
+            }
+        }
+    }
+
+    private suspend fun handleIncomingEvent(host: String, token: String, event: JSONObject) {
+        val type = event.optString("type")
+        val payload = event.optJSONObject("payload") ?: return
+
+        when (type) {
+            "clipboard" -> {
+                val content = payload.optString("content").trim()
+                if (content.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("SYNERGi Shift", content))
+                    }
+                    notifyUser("Clipboard synced from PC", content.take(80))
+                }
+            }
+            "note" -> {
+                val title = payload.optString("title", "Note from PC")
+                val body = payload.optString("body")
+                notifyUser(title, body.take(100))
+            }
+            "reply", "info" -> {
+                val text = payload.optString("text")
+                if (text.isNotEmpty()) notifyUser("Message from PC", text.take(100))
+            }
+            "file" -> {
+                val fileName = payload.optString("name", "shared_file")
+                val mime = payload.optString("mime", "application/octet-stream")
+                val dlUrl = payload.optString("downloadUrl")
+                if (dlUrl.isBlank()) return
+
+                TransferTracker.ensureLoaded(this)
+                val bytes = SynergiApi.downloadFile(host, token, dlUrl) { got, total, pct, speed, eta ->
+                    TransferTracker.updateActive(
+                        ActiveTransferState(
+                            direction = "receiving",
+                            fileName = fileName,
+                            transferredBytes = got,
+                            totalBytes = total,
+                            pct = pct,
+                            speedMbPs = speed,
+                            etaSeconds = eta,
+                            status = if (pct >= 100) "completed" else "active",
+                        )
+                    )
+                    DynamicIslandOverlayService.updateProgress(
+                        ctx = this,
+                        direction = "receiving",
+                        fileName = fileName,
+                        pct = pct,
+                        speedMbPs = speed,
+                        status = if (pct >= 100) "completed" else "active",
+                    )
+                }
+
+                if (bytes != null) {
+                    saveToDownloads(fileName, mime, bytes)
+                    val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                    TransferTracker.record(
+                        this,
+                        TransferRecord(
+                            id = "rx-${System.currentTimeMillis()}",
+                            fileName = fileName,
+                            sizeBytes = bytes.size.toLong(),
+                            direction = "received",
+                            timeLabel = hhmm,
+                            status = "Received",
+                        ),
+                    )
+                    notifyUser("Received file from PC", "$fileName saved to Downloads/SYNERGi Shift")
+                    delay(1800)
+                    TransferTracker.updateActive(null)
+                } else {
+                    DynamicIslandOverlayService.updateProgress(this, "receiving", fileName, 0, 0, "error")
+                    TransferTracker.updateActive(null)
+                }
+            }
+        }
+    }
+
+    private fun saveToDownloads(fileName: String, mime: String, bytes: ByteArray) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/SYNERGi Shift")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            } else {
+                val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "SYNERGi Shift")
+                dir.mkdirs()
+                File(dir, fileName).writeBytes(bytes)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun notifyUser(title: String, text: String) {
+        val nm = getSystemService(NotificationManager::class.java)
+        val n = NotificationCompat.Builder(this, INBOX_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(inboxNotifCounter++, n)
+    }
+
+    override fun onDestroy() {
+        sseJob?.cancel()
+        scope.cancel()
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

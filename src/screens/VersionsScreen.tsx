@@ -26,10 +26,22 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.3',
+    date: 'Dec 28, 2026',
+    tag: 'v2.4.3',
+    latest: true,
+    highlights: [
+      'Android APK completely rebuilt to match ALL 10 Stitch mobile UI screens (Connect, CameraX QR Scanner, 6-digit Pairing Code, Onboarding, Status, Quick Share, Webcam, Remote Trackpad, Notification Sync, Settings)',
+      'Removed raw Laptop URL / Device Name / PIN form from Android Connect home screen — clean QR-first Stitch flow!',
+      'Real Android MediaProjection live screen mirroring & live CameraX Continuity Webcam streaming directly to desktop',
+      'Real 2-way file transfer (chunked upload progress + SSE phone receiver saving to Downloads/SYNERGi Shift) with automatic Dynamic Island pill',
+      'Added macOS afterPack ad-hoc codesign hook so downloaded .dmg apps open without Gatekeeper "damaged" errors',
+    ],
+  },
+  {
     version: '2.4.2',
     date: 'Dec 28, 2026',
     tag: 'v2.4.2',
-    latest: true,
     highlights: [
       'Removed ALL hardcoded demo devices, files, photos, notifications, clipboard items, and notes — 100% real data only',
       'Honest disconnected/empty states on Connect, Screen Mirror, Phone Files, Gallery, Webcam, and Notifications',

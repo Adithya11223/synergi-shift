@@ -2,13 +2,81 @@ package com.synergishift.companion
 
 import android.content.Context
 import android.os.Build
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class PairedComputer(
+    val hostUrl: String,
+    val name: String,
+    val ip: String,
+    val lastConnectedMs: Long,
+)
+
+data class TransferRecord(
+    val id: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val direction: String, // "sent" | "received"
+    val timeLabel: String,
+    val status: String, // "Sent" | "Received" | "Failed"
+)
+
+data class ActiveTransferState(
+    val direction: String, // "sending" | "receiving"
+    val fileName: String,
+    val transferredBytes: Long,
+    val totalBytes: Long,
+    val pct: Int,
+    val speedMbPs: Int,
+    val etaSeconds: Int,
+    val status: String, // "active" | "completed" | "error"
+)
+
+object TransferTracker {
+    private val _active = MutableStateFlow<ActiveTransferState?>(null)
+    val active = _active.asStateFlow()
+
+    private val _history = MutableStateFlow<List<TransferRecord>>(emptyList())
+    val history = _history.asStateFlow()
+
+    private var loaded = false
+
+    fun ensureLoaded(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        _history.value = SessionStore.getTransferHistory(ctx)
+    }
+
+    fun updateActive(state: ActiveTransferState?) {
+        _active.value = state
+    }
+
+    fun record(ctx: Context, item: TransferRecord) {
+        ensureLoaded(ctx)
+        val updated = (listOf(item) + _history.value).take(30)
+        _history.value = updated
+        SessionStore.saveTransferHistory(ctx, updated)
+    }
+}
 
 object SessionStore {
     private const val PREFS = "synergi_shift_prefs"
     private const val KEY_HOST = "host_url"
     private const val KEY_TOKEN = "token"
     private const val KEY_DEVICE = "device_name"
+    private const val KEY_PC_NAME = "pc_name"
+    private const val KEY_PC_IP = "pc_ip"
+    private const val KEY_PC_TIME = "pc_time"
     private const val KEY_NOTIF_SYNC = "notif_sync"
+    private const val KEY_ALLOWED_APPS = "allowed_apps"
+    private const val KEY_AUTO_CONNECT = "auto_connect"
+    private const val KEY_BG_KEEP_ALIVE = "bg_keep_alive"
+    private const val KEY_ONBOARDING_DONE = "onboarding_done"
+    private const val KEY_HISTORY = "transfer_history_v1"
+
+    val DEFAULT_ALLOWED_APPS = setOf("WhatsApp", "Messages (SMS)", "Gmail")
 
     fun friendlyDeviceName(): String {
         val profile = DynamicIslandProfiles.resolve()
@@ -22,51 +90,144 @@ object SessionStore {
         }
     }
 
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
     fun getHostUrl(ctx: Context): String {
-        val stored = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_HOST, "") ?: ""
+        val stored = prefs(ctx).getString(KEY_HOST, "") ?: ""
         return if (stored == "http://192.168.1.42:47820") "" else stored
     }
 
-    fun getToken(ctx: Context): String? =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_TOKEN, null)
+    fun getToken(ctx: Context): String? = prefs(ctx).getString(KEY_TOKEN, null)
 
     fun getDeviceName(ctx: Context): String {
-        val stored = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DEVICE, null)
-        // Automatically upgrade raw model codes like "I2401" to friendly name "iQOO 13"
+        val stored = prefs(ctx).getString(KEY_DEVICE, null)
         if (stored.isNullOrBlank() || stored.equals(Build.MODEL, ignoreCase = true)) {
             return friendlyDeviceName()
         }
         return stored
     }
 
-    fun isNotifSyncEnabled(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_NOTIF_SYNC, true)
+    fun getPairedComputer(ctx: Context): PairedComputer? {
+        val host = getHostUrl(ctx)
+        val name = prefs(ctx).getString(KEY_PC_NAME, null)
+        if (host.isBlank() || name.isNullOrBlank()) return null
+        val ip = prefs(ctx).getString(KEY_PC_IP, "") ?: ""
+        val ts = prefs(ctx).getLong(KEY_PC_TIME, 0L)
+        return PairedComputer(hostUrl = host, name = name, ip = ip, lastConnectedMs = ts)
+    }
 
-    fun saveSession(ctx: Context, hostUrl: String, token: String, deviceName: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_HOST, hostUrl.trimEnd('/'))
+    fun saveSession(
+        ctx: Context,
+        hostUrl: String,
+        token: String,
+        deviceName: String,
+        computerName: String = "Desktop PC",
+        computerIp: String = "",
+    ) {
+        val cleanHost = hostUrl.trimEnd('/')
+        val extractedIp = computerIp.ifBlank {
+            try {
+                java.net.URI(cleanHost).host.orEmpty()
+            } catch (_: Exception) {
+                ""
+            }
+        }
+        prefs(ctx).edit()
+            .putString(KEY_HOST, cleanHost)
             .putString(KEY_TOKEN, token)
             .putString(KEY_DEVICE, deviceName)
+            .putString(KEY_PC_NAME, computerName.ifBlank { "Desktop PC" })
+            .putString(KEY_PC_IP, extractedIp)
+            .putLong(KEY_PC_TIME, System.currentTimeMillis())
             .apply()
     }
 
     fun saveHostUrl(ctx: Context, hostUrl: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_HOST, hostUrl.trimEnd('/'))
-            .apply()
-    }
-
-    fun setNotifSyncEnabled(ctx: Context, enabled: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_NOTIF_SYNC, enabled)
-            .apply()
+        prefs(ctx).edit().putString(KEY_HOST, hostUrl.trimEnd('/')).apply()
     }
 
     fun clearSession(ctx: Context) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        prefs(ctx).edit().remove(KEY_TOKEN).apply()
+    }
+
+    fun forgetPairedComputer(ctx: Context) {
+        prefs(ctx).edit()
             .remove(KEY_TOKEN)
+            .remove(KEY_HOST)
+            .remove(KEY_PC_NAME)
+            .remove(KEY_PC_IP)
+            .remove(KEY_PC_TIME)
             .apply()
+    }
+
+    fun isNotifSyncEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_NOTIF_SYNC, true)
+    fun setNotifSyncEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_NOTIF_SYNC, enabled).apply()
+    }
+
+    fun getAllowedApps(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet(KEY_ALLOWED_APPS, DEFAULT_ALLOWED_APPS)?.toSet() ?: DEFAULT_ALLOWED_APPS
+
+    fun setAppAllowed(ctx: Context, appLabel: String, allowed: Boolean) {
+        val next = getAllowedApps(ctx).toMutableSet()
+        if (allowed) next.add(appLabel) else next.remove(appLabel)
+        prefs(ctx).edit().putStringSet(KEY_ALLOWED_APPS, next).apply()
+    }
+
+    fun isAppAllowed(ctx: Context, appLabel: String): Boolean = getAllowedApps(ctx).contains(appLabel)
+
+    fun isAutoConnectEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_CONNECT, true)
+    fun setAutoConnectEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_CONNECT, enabled).apply()
+    }
+
+    fun isBgKeepAliveEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BG_KEEP_ALIVE, true)
+    fun setBgKeepAliveEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_BG_KEEP_ALIVE, enabled).apply()
+    }
+
+    fun isOnboardingDone(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ONBOARDING_DONE, false)
+    fun setOnboardingDone(ctx: Context, done: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+    }
+
+    fun getTransferHistory(ctx: Context): List<TransferRecord> {
+        val raw = prefs(ctx).getString(KEY_HISTORY, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        TransferRecord(
+                            id = o.optString("id"),
+                            fileName = o.optString("fileName"),
+                            sizeBytes = o.optLong("sizeBytes"),
+                            direction = o.optString("direction", "sent"),
+                            timeLabel = o.optString("timeLabel"),
+                            status = o.optString("status", "Sent"),
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveTransferHistory(ctx: Context, items: List<TransferRecord>) {
+        val arr = JSONArray()
+        for (item in items) {
+            arr.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("fileName", item.fileName)
+                    .put("sizeBytes", item.sizeBytes)
+                    .put("direction", item.direction)
+                    .put("timeLabel", item.timeLabel)
+                    .put("status", item.status)
+            )
+        }
+        prefs(ctx).edit().putString(KEY_HISTORY, arr.toString()).apply()
     }
 }

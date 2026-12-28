@@ -1,55 +1,53 @@
 package com.synergishift.companion
 
+import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import androidx.core.content.ContextCompat
+import com.synergishift.companion.ui.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-// Exact Frosted Azure & Mint Liquid Glass tokens from Stitch DESIGN.md
-private val MistBg = Color(0xFFF2F5FB)
-private val WellBg = Color(0xFFE8EEF7)
-private val GlassCard = Color(0xFFFFFFFF)
-private val Ink = Color(0xFF0B1C30)
-private val Muted = Color(0xFF414753)
-private val Hairline = Color(0xFFC1C6D5)
-private val Azure = Color(0xFF0066CC)
-private val AzureDark = Color(0xFF004E9F)
-private val Mint = Color(0xFF006C4A)
-private val MintBg = Color(0xFF82F5C1)
-private val ErrorInk = Color(0xFFBF0715)
-private val ErrorBg = Color(0xFFFFDAD6)
+private enum class MobileRoute {
+    Onboarding,
+    Connect,
+    QrScanner,
+    PairingCode,
+    Status,
+    Transfer,
+    Webcam,
+    Remote,
+    Notifications,
+    Settings,
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,18 +56,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = Azure,
+                    primary = SynergiColors.Primary,
                     onPrimary = Color.White,
-                    secondary = Mint,
-                    background = MistBg,
-                    surface = GlassCard,
-                    onSurface = Ink,
-                    error = ErrorInk,
+                    secondary = SynergiColors.Secondary,
+                    background = SynergiColors.Surface,
+                    surface = SynergiColors.SurfaceCard,
+                    onSurface = SynergiColors.Ink,
+                    error = SynergiColors.Error,
                 )
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MistBg,
+                    color = SynergiColors.Surface,
                 ) {
                     SynergiCompanionApp()
                 }
@@ -83,63 +81,123 @@ private fun SynergiCompanionApp() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val islandProfile = remember { DynamicIslandProfiles.resolve() }
+    val deviceName = remember { SessionStore.getDeviceName(ctx) }
     var hostUrl by remember { mutableStateOf(SessionStore.getHostUrl(ctx)) }
-    var deviceName by remember { mutableStateOf(SessionStore.getDeviceName(ctx)) }
-    var pin by remember { mutableStateOf("") }
     var token by remember { mutableStateOf(SessionStore.getToken(ctx)) }
-    var status by remember { mutableStateOf("") }
-    var statusIsError by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var notifSync by remember { mutableStateOf(SessionStore.isNotifSyncEnabled(ctx)) }
+    var pairedComputer by remember { mutableStateOf(SessionStore.getPairedComputer(ctx)) }
+    var discoveredIp by remember { mutableStateOf("") }
 
-    var clipText by remember { mutableStateOf("") }
-    var noteTitle by remember { mutableStateOf("") }
-    var noteBody by remember { mutableStateOf("") }
-    var updateInfo by remember { mutableStateOf<AndroidUpdateInfo?>(null) }
-
-    LaunchedEffect(Unit) {
-        updateInfo = UpdateChecker.checkLatest()
+    var route by remember {
+        mutableStateOf(
+            when {
+                SessionStore.getToken(ctx) != null -> MobileRoute.Status
+                !SessionStore.isOnboardingDone(ctx) -> MobileRoute.Onboarding
+                else -> MobileRoute.Connect
+            }
+        )
     }
 
+    var busy by remember { mutableStateOf(false) }
+    var discovering by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf("") }
+    var statusIsError by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<AndroidUpdateInfo?>(null) }
+
+    val isMirroring by ScreenMirrorService.isMirroring.collectAsState()
+    val activeTransfer by TransferTracker.active.collectAsState()
+    val transferHistory by TransferTracker.history.collectAsState()
+
     fun setMsg(msg: String, isError: Boolean = false) {
-        status = msg
+        statusMsg = msg
         statusIsError = isError
     }
 
-    fun doPair(targetUrl: String, targetPin: String, name: String) {
+    fun clearMsg() {
+        statusMsg = ""
+        statusIsError = false
+    }
+
+    fun startSyncService() {
+        try {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, SynergiForegroundService::class.java))
+        } catch (_: Exception) {
+        }
+    }
+
+    // Load history, check OTA update, verify existing session if paired
+    LaunchedEffect(Unit) {
+        TransferTracker.ensureLoaded(ctx)
+        updateInfo = UpdateChecker.checkLatest()
+        val existingTok = token
+        val existingHost = hostUrl
+        if (!existingTok.isNullOrBlank() && existingHost.isNotBlank()) {
+            val check = SynergiApi.checkSession(existingHost, existingTok)
+            if (check.ok) {
+                startSyncService()
+            } else if (check.error?.contains("401") == true || check.error?.contains("Not paired") == true) {
+                SessionStore.clearSession(ctx)
+                token = null
+                route = MobileRoute.Connect
+            }
+        }
+    }
+
+    // Auto-clear non-error status banners softly after 4s
+    LaunchedEffect(statusMsg, statusIsError) {
+        if (statusMsg.isNotBlank() && !statusIsError) {
+            delay(4000)
+            statusMsg = ""
+        }
+    }
+
+    fun doPair(targetUrl: String, targetPin: String) {
         val cleanUrl = targetUrl.trim().trimEnd('/')
         val cleanPin = targetPin.filter { it.isDigit() }
-        if (cleanUrl.isEmpty() || !cleanUrl.startsWith("http")) {
-            setMsg("Scan the QR code or tap Auto-Find Laptop first.", true)
-            return
-        }
         if (cleanPin.length != 6) {
             setMsg("Enter the 6-digit PIN shown on your laptop.", true)
             return
         }
         scope.launch {
             busy = true
-            setMsg("Connecting to $cleanUrl...")
-            val res = SynergiApi.pair(cleanUrl, cleanPin, name)
-            val tok = res.body?.optString("token").orEmpty()
-            busy = false
-            if (res.ok && tok.isNotEmpty()) {
-                hostUrl = cleanUrl
-                SessionStore.saveSession(ctx, cleanUrl, tok, name)
-                token = tok
-                setMsg("Paired with ${res.body?.optString("hostname") ?: "Laptop"}!")
-                try {
-                    ctx.startService(Intent(ctx, SynergiForegroundService::class.java))
-                } catch (_: Exception) {
+            var resolvedUrl = cleanUrl
+            if (resolvedUrl.isBlank()) {
+                setMsg("Looking for your laptop on Wi-Fi...")
+                resolvedUrl = NetworkDiscovery.findLaptop().orEmpty()
+                if (resolvedUrl.isBlank()) {
+                    busy = false
+                    setMsg("Could not find your laptop. Enter its Local IP or scan the QR code.", true)
+                    return@launch
                 }
-                if (DynamicIslandProfiles.resolve(name) != null && !Settings.canDrawOverlays(ctx)) {
-                    ctx.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${ctx.packageName}"),
+            } else if (!resolvedUrl.startsWith("http")) {
+                resolvedUrl = if (resolvedUrl.contains(":")) "http://$resolvedUrl" else "http://$resolvedUrl:47820"
+            }
+
+            setMsg("Connecting to laptop...")
+            val res = SynergiApi.pair(resolvedUrl, cleanPin, deviceName)
+            val tok = res.body?.optString("token").orEmpty()
+            val pcHostname = res.body?.optString("hostname").orEmpty().ifBlank { "Desktop PC" }
+            busy = false
+
+            if (res.ok && tok.isNotEmpty()) {
+                hostUrl = resolvedUrl
+                token = tok
+                SessionStore.saveSession(ctx, resolvedUrl, tok, deviceName, pcHostname)
+                pairedComputer = SessionStore.getPairedComputer(ctx)
+                startSyncService()
+                clearMsg()
+                route = MobileRoute.Status
+
+                // Prompt overlay permission once ONLY on Dynamic Island–supported phones
+                if (DynamicIslandProfiles.resolve(deviceName) != null && !Settings.canDrawOverlays(ctx)) {
+                    try {
+                        ctx.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${ctx.packageName}"),
+                            )
                         )
-                    )
+                    } catch (_: Exception) {
+                    }
                 }
             } else {
                 setMsg(res.error ?: "Could not connect. Check Wi-Fi & PIN.", true)
@@ -147,43 +205,35 @@ private fun SynergiCompanionApp() {
         }
     }
 
-    fun launchQrScanner() {
-        val options = GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .enableAutoZoom()
-            .build()
-        val scanner = GmsBarcodeScanning.getClient(ctx, options)
-        scanner.startScan()
-            .addOnSuccessListener { barcode ->
-                val raw = barcode.rawValue?.trim().orEmpty()
-                if (raw.startsWith("http")) {
-                    try {
-                        val uri = Uri.parse(raw)
-                        val base = "${uri.scheme}://${uri.host}${if (uri.port > 0) ":${uri.port}" else ""}"
-                        val scannedPin = uri.getQueryParameter("pin").orEmpty().filter { it.isDigit() }
-                        hostUrl = base
-                        SessionStore.saveHostUrl(ctx, base)
-                        if (scannedPin.length == 6) {
-                            pin = scannedPin
-                            doPair(base, scannedPin, deviceName)
-                        } else {
-                            setMsg("Found laptop at $base — enter the 6-digit PIN.")
-                        }
-                    } catch (_: Exception) {
-                        setMsg("Invalid QR code format.", true)
-                    }
-                } else {
-                    setMsg("Not a SYNERGi Shift QR code.", true)
-                }
+    fun handleQrScanned(raw: String) {
+        if (!raw.startsWith("http")) {
+            setMsg("Not a valid SYNERGi Shift QR code.", true)
+            route = MobileRoute.Connect
+            return
+        }
+        try {
+            val uri = Uri.parse(raw)
+            val portPart = if (uri.port > 0) ":${uri.port}" else ""
+            val base = "${uri.scheme}://${uri.host}$portPart"
+            val scannedPin = uri.getQueryParameter("pin").orEmpty().filter { it.isDigit() }
+            hostUrl = base
+            discoveredIp = uri.host.orEmpty()
+            SessionStore.saveHostUrl(ctx, base)
+            if (scannedPin.length == 6) {
+                doPair(base, scannedPin)
+            } else {
+                setMsg("Found laptop — enter the 6-digit PIN.")
+                route = MobileRoute.PairingCode
             }
-            .addOnFailureListener { e ->
-                setMsg("QR scanner unavailable: ${e.localizedMessage ?: "Use Auto-Find or enter IP"}", true)
-            }
+        } catch (_: Exception) {
+            setMsg("Invalid QR code format.", true)
+            route = MobileRoute.Connect
+        }
     }
 
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        val t = token ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
+    // Real upload helper for both Photos and Files pickers
+    fun sendUriToPc(uri: Uri) {
+        val tok = token ?: return
         scope.launch {
             val resolver = ctx.contentResolver
             val mime = resolver.getType(uri) ?: "application/octet-stream"
@@ -192,416 +242,365 @@ private fun SynergiCompanionApp() {
                 val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (idx >= 0 && cursor.moveToFirst()) fileName = cursor.getString(idx)
             }
-            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@launch
+            val bytes = try {
+                resolver.openInputStream(uri)?.use { it.readBytes() }
+            } catch (_: Exception) {
+                null
+            }
+            if (bytes == null) {
+                setMsg("Could not read selected file.", true)
+                return@launch
+            }
+            if (bytes.size > 35 * 1024 * 1024) {
+                setMsg("File exceeds 35 MB LAN limit.", true)
+                return@launch
+            }
+
             busy = true
-            setMsg("Uploading $fileName...")
-            val res = SynergiApi.uploadFile(hostUrl, t, fileName, mime, bytes) { pct, speed ->
-                DynamicIslandOverlayService.updateProgress(
-                    ctx = ctx,
-                    direction = "sending",
-                    fileName = fileName,
-                    pct = pct,
-                    speedMbPs = speed,
-                    status = if (pct >= 100) "completed" else "active",
+            clearMsg()
+            val res = SynergiApi.uploadFile(hostUrl, tok, fileName, mime, bytes) { sent, total, pct, speed, eta ->
+                val st = if (pct >= 100) "completed" else "active"
+                TransferTracker.updateActive(
+                    ActiveTransferState(
+                        direction = "sending",
+                        fileName = fileName,
+                        transferredBytes = sent,
+                        totalBytes = total,
+                        pct = pct,
+                        speedMbPs = speed,
+                        etaSeconds = eta,
+                        status = st,
+                    )
                 )
+                DynamicIslandOverlayService.updateProgress(ctx, "sending", fileName, pct, speed, st)
+                scope.launch {
+                    SynergiApi.reportTransferProgress(hostUrl, tok, "sending", fileName, pct, speed, st)
+                }
             }
             busy = false
+
+            val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
             if (res.ok) {
-                setMsg("Sent $fileName to laptop!")
+                TransferTracker.record(
+                    ctx,
+                    TransferRecord(
+                        id = "tx-${System.currentTimeMillis()}",
+                        fileName = fileName,
+                        sizeBytes = bytes.size.toLong(),
+                        direction = "sent",
+                        timeLabel = hhmm,
+                        status = "Sent",
+                    ),
+                )
+                setMsg("Sent $fileName to ${pairedComputer?.name ?: "laptop"}!")
+                delay(1500)
+                TransferTracker.updateActive(null)
             } else {
                 DynamicIslandOverlayService.updateProgress(ctx, "sending", fileName, 0, 0, "error")
-                setMsg(res.error ?: "Upload failed", true)
+                TransferTracker.updateActive(null)
+                TransferTracker.record(
+                    ctx,
+                    TransferRecord(
+                        id = "tx-err-${System.currentTimeMillis()}",
+                        fileName = fileName,
+                        sizeBytes = bytes.size.toLong(),
+                        direction = "sent",
+                        timeLabel = hhmm,
+                        status = "Failed",
+                    ),
+                )
+                setMsg(res.error ?: "Failed to send $fileName", true)
             }
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MistBg)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // Brand Header Card (cleanly below status bar & Dynamic Island cutout!)
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = GlassCard,
-            border = BorderStroke(1.dp, Hairline),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Azure),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.SyncAlt,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Column {
-                            Text("SYNERGi Shift", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                            Text(
-                                text = if (islandProfile != null) "${islandProfile.label} • Cutout Ready" else deviceName,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = Muted,
-                            )
-                        }
-                    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) sendUriToPc(uri)
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) sendUriToPc(uri)
+    }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (token != null) MintBg else WellBg)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(if (token != null) Mint else Muted),
-                        )
-                        Text(
-                            text = if (token != null) "Live" else "Offline",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (token != null) Color(0xFF004B32) else Muted,
-                        )
-                    }
-                }
-                Text(
-                    "Connect over local Wi-Fi or hotspot for instant two-way file sharing, clipboard sync, notes, and notification mirroring.",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = Muted,
-                )
-            }
+    // Real MediaProjection launcher for live Android Screen Mirroring
+    val mirrorLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            ScreenMirrorService.start(ctx, result.resultCode, result.data!!)
+            setMsg("Live screen mirroring started!")
+        } else {
+            setMsg("Screen mirroring cancelled.", true)
         }
+    }
 
-        // OTA Update Banner (shows automatically when a newer GitHub Release exists)
-        updateInfo?.let { upd ->
+    val bannerContent: (@Composable () -> Unit)? = if (statusMsg.isNotBlank()) {
+        { StatusBanner(message = statusMsg, isError = statusIsError, onDismiss = { clearMsg() }) }
+    } else null
+
+    val updateBannerContent: (@Composable () -> Unit)? = updateInfo?.let { upd ->
+        {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = GlassCard,
-                border = BorderStroke(1.5.dp, Azure),
+                color = SynergiColors.SurfaceCard,
+                border = BorderStroke(1.5.dp, SynergiColors.Primary),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Update Available: v${upd.version}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text("Tap to download the latest APK", fontSize = 12.sp, color = Muted)
+                        Text("Update Available: v${upd.version}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SynergiColors.Ink)
+                        Text("Tap to download latest APK", fontSize = 11.5.sp, color = SynergiColors.InkMuted)
                     }
                     Button(
                         onClick = {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.downloadUrl)))
                         },
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Azure),
+                        colors = ButtonDefaults.buttonColors(containerColor = SynergiColors.Primary),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                     ) {
                         Text("Update", fontSize = 12.sp)
                     }
                 }
             }
         }
+    }
 
-        // Status / Error Banner
-        if (status.isNotBlank()) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (statusIsError) ErrorBg else MintBg.copy(alpha = 0.45f),
-                border = BorderStroke(
-                    1.dp,
-                    if (statusIsError) ErrorInk.copy(alpha = 0.35f) else Mint.copy(alpha = 0.3f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = if (statusIsError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = if (statusIsError) ErrorInk else Mint,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = status,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (statusIsError) ErrorInk else Color(0xFF004B32),
-                    )
+    val pcName = pairedComputer?.name ?: "Desktop PC"
+    val pcIp = pairedComputer?.ip.orEmpty()
+
+    BackHandler(enabled = route != MobileRoute.Connect && route != MobileRoute.Status && route != MobileRoute.Onboarding) {
+        route = when (route) {
+            MobileRoute.PairingCode -> MobileRoute.QrScanner
+            MobileRoute.QrScanner -> MobileRoute.Connect
+            MobileRoute.Settings -> if (token != null) MobileRoute.Status else MobileRoute.Connect
+            MobileRoute.Transfer,
+            MobileRoute.Webcam,
+            MobileRoute.Remote,
+            MobileRoute.Notifications -> if (token != null) MobileRoute.Status else MobileRoute.Connect
+            else -> if (token != null) MobileRoute.Status else MobileRoute.Connect
+        }
+    }
+
+    when (route) {
+        MobileRoute.Onboarding -> OnboardingScreen(
+            onDone = {
+                SessionStore.setOnboardingDone(ctx, true)
+                route = if (token != null) MobileRoute.Status else MobileRoute.Connect
+            }
+        )
+
+        MobileRoute.Connect -> ConnectScreen(
+            pairedComputer = pairedComputer,
+            busy = busy,
+            onOpenSettings = {
+                clearMsg()
+                route = MobileRoute.Settings
+            },
+            onScanQr = {
+                clearMsg()
+                route = MobileRoute.QrScanner
+            },
+            onReconnectPaired = { pc ->
+                scope.launch {
+                    busy = true
+                    setMsg("Checking ${pc.name}...")
+                    val ping = SynergiApi.ping(pc.hostUrl)
+                    busy = false
+                    if (ping.ok) {
+                        hostUrl = pc.hostUrl
+                        discoveredIp = pc.ip
+                        setMsg("Found ${pc.name}! Enter the 6-digit PIN.")
+                        route = MobileRoute.PairingCode
+                    } else {
+                        setMsg("${pc.name} is offline on Wi-Fi. Open SYNERGi Shift on your laptop or scan the QR code.", true)
+                    }
                 }
+            },
+            statusBanner = bannerContent,
+            updateBanner = updateBannerContent,
+        )
+
+        MobileRoute.QrScanner -> QrScannerScreen(
+            onBack = { route = MobileRoute.Connect },
+            onEnterPairingCode = {
+                clearMsg()
+                route = MobileRoute.PairingCode
+            },
+            onQrDecoded = { handleQrScanned(it) },
+        )
+
+        MobileRoute.PairingCode -> PairingCodeScreen(
+            initialIp = discoveredIp,
+            busy = busy,
+            discovering = discovering,
+            onBack = {
+                clearMsg()
+                route = MobileRoute.QrScanner
+            },
+            onScanQrInstead = {
+                clearMsg()
+                route = MobileRoute.QrScanner
+            },
+            onAutoDiscover = {
+                scope.launch {
+                    discovering = true
+                    setMsg("Scanning Wi-Fi for laptop...")
+                    val found = NetworkDiscovery.findLaptop()
+                    discovering = false
+                    if (found != null) {
+                        hostUrl = found
+                        discoveredIp = try {
+                            Uri.parse(found).host.orEmpty()
+                        } catch (_: Exception) {
+                            ""
+                        }
+                        SessionStore.saveHostUrl(ctx, found)
+                        setMsg("Found laptop at $discoveredIp!")
+                    } else {
+                        setMsg("No laptop found on port 47820. Make sure both devices are on the same Wi-Fi.", true)
+                    }
+                }
+            },
+            onConnect = { pin, ipOrUrl -> doPair(ipOrUrl, pin) },
+            statusBanner = bannerContent,
+        )
+
+        MobileRoute.Status -> StatusScreen(
+            computerName = pcName,
+            computerIp = pcIp,
+            isMirroring = isMirroring,
+            notifSyncEnabled = SessionStore.isNotifSyncEnabled(ctx),
+            onOpenSettings = {
+                clearMsg()
+                route = MobileRoute.Settings
+            },
+            onOpenTransfer = {
+                clearMsg()
+                route = MobileRoute.Transfer
+            },
+            onToggleMirror = {
+                if (isMirroring) {
+                    ScreenMirrorService.stop(ctx)
+                    setMsg("Screen mirroring stopped.")
+                } else {
+                    val mpm = ctx.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    mirrorLauncher.launch(mpm.createScreenCaptureIntent())
+                }
+            },
+            onOpenWebcam = {
+                clearMsg()
+                route = MobileRoute.Webcam
+            },
+            onOpenRemote = {
+                clearMsg()
+                route = MobileRoute.Remote
+            },
+            onOpenNotifications = {
+                clearMsg()
+                route = MobileRoute.Notifications
+            },
+            onPushClipboard = {
+                val tok = token ?: return@StatusScreen
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim().orEmpty()
+                if (clipText.isBlank()) {
+                    setMsg("Phone clipboard is empty.", true)
+                } else {
+                    scope.launch {
+                        val res = SynergiApi.sendClipboard(hostUrl, tok, clipText)
+                        if (res.ok) setMsg("Clipboard pushed to $pcName!")
+                        else setMsg(res.error ?: "Clipboard sync failed.", true)
+                    }
+                }
+            },
+            onDisconnect = {
+                if (isMirroring) ScreenMirrorService.stop(ctx)
+                SessionStore.clearSession(ctx)
+                token = null
+                ctx.stopService(Intent(ctx, SynergiForegroundService::class.java))
+                clearMsg()
+                route = MobileRoute.Connect
+            },
+            statusBanner = bannerContent,
+            updateBanner = updateBannerContent,
+        )
+
+        MobileRoute.Transfer -> TransferScreen(
+            computerName = pcName,
+            activeTransfer = activeTransfer,
+            history = transferHistory,
+            busy = busy,
+            onBack = { route = MobileRoute.Status },
+            onPickPhotos = { photoPicker.launch("image/*") },
+            onPickFiles = { filePicker.launch("*/*") },
+            statusBanner = bannerContent,
+        )
+
+        MobileRoute.Webcam -> {
+            val tok = token
+            if (tok == null) {
+                LaunchedEffect(Unit) { route = MobileRoute.Connect }
+            } else {
+                WebcamScreen(
+                    computerName = pcName,
+                    hostUrl = hostUrl,
+                    token = tok,
+                    deviceName = deviceName,
+                    onBack = { route = MobileRoute.Status },
+                )
             }
         }
 
-        if (token == null) {
-            // Fast 1-Tap Pairing Card (QR + Auto-Find)
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = GlassCard,
-                border = BorderStroke(1.dp, Hairline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Quick Pair", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Button(
-                        onClick = { launchQrScanner() },
-                        enabled = !busy,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Azure),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                    ) {
-                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Scan Laptop QR Code", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                busy = true
-                                setMsg("Scanning Wi-Fi / hotspot for laptop...")
-                                val found = NetworkDiscovery.findLaptop()
-                                busy = false
-                                if (found != null) {
-                                    hostUrl = found
-                                    SessionStore.saveHostUrl(ctx, found)
-                                    setMsg("Found laptop at $found! Enter the 6-digit PIN below.")
-                                } else {
-                                    setMsg(
-                                        "No laptop found on port 47820. Make sure SYNERGi Shift is open on the same Wi-Fi/hotspot.",
-                                        true,
-                                    )
-                                }
-                            }
-                        },
-                        enabled = !busy,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, Hairline),
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                    ) {
-                        Icon(Icons.Outlined.WifiFind, contentDescription = null, tint = AzureDark)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Auto-Find Laptop", color = Ink, fontWeight = FontWeight.SemiBold)
-                    }
+        MobileRoute.Remote -> RemoteScreen(
+            computerName = pcName,
+            onBack = { route = MobileRoute.Status },
+            onSendCommand = { payload ->
+                val tok = token ?: return@RemoteScreen
+                scope.launch {
+                    SynergiApi.sendRemote(hostUrl, tok, payload)
                 }
-            }
+            },
+        )
 
-            // Manual IP & PIN Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = GlassCard,
-                border = BorderStroke(1.dp, Hairline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Enter Address & PIN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    OutlinedTextField(
-                        value = hostUrl,
-                        onValueChange = { hostUrl = it },
-                        label = { Text("Laptop URL") },
-                        placeholder = { Text("http://10.43.106.39:47820") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
+        MobileRoute.Notifications -> NotificationsScreen(
+            computerName = pcName,
+            onBack = { route = MobileRoute.Status },
+            onSendTestAlert = {
+                val tok = token ?: return@NotificationsScreen
+                scope.launch {
+                    val res = SynergiApi.sendNotification(
+                        hostUrl,
+                        tok,
+                        "Messages (SMS)",
+                        deviceName,
+                        "Test notification from SYNERGi Shift Android!",
                     )
-                    OutlinedTextField(
-                        value = deviceName,
-                        onValueChange = { deviceName = it },
-                        label = { Text("Device Name") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = pin,
-                        onValueChange = { pin = it.filter { ch -> ch.isDigit() }.take(6) },
-                        label = { Text("6-Digit Pairing PIN") },
-                        placeholder = { Text("123456") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(
-                        onClick = { doPair(hostUrl, pin, deviceName) },
-                        enabled = !busy,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = AzureDark),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) {
-                        Text(if (busy) "Connecting..." else "Pair Now", fontWeight = FontWeight.SemiBold)
-                    }
+                    if (res.ok) setMsg("Test alert sent to $pcName!")
+                    else setMsg(res.error ?: "Failed to send test alert.", true)
                 }
-            }
-        } else {
-            val activeToken = token!!
+            },
+            statusBanner = bannerContent,
+        )
 
-            // Quick Share & Permissions
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = GlassCard,
-                border = BorderStroke(1.dp, Hairline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Quick Share", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Button(
-                        onClick = { filePicker.launch("*/*") },
-                        enabled = !busy,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Azure),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) {
-                        Icon(Icons.Outlined.UploadFile, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Send Photo or File to Laptop", fontWeight = FontWeight.SemiBold)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        },
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, Hairline),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = null, tint = Azure)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Notification Access Settings", color = Ink)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Forward Notifications", fontSize = 14.sp, color = Ink)
-                        Switch(
-                            checked = notifSync,
-                            onCheckedChange = {
-                                notifSync = it
-                                SessionStore.setNotifSyncEnabled(ctx, it)
-                            },
-                            colors = SwitchDefaults.colors(checkedTrackColor = Mint),
-                        )
-                    }
-                }
-            }
-
-            // Super Clipboard
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = GlassCard,
-                border = BorderStroke(1.dp, Hairline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Super Clipboard", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    OutlinedTextField(
-                        value = clipText,
-                        onValueChange = { clipText = it },
-                        label = { Text("Text or URL to send") },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                val res = SynergiApi.sendClipboard(hostUrl, activeToken, clipText)
-                                if (res.ok) {
-                                    clipText = ""
-                                    setMsg("Clipboard synced to laptop!")
-                                } else setMsg(res.error ?: "Failed to sync clipboard", true)
-                            }
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Sync Clipboard")
-                    }
-                }
-            }
-
-            // Synced Notes
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = GlassCard,
-                border = BorderStroke(1.dp, Hairline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Synced Notes", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    OutlinedTextField(
-                        value = noteTitle,
-                        onValueChange = { noteTitle = it },
-                        label = { Text("Note title") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = noteBody,
-                        onValueChange = { noteBody = it },
-                        label = { Text("Write note...") },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                val res = SynergiApi.sendNote(hostUrl, activeToken, noteTitle, noteBody)
-                                if (res.ok) {
-                                    noteTitle = ""
-                                    noteBody = ""
-                                    setMsg("Note synced to laptop!")
-                                } else setMsg(res.error ?: "Failed to save note", true)
-                            }
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Save Note on Laptop")
-                    }
-                }
-            }
-
-            OutlinedButton(
-                onClick = {
-                    SessionStore.clearSession(ctx)
-                    token = null
-                    ctx.stopService(Intent(ctx, SynergiForegroundService::class.java))
-                    setMsg("Disconnected from laptop.")
-                },
-                shape = CircleShape,
-                border = BorderStroke(1.dp, ErrorInk.copy(alpha = 0.4f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Disconnect", color = ErrorInk, fontWeight = FontWeight.SemiBold)
-            }
-        }
+        MobileRoute.Settings -> SettingsScreen(
+            deviceName = deviceName,
+            isConnected = token != null,
+            pairedComputer = pairedComputer,
+            onBack = { route = if (token != null) MobileRoute.Status else MobileRoute.Connect },
+            onManagePermissions = { route = MobileRoute.Onboarding },
+            onForgetComputer = {
+                if (isMirroring) ScreenMirrorService.stop(ctx)
+                SessionStore.forgetPairedComputer(ctx)
+                token = null
+                hostUrl = ""
+                discoveredIp = ""
+                pairedComputer = null
+                ctx.stopService(Intent(ctx, SynergiForegroundService::class.java))
+                route = MobileRoute.Connect
+            },
+            updateBanner = updateBannerContent,
+        )
     }
 }
