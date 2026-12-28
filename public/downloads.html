@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SYNERGi Shift — Phone &amp; Laptop. Breathing as One.</title>
-  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Smooth 3D continuity for screen mirroring, live 5G & battery sync, file transfers, and instant screenshot Copy & Save pop-ups." />
+  <title>SYNERGi Shift — Enter Your Connected Space</title>
+  <meta name="description" content="Download SYNERGi Shift v2.5.5 for Windows, macOS, and Android. Smooth 3D continuity with pure native design." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=DM+Sans:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -12,34 +12,32 @@
     :root {
       color-scheme: dark;
       --bg: #040B0E;
-      --bg-2: #071318;
-      --surface: rgba(11, 29, 36, 0.68);
-      --surface-strong: rgba(12, 34, 42, 0.88);
+      --panel: rgba(9, 24, 30, 0.86);
+      --panel-soft: rgba(13, 35, 43, 0.65);
       --line: rgba(156, 207, 214, 0.16);
-      --ink: #EBF8FC;
+      --ink: #ECFAFD;
       --muted: #8FAAB3;
       --teal: #2DD4BF;
       --cyan: #38BDF8;
       --mint: #79DB8D;
-      --btn-bg: #1B6871;
-      --shadow: 0 38px 96px rgba(0, 0, 0, 0.62);
-      --glare: rgba(255, 255, 255, 0.14);
+      --pri: #1B6871;
+      --pri-glow: rgba(45, 212, 191, 0.30);
+      --shadow: 0 40px 100px rgba(0, 0, 0, 0.68);
     }
     html.light {
       color-scheme: light;
       --bg: #EFFAFF;
-      --bg-2: #E2F4FB;
-      --surface: rgba(255, 255, 255, 0.78);
-      --surface-strong: rgba(255, 255, 255, 0.94);
+      --panel: rgba(255, 255, 255, 0.90);
+      --panel-soft: rgba(230, 246, 252, 0.82);
       --line: rgba(27, 104, 113, 0.16);
-      --ink: #10252C;
-      --muted: #4A646B;
+      --ink: #12272D;
+      --muted: #4C636A;
       --teal: #0F766E;
       --cyan: #0284C7;
       --mint: #006D30;
-      --btn-bg: #1B6871;
-      --shadow: 0 28px 72px rgba(27, 104, 113, 0.16);
-      --glare: rgba(255, 255, 255, 0.55);
+      --pri: #1B6871;
+      --pri-glow: rgba(27, 104, 113, 0.18);
+      --shadow: 0 32px 80px rgba(27, 104, 113, 0.16);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -50,534 +48,397 @@
       color: var(--ink);
       overflow-x: clip;
       -webkit-font-smoothing: antialiased;
-      transition: background-color 360ms ease, color 280ms ease;
+      transition: background-color 320ms ease, color 260ms ease;
     }
 
-    /* Living Breathing Ambient Heart (global subtle pulse) */
-    .heart-aura {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      overflow: hidden;
-    }
-    .aura-orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(90px);
-      will-change: transform, opacity;
-    }
-    .aura-1 {
-      width: min(760px, 110vw); height: min(760px, 110vw);
-      top: -220px; left: -120px;
-      background: radial-gradient(circle, rgba(45, 212, 191, 0.24), transparent 68%);
-      animation: breatheOne 7.5s ease-in-out infinite;
-    }
-    .aura-2 {
-      width: min(680px, 100vw); height: min(680px, 100vw);
-      bottom: -240px; right: -120px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.20), transparent 68%);
-      animation: breatheTwo 9s ease-in-out infinite;
-    }
-    .aura-3 {
-      width: min(520px, 85vw); height: min(520px, 85vw);
-      top: 40%; left: 50%; transform: translate(-50%, -50%);
-      background: radial-gradient(circle, rgba(121, 219, 141, 0.14), transparent 68%);
-      animation: breathePulse 5.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-    }
-    @keyframes breatheOne {
-      0%, 100% { transform: scale(1) translate3d(0, 0, 0); opacity: 0.72; }
-      45% { transform: scale(1.16) translate3d(24px, 18px, 0); opacity: 1; }
-    }
-    @keyframes breatheTwo {
-      0%, 100% { transform: scale(1) translate3d(0, 0, 0); opacity: 0.65; }
-      50% { transform: scale(1.18) translate3d(-28px, -22px, 0); opacity: 0.96; }
-    }
-    @keyframes breathePulse {
-      0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.45; }
-      18% { transform: translate(-50%, -50%) scale(1.10); opacity: 0.85; }
-      32% { transform: translate(-50%, -50%) scale(1.01); opacity: 0.62; }
-      48% { transform: translate(-50%, -50%) scale(1.18); opacity: 0.92; }
-    }
-    @keyframes softFloat {
-      0%, 100% { transform: translate3d(0, 0px, var(--z, 0px)); }
-      50% { transform: translate3d(0, -9px, var(--z, 0px)); }
-    }
-    @keyframes sheenSweep {
-      0% { transform: translateX(-140%) skewX(-22deg); }
-      48%, 100% { transform: translateX(240%) skewX(-22deg); }
-    }
+    /* Breathing Ambient Heart Background */
+    .heart-aura { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(95px); will-change: transform, opacity; }
+    .o1 { width: min(760px, 120vw); height: min(760px, 120vw); top: -240px; left: -160px; background: radial-gradient(circle, rgba(45, 212, 191, 0.24), transparent 68%); animation: b1 7.5s ease-in-out infinite; }
+    .o2 { width: min(680px, 110vw); height: min(680px, 110vw); bottom: -240px; right: -140px; background: radial-gradient(circle, rgba(56, 189, 248, 0.20), transparent 68%); animation: b2 9s ease-in-out infinite; }
+    .o3 { width: min(500px, 90vw); height: min(500px, 90vw); top: 45%; left: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(121, 219, 141, 0.16), transparent 68%); animation: b3 5.2s ease-in-out infinite; }
+    @keyframes b1 { 0%,100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.18) translate(28px, 18px); opacity: 1; } }
+    @keyframes b2 { 0%,100% { transform: scale(1); opacity: 0.65; } 50% { transform: scale(1.2) translate(-24px, -20px); opacity: 0.95; } }
+    @keyframes b3 { 0%,100% { transform: translate(-50%,-50%) scale(0.9); opacity: 0.45; } 22% { transform: translate(-50%,-50%) scale(1.12); opacity: 0.9; } 45% { transform: translate(-50%,-50%) scale(1.02); opacity: 0.65; } }
 
-    /* Scroll progress beam */
+    /* Top Scroll Beam */
     #scrollBeam {
-      position: fixed;
-      top: 0; left: 0; height: 3px; width: 100%;
+      position: fixed; top: 0; left: 0; height: 3px; width: 100%;
       transform-origin: left center; transform: scaleX(0);
       background: linear-gradient(90deg, #2DD4BF, #38BDF8, #79DB8D);
-      z-index: 80;
-      box-shadow: 0 0 18px rgba(45, 212, 191, 0.75);
+      z-index: 90; box-shadow: 0 0 16px rgba(45, 212, 191, 0.8);
     }
 
-    /* Sticky Glass Nav */
+    /* Sticky Nav */
     .nav-wrap {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
-      backdrop-filter: blur(24px) saturate(155%);
-      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      position: fixed; top: 0; left: 0; right: 0; z-index: 80;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
       background: color-mix(in srgb, var(--bg) 72%, transparent);
       border-bottom: 1px solid var(--line);
     }
-    .nav {
-      max-width: 1220px; margin: 0 auto;
-      padding: 12px max(16px, env(safe-area-inset-left));
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; min-width: 0; }
+    .nav { max-width: 1220px; margin: 0 auto; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
     .logo {
       width: 36px; height: 36px; border-radius: 10px;
       background: linear-gradient(135deg, #1B6871, #0066CC);
       color: #fff; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 8px 22px rgba(45, 212, 191, 0.34);
-      flex-shrink: 0;
+      box-shadow: 0 8px 20px var(--pri-glow); flex-shrink: 0;
     }
-    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -0.3px; white-space: nowrap; }
+    .brand-name { font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -0.3px; }
     .nav-right { display: flex; align-items: center; gap: 10px; }
-    .nav-links { display: flex; align-items: center; gap: 18px; margin-right: 6px; }
-    .nav-links a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; transition: color 180ms ease; }
+    .nav-links { display: flex; align-items: center; gap: 16px; margin-right: 4px; }
+    .nav-links a { font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none; }
     .nav-links a:hover { color: var(--ink); }
-    .theme-btn {
-      height: 36px; padding: 0 13px; border-radius: 999px;
-      background: var(--surface); border: 1px solid var(--line);
-      color: var(--ink); font: inherit; font-size: 12px; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-      white-space: nowrap;
-      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 180ms ease;
+    .pill-btn {
+      height: 34px; padding: 0 12px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+      font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
     }
-    .theme-btn:hover { transform: scale(1.04); border-color: var(--teal); }
-    .nav-dl {
-      height: 36px; padding: 0 14px; border-radius: 999px; text-decoration: none;
-      background: linear-gradient(135deg, var(--btn-bg), #0284C7);
-      color: #fff; font-size: 12.5px; font-weight: 600;
-      display: inline-flex; align-items: center; white-space: nowrap;
-    }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-      min-height: 46px; padding: 12px 24px; border-radius: 999px; text-decoration: none;
-      font: inherit; font-weight: 600; font-size: 14.5px; cursor: pointer;
-      border: 1px solid transparent;
-      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 180ms ease, border-color 180ms ease, box-shadow 240ms ease;
-    }
-    .btn:hover { transform: translateY(-2px) scale(1.015); }
-    .btn:active { transform: scale(0.965); }
-    .btn-pri {
-      background: linear-gradient(135deg, #1B6871, #0284C7);
-      color: #fff;
-      box-shadow: 0 14px 36px rgba(45, 212, 191, 0.30);
-    }
-    .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); backdrop-filter: blur(14px); }
-    .btn-ghost:hover { border-color: var(--teal); }
-    .btn-mint { background: linear-gradient(135deg, #006D30, #059669); color: #fff; box-shadow: 0 14px 32px rgba(0, 109, 48, 0.30); }
+    .pill-btn.pri { background: linear-gradient(135deg, #1B6871, #0284C7); color: #fff; border: none; }
 
     .grad {
-      background: linear-gradient(115deg, #2DD4BF 0%, #38BDF8 48%, #79DB8D 100%);
+      background: linear-gradient(115deg, #2DD4BF 0%, #38BDF8 50%, #79DB8D 100%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
     }
 
-    /* HERO */
-    .hero {
-      position: relative; z-index: 1;
-      min-height: 100svh;
-      padding: 104px 18px 64px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 22px; text-align: center;
+    /* =====================================================================
+       TRUE Z-AXIS ZOOM TUNNEL (Scrolling slides you INSIDE the website!)
+       ===================================================================== */
+    .tunnel-track {
+      position: relative;
+      z-index: 1;
+      height: 520vh;
     }
+    .tunnel-sticky {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+    }
+
+    /* Fixed subtle chapter HUD at bottom center */
+    .tunnel-hud {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--panel);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+    .hud-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: "DM Mono", monospace;
+      font-size: 11px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .hud-btn.active {
+      background: linear-gradient(135deg, #1B6871, #0284C7);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(45, 212, 191, 0.32);
+    }
+
+    /* Scroll hint badge */
+    .scroll-cue {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      font-family: "DM Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 5px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      transition: opacity 300ms ease;
+    }
+
+    /* Each Z-layer zooms smoothly from small (far) → crisp 1.0 (center) → huge faded (past camera!) */
+    .z-scene {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 82px 18px 78px;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+    .z-scene.is-current { pointer-events: auto; }
+
+    /* SCENE 0: HERO PORTAL */
+    .hero-copy { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 900px; }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 6px 14px; border-radius: 999px;
-      background: rgba(121, 219, 141, 0.12);
+      background: rgba(121, 219, 141, 0.14);
       border: 1px solid rgba(121, 219, 141, 0.32);
       color: var(--mint); font-family: "DM Mono", monospace; font-size: 11.5px;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: heartbeatDot 1.9s ease-in-out infinite; }
-    @keyframes heartbeatDot {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(121, 219, 141, 0.55); }
-      25% { transform: scale(1.25); box-shadow: 0 0 0 6px rgba(121, 219, 141, 0); }
-      50% { transform: scale(1.05); }
-    }
-    .hero h1 {
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+    .hero-copy h1 {
       font-family: "DM Sans", sans-serif;
-      font-size: clamp(36px, 6.8vw, 82px);
-      font-weight: 800; letter-spacing: -0.04em; line-height: 0.99;
-      margin: 0; max-width: 960px;
+      font-size: clamp(38px, 7.6vw, 88px);
+      font-weight: 800; letter-spacing: -0.045em; line-height: 0.96; margin: 0;
     }
-    .hero p {
-      margin: 0; font-size: clamp(15px, 1.7vw, 19px); line-height: 1.54;
-      color: var(--muted); max-width: 600px;
+    .hero-copy p { margin: 0; font-size: clamp(15px, 1.8vw, 20px); color: var(--muted); max-width: 560px; line-height: 1.5; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 46px; padding: 12px 26px; border-radius: 999px; text-decoration: none;
+      font: inherit; font-weight: 600; font-size: 14.5px; border: 1px solid transparent; cursor: pointer;
+      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: 100%; }
+    .btn:hover { transform: translateY(-2px) scale(1.02); }
+    .btn-pri { background: linear-gradient(135deg, #1B6871, #0284C7); color: #fff; box-shadow: 0 14px 36px var(--pri-glow); }
+    .btn-ghost { background: var(--panel); color: var(--ink); border-color: var(--line); }
+    .btn-mint { background: linear-gradient(135deg, #006D30, #059669); color: #fff; box-shadow: 0 14px 32px rgba(0, 109, 48, 0.3); }
 
-    .hero-stage {
-      width: min(1040px, 100%);
-      margin-top: 10px;
-      perspective: 1800px;
-    }
-    .hero-card3d {
-      position: relative;
-      border-radius: clamp(18px, 3vw, 28px);
-      overflow: hidden;
-      border: 1px solid rgba(156, 207, 214, 0.24);
-      box-shadow: var(--shadow), 0 0 90px rgba(45, 212, 191, 0.16);
-      transform-style: preserve-3d;
-      will-change: transform, opacity;
-      background: #061013;
-    }
-    .hero-card3d::after {
-      content: "";
-      position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,0.16) 50%, transparent 65%);
-      animation: sheenSweep 6.8s ease-in-out infinite;
-    }
-    .hero-card3d img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
+    /* Shared Scene Label Above Pure-UI App Window */
+    .scene-head { text-align: center; margin-bottom: 18px; display: flex; flex-direction: column; gap: 6px; max-width: 680px; }
+    .scene-kicker { font-family: "DM Mono", monospace; font-size: 11.5px; color: var(--teal); letter-spacing: 0.6px; }
+    .scene-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(24px, 3.6vw, 44px); line-height: 1.04; letter-spacing: -0.03em; margin: 0; }
+    .scene-head p { margin: 0; font-size: clamp(13px, 1.3vw, 15.5px); color: var(--muted); }
 
-    /* Subtle breathing status pill overlaid on hero */
-    .island-float {
-      position: absolute; bottom: 18px; left: 50%;
-      transform: translateX(-50%);
-      background: rgba(6, 16, 19, 0.86); backdrop-filter: blur(18px);
-      color: #fff; border: 1px solid rgba(255,255,255,0.20);
-      border-radius: 999px; padding: 9px 18px;
-      display: inline-flex; align-items: center; gap: 16px;
-      font-family: "DM Mono", monospace; font-size: 12px;
-      box-shadow: 0 18px 42px rgba(0,0,0,0.48);
-      white-space: nowrap;
-    }
-    .island-hole { width: 11px; height: 11px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
-
-    /* =====================================================================
-       PINNED 3D BREATHING 4-CHAPTER STAGE (Sonic Lamb-Inspired Inertia!)
-       ===================================================================== */
-    .story-track {
-      position: relative; z-index: 1;
-      height: 400vh;
-    }
-    .story-sticky {
-      position: sticky; top: 0;
-      height: 100svh;
-      display: flex; align-items: center; justify-content: center;
-      padding: 72px 20px 24px;
-    }
-    .story-inner {
-      width: min(1220px, 100%);
-      display: grid;
-      grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.36fr);
-      gap: 48px;
-      align-items: center;
-    }
-    .story-copy { display: flex; flex-direction: column; gap: 22px; }
-    .chapter-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .ch-pill {
-      padding: 7px 14px; border-radius: 999px;
-      font-family: "DM Mono", monospace; font-size: 11.5px;
-      background: var(--surface); border: 1px solid var(--line);
-      color: var(--muted); cursor: pointer;
-      transition: all 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .ch-pill.active {
-      background: linear-gradient(135deg, #1B6871, #0284C7);
-      border-color: transparent; color: #fff;
-      transform: scale(1.06);
-      box-shadow: 0 10px 28px rgba(45, 212, 191, 0.32);
-    }
-    .progress-dots { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
-    .p-track { width: 100%; max-width: 240px; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
-    .p-fill { height: 100%; width: 25%; border-radius: 999px; background: linear-gradient(90deg, #2DD4BF, #38BDF8, #79DB8D); transform-origin: left; will-change: transform; }
-
-    .chapter-text { position: relative; min-height: 196px; }
-    .ch-panel {
-      position: absolute; inset: 0;
-      opacity: 0;
-      transform: translate3d(0, 32px, 0) scale(0.98);
-      pointer-events: none;
-      transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
-      display: flex; flex-direction: column; gap: 12px;
-    }
-    .ch-panel.active { opacity: 1; transform: translate3d(0, 0, 0) scale(1); pointer-events: auto; }
-    .ch-panel h2 {
-      font-family: "DM Sans", sans-serif;
-      font-size: clamp(28px, 3.8vw, 48px);
-      line-height: 1.03; letter-spacing: -0.035em; margin: 0;
-    }
-    .ch-panel p { margin: 0; font-size: clamp(14.5px, 1.3vw, 16.5px); line-height: 1.56; color: var(--muted); }
-    .ch-stat { display: inline-flex; align-items: center; gap: 8px; font-family: "DM Mono", monospace; font-size: 12px; color: var(--teal); margin-top: 4px; }
-
-    /* Real 3D Perspective Stage + Cursor Spotlight + Floating Depth Badges */
-    .stage-3d-wrap {
-      position: relative;
-      perspective: 1600px;
-      padding: 18px 0;
-    }
-    .story-stage {
-      position: relative;
-      aspect-ratio: 16 / 10;
-      border-radius: 26px;
-      transform-style: preserve-3d;
-      will-change: transform;
-    }
-    .stage-card-shell {
-      position: relative;
-      width: 100%; height: 100%;
-      border-radius: 26px;
-      overflow: hidden;
+    /* Crisp Pure-HTML App Window Mockup (NO screenshots, NO Mac menu bar/dock!) */
+    .app-win {
+      width: min(940px, 100%);
+      border-radius: 22px;
+      background: var(--panel);
+      backdrop-filter: blur(28px) saturate(155%);
+      -webkit-backdrop-filter: blur(28px) saturate(155%);
       border: 1px solid rgba(156, 207, 214, 0.28);
-      background: #061013;
-      box-shadow: var(--shadow), 0 0 110px rgba(45, 212, 191, 0.16);
-      animation: breatheStage 6.5s ease-in-out infinite;
-    }
-    @keyframes breatheStage {
-      0%, 100% { box-shadow: 0 38px 96px rgba(0,0,0,0.58), 0 0 54px rgba(45, 212, 191, 0.12); }
-      50% { box-shadow: 0 46px 110px rgba(0,0,0,0.64), 0 0 98px rgba(45, 212, 191, 0.28); }
-    }
-    .stage-glare {
-      position: absolute; inset: 0; pointer-events: none; z-index: 6;
-      background: radial-gradient(circle 280px at var(--mx, 50%) var(--my, 35%), var(--glare), transparent 65%);
-      opacity: 0.72;
-      transition: opacity 250ms ease;
-    }
-    .stage-slide {
-      position: absolute; inset: 0;
-      opacity: 0;
-      transform: scale(1.10) translateZ(-20px);
-      transition: opacity 640ms cubic-bezier(0.22, 1, 0.36, 1), transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: opacity, transform;
-    }
-    .stage-slide.active { opacity: 1; transform: scale(1) translateZ(0); }
-    .stage-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    /* Crop out top macOS bar & bottom dock on real Home screenshot so it looks crisp! */
-    .stage-slide img.crop-app { object-position: center 44%; transform: scale(1.06); }
-
-    /* Floating 3D Depth Satellite Chips (true translateZ pop!) */
-    .sat-layer {
-      position: absolute; inset: 0;
-      pointer-events: none;
-      transform-style: preserve-3d;
-      z-index: 10;
-    }
-    .sat-chip {
-      position: absolute;
-      padding: 9px 14px;
-      border-radius: 14px;
-      background: var(--surface-strong);
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
-      border: 1px solid rgba(156, 207, 214, 0.30);
-      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.40);
-      color: var(--ink);
-      font-family: "DM Mono", monospace;
-      font-size: 11.5px;
-      display: inline-flex; align-items: center; gap: 8px;
-      opacity: 0;
-      --z: 56px;
-      transform: translate3d(0, 24px, var(--z)) scale(0.86);
-      transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .sat-chip.show {
-      opacity: 1;
-      transform: translate3d(0, 0, var(--z)) scale(1);
-      animation: softFloat 5.2s ease-in-out infinite;
-    }
-    .sat-chip.tl { top: -16px; left: 22px; --z: 60px; }
-    .sat-chip.br { bottom: -16px; right: 22px; --z: 70px; animation-delay: -1.8s; }
-    .sat-chip .s-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); }
-    .sat-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
-    .sat-bars span { width: 3px; border-radius: 1px; background: var(--mint); }
-
-    /* Animated Demo Slide 4: Top-Right Pop-up */
-    .popup-demo-bg {
-      width: 100%; height: 100%;
-      background:
-        radial-gradient(ellipse 80% 60% at 20% 25%, rgba(45, 212, 191, 0.38), transparent 62%),
-        radial-gradient(ellipse 70% 55% at 85% 80%, rgba(56, 189, 248, 0.34), transparent 60%),
-        #07151A;
-      position: relative;
-    }
-    .mock-popup {
-      position: absolute; top: 22px; right: 22px;
-      width: min(296px, calc(100% - 44px));
-      border-radius: 18px;
-      background: rgba(11, 29, 34, 0.92); backdrop-filter: blur(22px);
-      border: 1px solid rgba(156, 207, 214, 0.28);
-      box-shadow: 0 28px 64px rgba(0,0,0,0.55);
+      box-shadow: var(--shadow), 0 0 80px var(--pri-glow);
       overflow: hidden;
-      transform: translate3d(24px, -24px, 40px) scale(0.92);
-      transition: transform 720ms cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .stage-slide.active .mock-popup { transform: translate3d(0, 0, 40px) scale(1); }
-    .mp-head { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #97AFB7; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .mp-badge { background: rgba(121, 219, 141, 0.16); color: #79DB8D; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
-    .mp-thumb { margin: 10px; height: 110px; border-radius: 11px; background: linear-gradient(135deg, #0D474D, #0284C7, #79DB8D); display: flex; align-items: center; justify-content: center; font-family: "DM Sans", sans-serif; font-weight: 700; color: #fff; font-size: 14px; }
-    .mp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 12px; }
-    .mp-btn { text-align: center; padding: 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: #1B6871; color: #fff; }
-    .mp-btn.alt { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); }
-    .popup-caption { font-family: "DM Sans", sans-serif; font-size: clamp(16px, 1.8vw, 22px); color: rgba(255,255,255,0.82); max-width: 260px; position: absolute; left: 26px; bottom: 26px; line-height: 1.3; }
-
-    /* Regular Sections + Reversible Scroll Reveals */
-    .section { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; padding: 84px 20px; }
-    .section-head { text-align: center; display: flex; flex-direction: column; gap: 10px; margin-bottom: 42px; }
-    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(28px, 4.2vw, 50px); letter-spacing: -0.035em; margin: 0; line-height: 1.05; }
-    .section-head p { margin: 0; color: var(--muted); font-size: clamp(14.5px, 1.4vw, 16.5px); max-width: 580px; align-self: center; }
-
-    .reveal {
-      opacity: 0;
-      transform: translate3d(0, 38px, 0) scale(0.96);
-      transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: opacity, transform;
-    }
-    .reveal.in { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-
-    /* 3D Sample Pages Showcase (Desktop + Mobile Trio!) */
-    .samples-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 22px;
-      perspective: 1400px;
+      grid-template-columns: 168px 1fr;
+      min-height: 360px;
     }
-    .sample-card {
-      background: var(--surface);
-      backdrop-filter: blur(22px);
-      border: 1px solid var(--line);
-      border-radius: 26px;
-      padding: 20px;
-      box-shadow: var(--shadow);
-      display: flex; flex-direction: column; gap: 14px;
-      transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease;
+    .aw-side {
+      border-right: 1px solid var(--line);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      background: color-mix(in srgb, var(--bg) 55%, transparent);
     }
-    .sample-card:hover { transform: translateY(-8px) rotateX(2deg); border-color: var(--teal); }
-    .sample-label { font-family: "DM Mono", monospace; font-size: 11px; color: var(--teal); }
-    .sample-card h3 { font-family: "DM Sans", sans-serif; font-size: 19px; margin: 0; }
-    .sample-card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.48; }
+    .aw-brand { display: flex; align-items: center; gap: 8px; font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 12.5px; }
+    .aw-brand-dot { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #1B6871, #0066CC); display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; }
+    .aw-nav { display: flex; flex-direction: column; gap: 4px; }
+    .aw-item { padding: 7px 10px; border-radius: 8px; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+    .aw-item.on { background: #1B6871; color: #fff; font-weight: 600; box-shadow: 0 6px 14px rgba(27,104,113,0.3); }
+    .aw-foot { border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 10.5px; display: flex; align-items: center; gap: 7px; background: var(--panel-soft); }
+    .aw-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .aw-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .aw-title { font-family: "DM Sans", sans-serif; font-size: 19px; font-weight: 700; }
+    .aw-chip { padding: 4px 10px; border-radius: 999px; font-family: "DM Mono", monospace; font-size: 10.5px; background: rgba(121, 219, 141, 0.16); color: var(--mint); display: inline-flex; align-items: center; gap: 6px; }
+    .aw-chip.neu { background: var(--panel-soft); color: var(--ink); border: 1px solid var(--line); }
 
-    /* Pure-CSS 3D Mini Mobile Screens inside Sample Cards */
-    .mini-phone-stage {
-      height: 220px; border-radius: 18px;
-      background: radial-gradient(circle at 50% 35%, rgba(45, 212, 191, 0.24), transparent 68%), #071419;
-      display: flex; align-items: center; justify-content: center; gap: 14px;
-      overflow: hidden; position: relative; padding: 14px;
+    /* Pure-UI Connect Phone Centerpiece */
+    .connect-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; flex: 1; }
+    .connect-hero-card {
+      border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+      background: var(--panel-soft);
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
     }
-    .m-phone {
-      width: 92px; height: 184px; border-radius: 20px;
-      background: linear-gradient(180deg, #354751, #111A20);
+    .pure-phone {
+      width: 96px; height: 196px; border-radius: 22px;
+      background: linear-gradient(180deg, #3A4C56, #111A20);
       padding: 3px;
-      box-shadow: 0 20px 36px rgba(0,0,0,0.48);
-      animation: softFloat 5.6s ease-in-out infinite;
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.45);
+      position: relative;
     }
-    .m-phone.tilt-l { transform: rotate(-7deg) translateY(8px); animation-delay: -1.4s; }
-    .m-phone.tilt-r { transform: rotate(7deg) translateY(8px); animation-delay: -2.8s; }
-    .m-screen {
-      width: 100%; height: 100%; border-radius: 17px;
-      padding: 9px 7px; display: flex; flex-direction: column; justify-content: space-between;
-      background: linear-gradient(160deg, #09262C, #061318);
-      color: #fff; font-size: 7.5px; position: relative; overflow: hidden;
+    .pure-screen {
+      width: 100%; height: 100%; border-radius: 19px;
+      background:
+        radial-gradient(ellipse 95% 60% at 20% 18%, rgba(121,219,141,0.82), transparent 60%),
+        radial-gradient(ellipse 85% 60% at 85% 76%, rgba(56,189,248,0.82), transparent 60%),
+        linear-gradient(168deg, #061D22, #0A2E36 52%, #071921);
+      padding: 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; color: #fff;
     }
-    .m-screen.light-s { background: linear-gradient(160deg, #F1FBFF, #DEF1F8); color: #1F363D; }
-    .m-notch { width: 28px; height: 7px; border-radius: 99px; background: #000; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 4.5px; color: #79DB8D; }
-    .m-pill-bar { width: 46%; height: 3px; border-radius: 99px; background: currentColor; opacity: 0.4; margin: 0 auto; }
-    .m-card-row { border-radius: 7px; background: rgba(255,255,255,0.10); padding: 5px; display: flex; flex-direction: column; gap: 3px; }
-    .m-screen.light-s .m-card-row { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    .m-line { height: 4px; border-radius: 99px; background: currentColor; opacity: 0.25; }
-    .m-line.teal { background: #2DD4BF; opacity: 0.85; width: 65%; }
-    .m-qr { width: 46px; height: 46px; border-radius: 7px; background: #fff; margin: auto; padding: 5px; display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; }
-    .m-qr span { background: #1B6871; border-radius: 1px; }
-    .m-qr span.w { background: transparent; }
+    .p-cam { width: 5px; height: 5px; border-radius: 50%; background: #000; }
+    .p-clock { font-family: "DM Sans", sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -1px; margin-top: -16px; }
+    .p-dock { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .p-dock span { height: 13px; border-radius: 4px; background: rgba(255,255,255,0.28); }
+    .connect-side { display: flex; flex-direction: column; gap: 10px; }
+    .mini-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel-soft); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mini-grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .q-tile { border: 1px solid var(--line); border-radius: 11px; padding: 12px 10px; background: var(--panel-soft); font-size: 12px; font-weight: 600; text-align: left; }
+    .bars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 11px; }
+    .bars i { display: block; width: 2.5px; border-radius: 1px; background: var(--mint); }
+    .bat { display: inline-flex; align-items: center; gap: 4px; }
+    .bat-b { width: 20px; height: 10px; border-radius: 3px; border: 1px solid currentColor; padding: 1px; display: flex; }
+    .bat-b span { width: 90%; height: 100%; border-radius: 1px; background: var(--mint); display: block; }
 
-    /* Sample Desktop Light Preview Card */
-    .mini-desk-light {
-      height: 220px; border-radius: 18px;
-      background: linear-gradient(145deg, #F1FBFF, #D8EFF7);
-      border: 1px solid rgba(27, 104, 113, 0.16);
-      padding: 14px; display: grid; grid-template-columns: 58px 1fr; gap: 10px;
-      box-shadow: inset 0 1px 0 #fff;
+    /* Pure-UI Mirror Studio */
+    .mirror-grid { display: grid; grid-template-columns: 1fr auto 220px; gap: 16px; align-items: center; flex: 1; }
+    .mirror-phone-wrap { display: flex; justify-content: center; }
+    .mirror-phone { width: 128px; height: 256px; border-radius: 26px; background: linear-gradient(180deg, #3A4C56, #111A20); padding: 4px; box-shadow: 0 26px 56px rgba(0,0,0,0.52); }
+    .mirror-screen {
+      width: 100%; height: 100%; border-radius: 22px; padding: 10px;
+      background:
+        radial-gradient(ellipse 90% 55% at 30% 20%, rgba(45,212,191,0.55), transparent 62%),
+        radial-gradient(ellipse 80% 55% at 75% 80%, rgba(56,189,248,0.50), transparent 60%),
+        #071A20;
+      display: flex; flex-direction: column; justify-content: space-between;
     }
-    .md-side { background: rgba(255,255,255,0.72); border-radius: 10px; padding: 8px 6px; display: flex; flex-direction: column; gap: 6px; }
-    .md-pill { height: 9px; border-radius: 4px; background: rgba(27, 104, 113, 0.14); }
-    .md-pill.on { background: #1B6871; }
-    .md-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .md-box { background: #fff; border-radius: 10px; border: 1px solid rgba(27, 104, 113, 0.10); padding: 10px; display: flex; flex-direction: column; justify-content: space-between; }
-    .md-wave { height: 84px; border-radius: 8px; background: linear-gradient(135deg, #0D474D, #2DD4BF, #38BDF8); }
+    .ms-card { border-radius: 10px; background: rgba(255,255,255,0.14); backdrop-filter: blur(8px); padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .ms-line { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.55); width: 70%; }
+    .ms-line.s { width: 45%; background: rgba(255,255,255,0.32); }
+    .mirror-dock { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-soft); padding: 8px 6px; display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--muted); }
+    .mirror-controls { display: flex; flex-direction: column; gap: 10px; }
+    .ctrl-box { border: 1px solid var(--line); border-radius: 13px; padding: 11px; background: var(--panel-soft); display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; }
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: color-mix(in srgb, var(--bg) 55%, transparent); padding: 3px; border-radius: 999px; font-size: 10.5px; text-align: center; }
+    .seg.four { grid-template-columns: repeat(4, 1fr); }
+    .seg span { padding: 4px 0; border-radius: 999px; color: var(--muted); }
+    .seg span.on { background: #1B6871; color: #fff; font-weight: 600; }
 
-    /* Download Cards */
-    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 22px; }
-    .card {
-      background: var(--surface);
-      backdrop-filter: blur(24px) saturate(150%);
-      -webkit-backdrop-filter: blur(24px) saturate(150%);
+    /* Pure-UI Files Manager */
+    .files-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; flex: 1; }
+    .f-tile {
+      border: 1px solid var(--line); border-radius: 14px; background: var(--panel-soft);
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .f-thumb {
+      height: 82px; border-radius: 10px;
+      background: linear-gradient(135deg, #0D474D, #0284C7);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-family: "DM Mono", monospace; font-size: 11px;
+    }
+    .f-thumb.t2 { background: linear-gradient(135deg, #164E63, #2DD4BF); }
+    .f-thumb.t3 { background: linear-gradient(135deg, #1E3A8A, #38BDF8); }
+    .f-thumb.t4 { background: linear-gradient(135deg, #065F46, #79DB8D); }
+    .f-name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .f-meta { font-family: "DM Mono", monospace; font-size: 10px; color: var(--muted); }
+    .storage-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; width: 160px; }
+    .storage-bar span { display: block; width: 32%; height: 100%; background: linear-gradient(90deg, #2DD4BF, #38BDF8); }
+
+    /* Pure-UI Top-Right Screenshot Pop-up Scene */
+    .capture-stage {
+      width: min(860px, 100%);
+      height: 360px;
+      border-radius: 24px;
       border: 1px solid var(--line);
-      border-radius: 26px; padding: 28px;
-      display: flex; flex-direction: column; gap: 16px;
+      background:
+        radial-gradient(ellipse 75% 55% at 22% 30%, rgba(45,212,191,0.22), transparent 62%),
+        radial-gradient(ellipse 70% 55% at 85% 75%, rgba(56,189,248,0.20), transparent 60%),
+        var(--panel-soft);
+      backdrop-filter: blur(22px);
+      position: relative;
+      overflow: hidden;
       box-shadow: var(--shadow);
+      padding: 28px;
+      display: flex; align-items: flex-end;
+    }
+    .cap-popup {
+      position: absolute; top: 24px; right: 24px;
+      width: min(310px, calc(100% - 48px));
+      border-radius: 18px;
+      background: var(--panel);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(156, 207, 214, 0.30);
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.48);
+      overflow: hidden;
+    }
+    .cp-head { padding: 10px 13px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .cp-tag { padding: 2px 8px; border-radius: 999px; background: rgba(121,219,141,0.18); color: var(--mint); font-weight: 600; }
+    .cp-img { margin: 10px; height: 118px; border-radius: 12px; background: linear-gradient(135deg, #0D474D, #0284C7 55%, #79DB8D); display: flex; align-items: center; justify-content: center; color: #fff; font-family: "DM Sans", sans-serif; font-weight: 700; font-size: 15px; }
+    .cp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 12px; }
+    .cp-b { text-align: center; padding: 9px; border-radius: 10px; font-size: 12.5px; font-weight: 600; background: #1B6871; color: #fff; }
+    .cp-b.alt { background: var(--panel-soft); color: var(--ink); border: 1px solid var(--line); }
+    .cap-note { max-width: 320px; font-family: "DM Sans", sans-serif; font-size: clamp(18px, 2.2vw, 24px); line-height: 1.25; }
+
+    /* Downloads Section */
+    .section { position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; padding: 96px 18px 80px; }
+    .section-head { text-align: center; margin-bottom: 42px; display: flex; flex-direction: column; gap: 10px; }
+    .section-head h2 { font-family: "DM Sans", sans-serif; font-size: clamp(30px, 4.4vw, 52px); letter-spacing: -0.035em; margin: 0; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 16px; }
+    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; }
+    .card {
+      background: var(--panel); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--line); border-radius: 26px; padding: 28px;
+      display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow);
       transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease;
     }
     .card:hover { transform: translateY(-6px); border-color: var(--teal); }
     .card.rec { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), var(--shadow); }
     .card-top { display: flex; align-items: center; justify-content: space-between; }
     .os-icon { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
-    .os-icon.win { background: rgba(0, 120, 212, 0.16); color: #60B8FF; border: 1px solid rgba(96, 184, 255, 0.28); }
+    .os-icon.win { background: rgba(0,120,212,0.16); color: #60B8FF; border: 1px solid rgba(96,184,255,0.28); }
     html.light .os-icon.win { color: #0078D4; }
     .os-icon.mac { background: #101A20; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.18); }
-    .os-icon.and { background: rgba(61, 220, 132, 0.16); color: #3DDC84; border: 1px solid rgba(61, 220, 132, 0.30); }
+    .os-icon.and { background: rgba(61,220,132,0.16); color: #3DDC84; border: 1px solid rgba(61,220,132,0.30); }
     html.light .os-icon.and { color: #0B7A3B; }
-    .rec-tag { font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: rgba(121, 219, 141, 0.18); color: var(--mint); display: none; }
-    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 23px; letter-spacing: -0.4px; }
+    .rec-tag { font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: rgba(121,219,141,0.18); color: var(--mint); display: none; }
+    .card h3 { font-family: "DM Sans", sans-serif; margin: 0 0 2px; font-size: 23px; }
     .mono { font-family: "DM Mono", monospace; font-size: 11.5px; color: var(--muted); }
     .checklist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--muted); }
-    .checklist li { display: flex; gap: 9px; }
-    .checklist li::before { content: "✓"; color: var(--mint); font-weight: 700; flex-shrink: 0; }
-    .card-btns { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding-top: 8px; }
+    .checklist li { display: flex; gap: 8px; }
+    .checklist li::before { content: "✓"; color: var(--mint); font-weight: 700; }
+    .card-btns { display: flex; flex-direction: column; gap: 9px; margin-top: auto; padding-top: 6px; }
     .card-btns .btn { width: 100%; }
 
-    footer {
-      position: relative; z-index: 1;
-      border-top: 1px solid var(--line);
-      padding: 32px 20px max(40px, env(safe-area-inset-bottom));
-      text-align: center; font-size: 13px; color: var(--muted);
-    }
+    footer { position: relative; z-index: 2; border-top: 1px solid var(--line); padding: 28px 18px max(38px, env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--muted); }
     footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
 
-    /* Mobile-First Polish */
-    @media (max-width: 900px) {
+    /* Responsive Mobile Layout */
+    @media (max-width: 820px) {
       .nav-links { display: none; }
-      .story-track { height: 340vh; }
-      .story-sticky { padding: 70px 16px 18px; }
-      .story-inner { grid-template-columns: 1fr; gap: 18px; }
-      .chapter-text { min-height: 126px; }
-      .chapter-tabs { gap: 6px; }
-      .ch-pill { padding: 6px 11px; font-size: 11px; }
-      .sat-chip.tl { top: -10px; left: 8px; font-size: 10px; padding: 6px 10px; }
-      .sat-chip.br { bottom: -10px; right: 8px; font-size: 10px; padding: 6px 10px; }
-      .popup-caption { display: none; }
-      .mock-popup { top: 14px; right: 14px; width: calc(100% - 28px); }
-      .island-float { font-size: 11px; padding: 7px 14px; bottom: 12px; }
-      .section { padding: 60px 16px; }
+      .app-win { grid-template-columns: 1fr; min-height: 0; }
+      .aw-side { display: none; }
+      .connect-grid { grid-template-columns: 1fr; }
+      .mirror-grid { grid-template-columns: 1fr auto; }
+      .mirror-controls { display: none; }
+      .files-grid { grid-template-columns: repeat(2, 1fr); }
+      .cap-note { display: none; }
+      .capture-stage { height: 280px; }
+      .cap-popup { top: 18px; right: 18px; left: 18px; width: auto; }
+      .pure-phone { width: 78px; height: 158px; }
+      .p-clock { font-size: 18px; margin-top: -10px; }
     }
     @media (max-width: 480px) {
-      .nav-dl { display: none; }
-      .hero { padding-top: 90px; }
-      .hero-cta .btn { width: 100%; }
-      .story-stage { aspect-ratio: 4 / 3; }
-      .m-phone { width: 78px; height: 156px; }
-      .m-phone.tilt-l, .m-phone.tilt-r { display: block; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .aura-orb, .dot, .sat-chip.show, .m-phone, .stage-card-shell, .hero-card3d::after { animation: none !important; }
+      .pill-btn.pri { display: none; }
+      .scroll-cue { top: 68px; }
+      .btn { width: 100%; }
+      .hero-copy { gap: 14px; }
+      .aw-body { padding: 14px; gap: 12px; }
+      .scene-head { margin-bottom: 12px; }
     }
   </style>
 </head>
 <body>
   <div id="scrollBeam" aria-hidden="true"></div>
   <div class="heart-aura" aria-hidden="true">
-    <div class="aura-orb aura-1"></div>
-    <div class="aura-orb aura-2"></div>
-    <div class="aura-orb aura-3"></div>
+    <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
   </div>
 
   <div class="nav-wrap">
@@ -593,212 +454,252 @@
       </a>
       <div class="nav-right">
         <div class="nav-links">
-          <a href="#experience">Experience</a>
-          <a href="#samples">Samples</a>
+          <a href="#tunnel">Experience</a>
           <a href="#downloads">Download</a>
           <a href="https://github.com/Adithya11223/synergi-shift/releases" target="_blank" rel="noreferrer">Releases</a>
         </div>
-        <button id="themeToggle" class="theme-btn" type="button" aria-label="Switch theme">
-          <span id="themeIcon">☀</span><span id="themeLabel">Light</span>
-        </button>
-        <a class="nav-dl" href="#downloads">Get App</a>
+        <button id="themeToggle" class="pill-btn" type="button"><span id="themeIcon">☀</span><span id="themeLabel">Light</span></button>
+        <a class="pill-btn pri" href="#downloads">Get App</a>
       </div>
     </nav>
   </div>
 
-  <!-- HERO -->
-  <section class="hero" id="top">
-    <span class="eyebrow"><span class="dot"></span>v2.5.5 • Windows, macOS &amp; Android</span>
-    <h1>Your Phone &amp; Laptop.<br /><span class="grad">Breathing as One.</span></h1>
-    <p>Smooth 3D continuity with live 5G &amp; battery sync, ultra-fluid screen mirroring, effortless file sharing, and instant top-right screenshot pop-ups.</p>
-    <div class="hero-cta">
-      <a id="primaryCta" class="btn btn-pri" href="#downloads">Download SYNERGi Shift</a>
-      <a class="btn btn-ghost" href="#experience">Feel It In 3D ↓</a>
-    </div>
-    <div class="hero-stage">
-      <div class="hero-card3d" id="heroCard">
-        <img src="./showcase/hero-sync.jpg" alt="SYNERGi Shift linking laptop and Android smartphone" />
-        <div class="island-float" id="heroIsland">
-          <span style="color:#79DB8D;">↑ 88%</span>
-          <span class="island-hole"></span>
-          <span>124 MB/s</span>
+  <!-- Z-AXIS ZOOM TUNNEL: Scroll down to zoom INTO the app, up to zoom OUT -->
+  <section class="tunnel-track" id="tunnel">
+    <div class="tunnel-sticky">
+      <div class="scroll-cue" id="scrollCue">Scroll to zoom inside ↓</div>
+
+      <!-- SCENE 0: HERO -->
+      <div class="z-scene is-current" data-scene="0">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="dot"></span>v2.5.5 • Windows, macOS &amp; Android</span>
+          <h1>Your Phone &amp; Laptop.<br /><span class="grad">Step Inside.</span></h1>
+          <p>Glide smoothly through every part of SYNERGi Shift — pure native UI, live 5G &amp; battery sync, effortless screen mirror, and instant screenshot Copy &amp; Save.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%;">
+            <a id="primaryCta" class="btn btn-pri" href="#downloads">Download SYNERGi Shift</a>
+            <button type="button" class="btn btn-ghost" onclick="jumpScene(1)">Zoom In ↓</button>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- PINNED 3D BREATHING 4-CHAPTER STORY -->
-  <section class="story-track" id="experience">
-    <div class="story-sticky">
-      <div class="story-inner">
-        <div class="story-copy">
-          <div class="chapter-tabs" role="tablist" aria-label="Experience chapters">
-            <button type="button" class="ch-pill active" data-ch="0">01 Connect</button>
-            <button type="button" class="ch-pill" data-ch="1">02 Mirror</button>
-            <button type="button" class="ch-pill" data-ch="2">03 Files</button>
-            <button type="button" class="ch-pill" data-ch="3">04 Capture</button>
-          </div>
-          <div class="progress-dots" aria-hidden="true">
-            <div class="p-track"><div class="p-fill" id="storyProgressFill"></div></div>
-          </div>
-
-          <div class="chapter-text">
-            <div class="ch-panel active" data-panel="0">
-              <h2>Knows your phone.<br /><span class="grad">At a glance.</span></h2>
-              <p>A calm, traditional desktop experience in Light &amp; Dark mode with live 5G/4G signal bars, filled battery capsule, and your real About Phone name.</p>
-              <span class="ch-stat">● Auto-reconnect • Zero technical clutter</span>
-            </div>
-            <div class="ch-panel" data-panel="1">
-              <h2>Silk-smooth<br /><span class="grad">Screen Mirror.</span></h2>
-              <p>Choose SD, HD, or FHD with up to 120 FPS smoothness, switch audio between Laptop and Phone, pop out a floating window, and reply to chats live.</p>
-              <span class="ch-stat">● Touch control • Live sound routing</span>
-            </div>
-            <div class="ch-panel" data-panel="2">
-              <h2>Every file.<br /><span class="grad">Floating close.</span></h2>
-              <p>Preview photos &amp; videos instantly, select multiple items at once, and drag files effortlessly between phone and laptop with no cloud limits.</p>
-              <span class="ch-stat">● Direct speed • Multi-select batch save</span>
-            </div>
-            <div class="ch-panel" data-panel="3">
-              <h2>Snap on phone.<br /><span class="grad">Paste instantly.</span></h2>
-              <p>Take a screenshot or download an image on Android and a sleek card glides in at the top right of your laptop with one-click Copy and Save.</p>
-              <span class="ch-stat">● Instant Copy &amp; Save pop-up</span>
-            </div>
-          </div>
+      <!-- SCENE 1: 01 CONNECT (Pure HTML/CSS UI Replica — ZERO screenshots!) -->
+      <div class="z-scene" data-scene="1">
+        <div class="scene-head">
+          <span class="scene-kicker">01 • CONNECT</span>
+          <h2>Knows your phone. <span class="grad">At a glance.</span></h2>
+          <p>Traditional Light &amp; Dark desktop interface with your real About Phone name, live 5G bars, and filled battery capsule.</p>
         </div>
-
-        <div class="stage-3d-wrap" id="stageWrap">
-          <div class="story-stage" id="storyStage">
-            <div class="stage-card-shell">
-              <div class="stage-glare" id="stageGlare"></div>
-
-              <div class="stage-slide active" data-slide="0">
-                <img class="crop-app" src="./showcase/home-dark.jpg" alt="SYNERGi Shift Dark Mode Home Screen" />
+        <div class="app-win">
+          <div class="aw-side">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="aw-brand"><span class="aw-brand-dot">⇄</span>SYNERGi Shift</div>
+              <div class="aw-nav">
+                <div class="aw-item on">Home</div>
+                <div class="aw-item">Phone Files</div>
+                <div class="aw-item">Gallery</div>
+                <div class="aw-item">Screen Mirror</div>
+                <div class="aw-item">Clipboard</div>
+                <div class="aw-item">Notes</div>
               </div>
-              <div class="stage-slide" data-slide="1">
-                <img src="./showcase/mirror-stage.jpg" alt="SYNERGi Shift Screen Mirror showcase" loading="lazy" decoding="async" />
+            </div>
+            <div class="aw-foot"><span class="dot"></span><div><strong>iQOO 13</strong><div style="color:var(--muted);font-size:9.5px;">Connected • 90%</div></div></div>
+          </div>
+          <div class="aw-body">
+            <div class="aw-top">
+              <div class="aw-title">Home</div>
+              <div style="display:flex;gap:6px;">
+                <span class="aw-chip"><span class="dot"></span>Connected</span>
+                <span class="aw-chip neu">
+                  <span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8.5px"></i><i style="height:11px"></i></span>
+                  5G
+                </span>
+                <span class="aw-chip neu">
+                  <span class="bat"><span class="bat-b"><span></span></span>90%</span>
+                </span>
               </div>
-              <div class="stage-slide" data-slide="2">
-                <img src="./showcase/files-glow.jpg" alt="SYNERGi Shift floating file showcase" loading="lazy" decoding="async" />
-              </div>
-              <div class="stage-slide" data-slide="3">
-                <div class="popup-demo-bg">
-                  <div class="mock-popup">
-                    <div class="mp-head">
-                      <span class="mp-badge">New Screenshot</span>
-                      <span>iQOO 13</span>
-                    </div>
-                    <div class="mp-thumb">Screenshot_2026.jpg</div>
-                    <div class="mp-actions">
-                      <div class="mp-btn">Copy</div>
-                      <div class="mp-btn alt">Save</div>
-                    </div>
+            </div>
+            <div class="connect-grid">
+              <div class="connect-hero-card">
+                <div class="pure-phone">
+                  <div class="pure-screen">
+                    <div class="p-cam"></div>
+                    <div class="p-clock">03:20</div>
+                    <div class="p-dock"><span></span><span></span><span></span><span></span></div>
                   </div>
-                  <div class="popup-caption">Appears smoothly at the top right — ready to paste.</div>
+                </div>
+                <div style="text-align:center;">
+                  <div style="font-family:'DM Sans',sans-serif;font-weight:700;font-size:15px;">iQOO 13</div>
+                  <div style="font-size:11px;color:var(--muted);">90% battery</div>
+                </div>
+              </div>
+              <div class="connect-side">
+                <div class="mini-row">
+                  <div>
+                    <div style="font-weight:700;font-size:13px;">iQOO 13</div>
+                    <div style="font-size:11px;color:var(--muted);">5G • 90%</div>
+                  </div>
+                  <span class="aw-chip" style="background:#1B6871;color:#fff;">Open Mirror</span>
+                </div>
+                <div class="mini-grid-4">
+                  <div class="q-tile">Phone Files</div>
+                  <div class="q-tile">Gallery</div>
+                  <div class="q-tile">Clipboard</div>
+                  <div class="q-tile">Notes</div>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <!-- True 3D floating depth pills synced to each chapter -->
-            <div class="sat-layer">
-              <div class="sat-chip tl show" data-sat="0">
-                <span class="sat-bars"><span style="height:4px"></span><span style="height:6.5px"></span><span style="height:9px"></span><span style="height:12px"></span></span>
-                <span>5G • Connected</span>
+      <!-- SCENE 2: 02 MIRROR (Pure HTML/CSS UI Replica) -->
+      <div class="z-scene" data-scene="2">
+        <div class="scene-head">
+          <span class="scene-kicker">02 • MIRROR</span>
+          <h2>Silk-smooth <span class="grad">Screen Mirror.</span></h2>
+          <p>Switch SD, HD, or FHD quality, up to 120 FPS smoothness, audio output, and auto-rotating floating window.</p>
+        </div>
+        <div class="app-win">
+          <div class="aw-side">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="aw-brand"><span class="aw-brand-dot">⇄</span>SYNERGi Shift</div>
+              <div class="aw-nav">
+                <div class="aw-item">Home</div>
+                <div class="aw-item">Phone Files</div>
+                <div class="aw-item">Gallery</div>
+                <div class="aw-item on">Screen Mirror</div>
+                <div class="aw-item">Clipboard</div>
+                <div class="aw-item">Notes</div>
               </div>
-              <div class="sat-chip br show" data-sat="0">
-                <span class="s-dot"></span><span>90% Battery</span>
+            </div>
+            <div class="aw-foot"><span class="dot"></span><div><strong>iQOO 13</strong><div style="color:var(--muted);font-size:9.5px;">Mirroring live</div></div></div>
+          </div>
+          <div class="aw-body">
+            <div class="aw-top">
+              <div class="aw-title">Screen Mirror</div>
+              <span class="aw-chip"><span class="dot"></span>HD • 120 FPS</span>
+            </div>
+            <div class="mirror-grid">
+              <div class="mirror-phone-wrap">
+                <div class="mirror-phone">
+                  <div class="mirror-screen">
+                    <div style="display:flex;justify-content:space-between;font-size:8px;color:#fff/80;"><span>03:20</span><span>5G • 90%</span></div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      <div class="ms-card"><div class="ms-line"></div><div class="ms-line s"></div></div>
+                      <div class="ms-card"><div class="ms-line"></div><div class="ms-line s"></div></div>
+                    </div>
+                    <div style="width:38%;height:3px;border-radius:99px;background:rgba(255,255,255,0.65);margin:0 auto;"></div>
+                  </div>
+                </div>
               </div>
-
-              <div class="sat-chip tl" data-sat="1"><span>FHD • 120 FPS</span></div>
-              <div class="sat-chip br" data-sat="1"><span class="s-dot"></span><span>Audio on Laptop</span></div>
-
-              <div class="sat-chip tl" data-sat="2"><span>124 MB/s Direct</span></div>
-              <div class="sat-chip br" data-sat="2"><span class="s-dot"></span><span>Multi-Select Ready</span></div>
-
-              <div class="sat-chip tl" data-sat="3"><span>Screenshot Detected</span></div>
-              <div class="sat-chip br" data-sat="3"><span class="s-dot"></span><span>Copied to Clipboard</span></div>
+              <div class="mirror-dock">
+                <span>←</span><span>○</span><span>□</span><span>⤢</span><span>↻</span><span>🔊</span>
+              </div>
+              <div class="mirror-controls">
+                <div class="ctrl-box">
+                  <strong>Picture Quality</strong>
+                  <div class="seg"><span>SD</span><span class="on">HD</span><span>FHD</span></div>
+                </div>
+                <div class="ctrl-box">
+                  <strong>Smoothness</strong>
+                  <div class="seg four"><span>30</span><span>60</span><span>90</span><span class="on">120</span></div>
+                </div>
+                <div class="ctrl-box">
+                  <strong>Sound Output</strong>
+                  <div class="seg"><span class="on">Laptop</span><span>Phone</span><span>Both</span></div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- APP SAMPLES SHOWCASE (Desktop Light + Mobile Companion Screens!) -->
-  <section class="section" id="samples">
-    <div class="section-head reveal">
-      <h2>Crafted for <span class="grad">every screen.</span></h2>
-      <p>Clean, calm, and consistent across desktop Light &amp; Dark modes and Android.</p>
-    </div>
-    <div class="samples-grid">
-      <div class="sample-card reveal">
-        <div class="mini-phone-stage">
-          <div class="m-phone tilt-l">
-            <div class="m-screen light-s">
-              <div class="m-notch">↑74%</div>
-              <div class="m-qr"><span></span><span class="w"></span><span></span><span class="w"></span><span></span><span class="w"></span><span></span><span class="w"></span><span></span></div>
-              <div class="m-pill-bar"></div>
+      <!-- SCENE 3: 03 FILES (Pure HTML/CSS UI Replica) -->
+      <div class="z-scene" data-scene="3">
+        <div class="scene-head">
+          <span class="scene-kicker">03 • FILES</span>
+          <h2>Every file. <span class="grad">Right beside you.</span></h2>
+          <p>Preview images &amp; videos instantly, select multiple items, and drag-and-drop straight to your laptop.</p>
+        </div>
+        <div class="app-win">
+          <div class="aw-side">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="aw-brand"><span class="aw-brand-dot">⇄</span>SYNERGi Shift</div>
+              <div class="aw-nav">
+                <div class="aw-item">Home</div>
+                <div class="aw-item on">Phone Files</div>
+                <div class="aw-item">Gallery</div>
+                <div class="aw-item">Screen Mirror</div>
+                <div class="aw-item">Clipboard</div>
+                <div class="aw-item">Notes</div>
+              </div>
             </div>
+            <div class="aw-foot"><span class="dot"></span><div><strong>70 GB / 218 GB</strong><div style="color:var(--muted);font-size:9.5px;">Phone storage</div></div></div>
           </div>
-          <div class="m-phone">
-            <div class="m-screen">
-              <div class="m-notch">82%</div>
-              <div class="m-card-row"><div class="m-line teal"></div><div class="m-line"></div></div>
-              <div class="m-card-row"><div class="m-line" style="width:80%"></div><div class="m-line teal"></div></div>
-              <div class="m-pill-bar"></div>
+          <div class="aw-body">
+            <div class="aw-top">
+              <div class="aw-title">Phone Files</div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="storage-bar"><span></span></div>
+                <span class="aw-chip neu">Multi-Select</span>
+              </div>
             </div>
-          </div>
-          <div class="m-phone tilt-r">
-            <div class="m-screen light-s">
-              <div class="m-notch">5G</div>
-              <div class="m-card-row"><div class="m-line teal"></div><div class="m-line"></div></div>
-              <div class="m-card-row"><div class="m-line"></div><div class="m-line" style="width:55%"></div></div>
-              <div class="m-pill-bar"></div>
+            <div class="files-grid">
+              <div class="f-tile"><div class="f-thumb">IMG</div><div class="f-name">Vacation_01.jpg</div><div class="f-meta">3.4 MB</div></div>
+              <div class="f-tile"><div class="f-thumb t2">VID</div><div class="f-name">Sunset_4K.mp4</div><div class="f-meta">48.2 MB</div></div>
+              <div class="f-tile"><div class="f-thumb t3">DOC</div><div class="f-name">Project_Notes.pdf</div><div class="f-meta">1.2 MB</div></div>
+              <div class="f-tile"><div class="f-thumb t4">WA</div><div class="f-name">WhatsApp Media</div><div class="f-meta">1,961 items</div></div>
+              <div class="f-tile"><div class="f-thumb t3">AUD</div><div class="f-name">Voice_Memo.m4a</div><div class="f-meta">840 KB</div></div>
+              <div class="f-tile"><div class="f-thumb t4">IMG</div><div class="f-name">Shot_2026.png</div><div class="f-meta">2.1 MB</div></div>
+              <div class="f-tile"><div class="f-thumb">DOC</div><div class="f-name">Invoice_09.pdf</div><div class="f-meta">420 KB</div></div>
+              <div class="f-tile"><div class="f-thumb t2">VID</div><div class="f-name">Clip_120fps.mp4</div><div class="f-meta">19.6 MB</div></div>
             </div>
           </div>
         </div>
-        <span class="sample-label">ANDROID COMPANION</span>
-        <h3>Dynamic Island &amp; Quick Pair</h3>
-        <p>Matches the Mist Pearl &amp; Deep Teal aesthetic with automatic camera-cutout transfer progress and clean touch screens.</p>
       </div>
 
-      <div class="sample-card reveal">
-        <div class="mini-desk-light">
-          <div class="md-side">
-            <div class="md-pill on"></div>
-            <div class="md-pill"></div>
-            <div class="md-pill"></div>
-            <div class="md-pill"></div>
-            <div class="md-pill"></div>
-          </div>
-          <div class="md-main">
-            <div class="md-box">
-              <div class="m-line teal" style="width:70%"></div>
-              <div class="md-wave"></div>
-              <div class="m-line" style="width:85%"></div>
-            </div>
-            <div class="md-box">
-              <div class="m-line" style="width:55%"></div>
-              <div class="m-line teal" style="width:90%"></div>
-              <div class="m-line" style="width:75%"></div>
-              <div class="m-line" style="width:60%"></div>
-            </div>
-          </div>
+      <!-- SCENE 4: 04 CAPTURE (Top-Right Copy & Save Pop-up) -->
+      <div class="z-scene" data-scene="4">
+        <div class="scene-head">
+          <span class="scene-kicker">04 • CAPTURE</span>
+          <h2>Snap on phone. <span class="grad">Paste on laptop.</span></h2>
+          <p>Take a screenshot or download an image on Android — a sleek top-right card arrives immediately with Copy &amp; Save.</p>
         </div>
-        <span class="sample-label">DESKTOP LIGHT MODE</span>
-        <h3>Calm Mist Pearl Workspace</h3>
-        <p>Soft glossy cards, crisp hairline dividers, and generous breathing room built for effortless daytime focus.</p>
+        <div class="capture-stage">
+          <div class="cap-popup">
+            <div class="cp-head">
+              <span class="cp-tag">New Screenshot</span>
+              <span>iQOO 13</span>
+            </div>
+            <div class="cp-img">Screenshot_2026.jpg</div>
+            <div class="cp-btns">
+              <div class="cp-b">Copy</div>
+              <div class="cp-b alt">Save</div>
+            </div>
+          </div>
+          <div class="cap-note">Appears automatically at the top right — ready to paste anywhere.</div>
+        </div>
+      </div>
+
+      <!-- Persistent Jump HUD -->
+      <div class="tunnel-hud" role="tablist" aria-label="Scroll chapters">
+        <button class="hud-btn active" type="button" onclick="jumpScene(0)">Intro</button>
+        <button class="hud-btn" type="button" onclick="jumpScene(1)">01 Connect</button>
+        <button class="hud-btn" type="button" onclick="jumpScene(2)">02 Mirror</button>
+        <button class="hud-btn" type="button" onclick="jumpScene(3)">03 Files</button>
+        <button class="hud-btn" type="button" onclick="jumpScene(4)">04 Capture</button>
       </div>
     </div>
   </section>
 
   <!-- DOWNLOADS -->
   <section class="section" id="downloads">
-    <div class="section-head reveal">
+    <div class="section-head">
       <h2>Download <span class="grad">SYNERGi Shift</span></h2>
       <p id="osHint">Windows 10/11 • macOS (Apple Silicon) • Android 8.0+</p>
     </div>
     <div class="dl-grid">
-      <article class="card reveal" id="winCard">
+      <article class="card" id="winCard">
         <div class="card-top">
           <div class="os-icon win" aria-hidden="true">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M2 3.5h9v8.5H2V3.5zm10.5 0H22v8.5h-9.5V3.5zM2 13.5h9V21H2v-7.5zm10.5 0H22V21h-9.5v-7.5z"/></svg>
@@ -817,7 +718,7 @@
         </div>
       </article>
 
-      <article class="card reveal" id="macCard">
+      <article class="card" id="macCard">
         <div class="card-top">
           <div class="os-icon mac" aria-hidden="true">
             <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 12.66c-.014-2.185 1.784-3.237 1.865-3.288-1.016-1.486-2.597-1.69-3.161-1.714-1.345-.136-2.625.792-3.307.792-.683 0-1.737-.772-2.854-.752-1.468.022-2.822.854-3.577 2.167-1.526 2.646-.39 6.566 1.096 8.712.727 1.05 1.592 2.23 2.728 2.188 1.095-.043 1.509-.708 2.833-.708 1.324 0 1.697.708 2.854.686 1.178-.022 1.924-1.07 2.646-2.125.834-1.22 1.178-2.401 1.198-2.462-.026-.012-2.297-.881-2.321-3.496zM14.19 6.239c.604-.731 1.01-1.749.899-2.764-.87.035-1.924.58-2.548 1.311-.56.647-1.05 1.682-.918 2.677.971.075 1.963-.493 2.567-1.224z"/></svg>
@@ -836,7 +737,7 @@
         </div>
       </article>
 
-      <article class="card reveal" id="andCard">
+      <article class="card" id="andCard">
         <div class="card-top">
           <div class="os-icon and" aria-hidden="true">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m-11.046 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m11.405-5.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 9.95c-1.53-.698-3.274-1.092-5.136-1.092s-3.606.394-5.136 1.092L4.841 6.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.688 12.186.343 15.658 0 19.742h24c-.343-4.084-2.688-7.556-6.118-9.421z"/></svg>
@@ -863,7 +764,7 @@
   </footer>
 
   <script>
-    // Theme toggle
+    // Theme Toggle
     const html = document.documentElement;
     const tBtn = document.getElementById('themeToggle');
     const tLabel = document.getElementById('themeLabel');
@@ -881,7 +782,7 @@
       setLight(next);
     });
 
-    // OS detection
+    // OS Detection
     const ua = navigator.userAgent.toLowerCase();
     const primary = document.getElementById('primaryCta');
     const hint = document.getElementById('osHint');
@@ -905,100 +806,64 @@
       hint.textContent = 'Detected macOS Apple Silicon • v2.5.5';
     }
 
-    // Damped Inertial 3D Scroll Loop (butter-smooth forward & reverse!)
+    // TRUE CONTINUOUS Z-AXIS ZOOM TUNNEL (Every tiny trackpad/scroll step zooms IN or OUT!)
     const beam = document.getElementById('scrollBeam');
-    const heroCard = document.getElementById('heroCard');
-    const heroIsland = document.getElementById('heroIsland');
-    const track = document.getElementById('experience');
-    const stageWrap = document.getElementById('stageWrap');
-    const stage = document.getElementById('storyStage');
-    const glare = document.getElementById('stageGlare');
-    const progressFill = document.getElementById('storyProgressFill');
-    const pills = Array.from(document.querySelectorAll('.ch-pill'));
-    const panels = Array.from(document.querySelectorAll('.ch-panel'));
-    const slides = Array.from(document.querySelectorAll('.stage-slide'));
-    const sats = Array.from(document.querySelectorAll('.sat-chip'));
+    const track = document.getElementById('tunnel');
+    const cue = document.getElementById('scrollCue');
+    const scenes = Array.from(document.querySelectorAll('.z-scene'));
+    const hudBtns = Array.from(document.querySelectorAll('.hud-btn'));
+    const count = scenes.length; // 5 scenes: 0..4
 
-    let activeChapter = 0;
-    let smoothY = window.scrollY;
-    let targetMouseX = 0, targetMouseY = 0;
-    let curMouseX = 0, curMouseY = 0;
-
-    function setChapter(idx) {
-      if (idx === activeChapter) return;
-      activeChapter = idx;
-      pills.forEach((p, i) => p.classList.toggle('active', i === idx));
-      panels.forEach((p, i) => p.classList.toggle('active', i === idx));
-      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
-      sats.forEach((c) => c.classList.toggle('show', Number(c.dataset.sat) === idx));
+    function jumpScene(idx) {
+      const span = Math.max(1, track.offsetHeight - window.innerHeight);
+      const target = track.offsetTop + (idx / (count - 1)) * span;
+      window.scrollTo({ top: target, behavior: 'smooth' });
     }
+    window.jumpScene = jumpScene;
 
-    pills.forEach((pill, idx) => {
-      pill.addEventListener('click', () => {
-        const rect = track.getBoundingClientRect();
-        const top = window.scrollY + rect.top;
-        const max = Math.max(1, track.offsetHeight - window.innerHeight);
-        window.scrollTo({ top: top + (max * (idx + 0.16)) / 4, behavior: 'smooth' });
-      });
-    });
-
-    stageWrap.addEventListener('pointermove', (e) => {
-      const r = stageWrap.getBoundingClientRect();
-      const nx = (e.clientX - r.left) / Math.max(1, r.width);
-      const ny = (e.clientY - r.top) / Math.max(1, r.height);
-      targetMouseX = (nx - 0.5) * 10;
-      targetMouseY = (ny - 0.5) * -8;
-      glare.style.setProperty('--mx', `${(nx * 100).toFixed(1)}%`);
-      glare.style.setProperty('--my', `${(ny * 100).toFixed(1)}%`);
-    });
-    stageWrap.addEventListener('pointerleave', () => { targetMouseX = 0; targetMouseY = 0; });
-
-    function loop(ts) {
-      const targetY = window.scrollY;
-      smoothY += (targetY - smoothY) * 0.10;
-      curMouseX += (targetMouseX - curMouseX) * 0.08;
-      curMouseY += (targetMouseY - curMouseY) * 0.08;
-
+    let smoothY = window.scrollY;
+    function tick(ts) {
+      smoothY += (window.scrollY - smoothY) * 0.11;
       const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       beam.style.transform = `scaleX(${Math.min(1, Math.max(0, smoothY / docMax)).toFixed(4)})`;
 
-      // Slow organic breathing wave
-      const breath = Math.sin(ts * 0.00125);
-      const breathScale = 1 + breath * 0.012;
+      const span = Math.max(1, track.offsetHeight - window.innerHeight);
+      const rawProg = (smoothY - track.offsetTop) / span;
+      const p = Math.min(1, Math.max(0, rawProg));
+      const pos = p * (count - 1); // Continuous 0.00 -> 4.00
+      const nearest = Math.round(pos);
+      const breath = Math.sin(ts * 0.0014) * 0.012;
 
-      // Hero 3D lift + breathing depth
-      const hp = Math.min(1, Math.max(0, smoothY / Math.max(1, window.innerHeight)));
-      heroCard.style.transform = `translate3d(0, ${(-hp * 56 + breath * 5).toFixed(1)}px, 0) scale(${((1 - hp * 0.07) * breathScale).toFixed(4)}) rotateX(${(hp * 10 + breath * 0.8).toFixed(2)}deg)`;
-      heroCard.style.opacity = String(Math.max(0.42, 1 - hp * 0.42).toFixed(3));
-      if (heroIsland) {
-        heroIsland.style.transform = `translate3d(-50%, ${(-hp * 24 - breath * 4).toFixed(1)}px, 40px) scale(${(1 + hp * 0.05).toFixed(3)})`;
-      }
+      cue.style.opacity = pos < 0.25 ? '1' : '0';
+      hudBtns.forEach((b, i) => b.classList.toggle('active', i === nearest));
 
-      // Pinned 3D 4-chapter scroll stage
-      const trackTop = track.offsetTop;
-      const trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
-      const prog = Math.min(1, Math.max(0, (smoothY - trackTop) / trackSpan));
-      progressFill.style.transform = `scaleX(${Math.max(0.06, prog).toFixed(4)})`;
-      setChapter(Math.min(3, Math.floor(prog * 4)));
+      scenes.forEach((el, i) => {
+        // delta = 0 when perfectly centered; <0 coming from deep Z; >0 zooming past camera!
+        const d = pos - i;
+        const absD = Math.abs(d);
+        if (absD > 1.25) {
+          el.style.opacity = '0';
+          el.style.visibility = 'hidden';
+          el.classList.remove('is-current');
+          return;
+        }
+        el.style.visibility = 'visible';
+        el.classList.toggle('is-current', absD < 0.45);
 
-      const local = (prog * 4) % 1;
-      const scrollTiltY = (local - 0.5) * -9;
-      const scrollTiltX = Math.sin(local * Math.PI) * 3.5;
-      const stageScale = 0.96 + Math.sin(local * Math.PI) * 0.045 + breath * 0.01;
-      stage.style.transform = `rotateX(${(scrollTiltX + curMouseY + breath * 1.1).toFixed(2)}deg) rotateY(${(scrollTiltY + curMouseX).toFixed(2)}deg) scale(${stageScale.toFixed(4)})`;
+        // Smooth exponential Z-zoom curve: 0.48 (far) → 1.0 (center) → 2.05 (past user!)
+        const scale = (d < 0 ? 1 + d * 0.48 : 1 + Math.pow(d, 1.35) * 1.1) + breath;
+        const opacity = Math.max(0, 1 - Math.pow(absD / 0.85, 1.8));
+        const blurPx = absD > 0.28 ? ((absD - 0.28) * 10).toFixed(1) : '0';
+        const shiftY = (d * -26).toFixed(1);
 
-      requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
-
-    // Reversible staggered scroll reveals
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) e.target.classList.add('in');
-        else if (e.boundingClientRect.top > window.innerHeight) e.target.classList.remove('in');
+        el.style.transform = `translate3d(0, ${shiftY}px, 0) scale(${Math.max(0.35, scale).toFixed(4)})`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.filter = blurPx === '0' ? 'none' : `blur(${blurPx}px)`;
       });
-    }, { threshold: 0.12 });
-    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>
