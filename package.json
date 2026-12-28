@@ -66,8 +66,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "signAndEditExecutable": false,
-      "artifactName": "SynergiShift-${version}-win-${arch}-${target}.${ext}"
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
@@ -75,7 +74,11 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SYNERGi Shift",
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "artifactName": "SynergiShift-${version}-win-${arch}-nsis.${ext}"
+    },
+    "portable": {
+      "artifactName": "SynergiShift-${version}-win-${arch}-portable.${ext}"
     },
     "mac": {
       "category": "public.app-category.utilities",
