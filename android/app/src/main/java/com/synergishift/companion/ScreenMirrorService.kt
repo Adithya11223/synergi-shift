@@ -153,6 +153,7 @@ class ScreenMirrorService : Service() {
     private var videoSocket: Socket? = null
     private var videoOut: DataOutputStream? = null
     private var audioJob: Job? = null
+    private var muteEnforceJob: Job? = null
     private var audioRecord: AudioRecord? = null
     private var savedMusicVolume: Int? = null
     @Volatile
@@ -350,6 +351,8 @@ class ScreenMirrorService : Service() {
     }
 
     private fun applyPhoneMuteState(ctx: Context, mode: String, muted: Boolean) {
+        muteEnforceJob?.cancel()
+        muteEnforceJob = null
         try {
             val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val shouldMutePhone = mode == "laptop" && !muted
@@ -358,30 +361,40 @@ class ScreenMirrorService : Service() {
                 if (savedMusicVolume == null && cur > 0) {
                     savedMusicVolume = cur
                 }
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_REMOVE_SOUND_AND_VIBRATE)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                if (am.getStreamVolume(AudioManager.STREAM_MUSIC) > 0 && am.isVolumeFixed) {
+                    audioErrorMsg = "Phone media volume is fixed by OS"
+                } else {
+                    audioErrorMsg = ""
+                }
+                // Keep phone speaker silent while in Laptop mode (some video apps re-raise volume on focus)
+                muteEnforceJob = scope.launch {
+                    while (isActive && _isMirroring.value && _audioMode.value == "laptop" && !_audioMuted.value) {
+                        try {
+                            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) > 0) {
+                                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                            }
+                        } catch (_: Exception) {}
+                        kotlinx.coroutines.delay(500)
+                    }
                 }
             } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-                }
+                audioErrorMsg = ""
                 savedMusicVolume?.let { prev ->
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
                     savedMusicVolume = null
                 }
             }
         } catch (e: Exception) {
-            audioErrorMsg = "Mute blocked: ${e.message}"
+            audioErrorMsg = "Mute blocked by Android: ${e.message}"
         }
     }
 
     private fun restorePhoneVolume() {
+        muteEnforceJob?.cancel()
+        muteEnforceJob = null
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-            }
             savedMusicVolume?.let { prev ->
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
             }

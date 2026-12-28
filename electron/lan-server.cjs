@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.5.6',
+      version: '2.5.7',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',

@@ -104,6 +104,7 @@ class SynergiForegroundService : Service() {
         if (mediaWatcher == null) {
             mediaWatcher = MediaCaptureWatcher(this, scope).also { it.start() }
         }
+        BatteryHelper.startDisplayInfoWatcher(this)
         startSseLoop()
         startBatteryHeartbeat()
         return START_STICKY

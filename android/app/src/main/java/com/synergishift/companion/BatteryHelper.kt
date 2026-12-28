@@ -13,7 +13,10 @@ import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
 import android.telephony.CellSignalStrengthWcdma
 import android.telephony.SignalStrength
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 
 data class BatterySnapshot(
     val level: Int,
@@ -28,6 +31,52 @@ object BatteryHelper {
 
     @Volatile
     private var cachedNetType: String = ""
+
+    @Volatile
+    private var liveDisplayNetType: String = ""
+
+    @Volatile
+    private var displayInfoRegistered = false
+
+    /**
+     * Registers Android 12+ TelephonyDisplayInfo listener so 5G NSA / 5G+ networks
+     * (which report NETWORK_TYPE_LTE under dataNetworkType on Jio/Airtel/iQOO 13!)
+     * accurately show "5G" matching the phone's own status bar.
+     */
+    fun startDisplayInfoWatcher(ctx: Context) {
+        if (displayInfoRegistered || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            val tm = ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager ?: return
+            tm.registerTelephonyCallback(
+                ContextCompat.getMainExecutor(ctx),
+                object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
+                    override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+                        val next = when (info.overrideNetworkType) {
+                            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA,
+                            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED -> "5G"
+                            else -> when (info.networkType) {
+                                TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                                TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+                                TelephonyManager.NETWORK_TYPE_HSPAP,
+                                TelephonyManager.NETWORK_TYPE_HSPA,
+                                TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+                                TelephonyManager.NETWORK_TYPE_EDGE,
+                                TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
+                                else -> ""
+                            }
+                        }
+                        if (next.isNotEmpty()) {
+                            liveDisplayNetType = next
+                            cachedNetType = next
+                        }
+                    }
+                }
+            )
+            displayInfoRegistered = true
+        } catch (_: Exception) {
+            // Permission not granted yet — fallback reads below continue safely
+        }
+    }
 
     fun read(ctx: Context): BatterySnapshot {
         val (level, charging) = try {
@@ -52,11 +101,12 @@ object BatteryHelper {
         val (bars, netType) = readSignal(ctx)
         if (bars != null && bars > 0) cachedBars = bars
         if (netType.isNotEmpty()) cachedNetType = netType
+        val resolvedNet = liveDisplayNetType.ifEmpty { netType.ifEmpty { cachedNetType } }
         return BatterySnapshot(
             level = level,
             charging = charging,
             signalBars = bars ?: cachedBars,
-            networkType = netType.ifEmpty { cachedNetType },
+            networkType = resolvedNet,
         )
     }
 

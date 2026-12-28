@@ -425,46 +425,63 @@ export const FilesScreen: React.FC = () => {
         </div>
       </header>
 
-      {/* Main 3-Column vivo-Office-Kit Layout: Category Rail | File Browser | Drag & Drop Rail */}
+      {/* Main 2-Pane Stitch Finder/Explorer Layout: Slim Category Rail | Spacious Full-Width Grid + Bottom Drop Bar */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
-        {/* Left Category Rail with REAL Live Counts */}
-        <aside className="lg:col-span-2 glass-panel border border-outline-variant rounded-xl p-2.5 flex flex-col gap-1 overflow-y-auto">
-          <span className="px-2.5 py-1.5 font-headline text-title-md text-on-surface">File Manager</span>
-          {CATEGORIES.map(({ key, label, icon: Icon }) => {
-            const active = category === key;
-            const count = summary?.counts?.[key];
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setCategory(key);
-                  setSearch('');
-                  if (key !== 'storage') setStoragePath('');
-                  setSelectedIds(new Set());
-                }}
-                className={`w-full px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-left transition-colors ${
-                  active
-                    ? 'bg-primary/10 text-primary font-semibold'
-                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="text-[13.5px] truncate">{label}</span>
-                </span>
-                {typeof count === 'number' && (
-                  <span className="font-mono text-[11px] tabular-nums opacity-75 shrink-0">
-                    {count.toLocaleString()}
+        {/* Left Category Rail with Bottom Storage Bar */}
+        <aside className="lg:col-span-3 xl:col-span-2 glass-panel border border-outline-variant/45 rounded-lg p-3 flex flex-col justify-between gap-3 overflow-y-auto">
+          <div className="flex flex-col gap-1">
+            <span className="px-2.5 pb-1.5 font-label text-label-sm text-on-surface-variant">Categories</span>
+            {CATEGORIES.map(({ key, label, icon: Icon }) => {
+              const active = category === key;
+              const count = summary?.counts?.[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCategory(key);
+                    setSearch('');
+                    if (key !== 'storage') setStoragePath('');
+                    setSelectedIds(new Set());
+                  }}
+                  className={`w-full px-3 py-2 rounded-DEFAULT flex items-center justify-between gap-2 text-left ${
+                    active
+                      ? 'bg-primary-container text-on-primary-container font-semibold shadow-sm'
+                      : 'text-on-surface-variant hover:bg-surface-container-high/70 hover:text-on-surface'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="text-[13px] truncate">{label}</span>
                   </span>
-                )}
-              </button>
-            );
-          })}
+                  {typeof count === 'number' && (
+                    <span className={`font-mono text-[10.5px] tabular-nums shrink-0 ${active ? 'opacity-90' : 'opacity-65'}`}>
+                      {count.toLocaleString()}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {totalGb > 0 && (
+            <div className="p-2.5 rounded-DEFAULT bg-surface-container-low/75 border border-outline-variant/35 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
+                <span>Storage</span>
+                <span className="font-mono tabular-nums">{pctUsed}%</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-outline-variant/35 overflow-hidden">
+                <div className="h-full bg-primary-container rounded-full" style={{ width: `${pctUsed}%` }} />
+              </div>
+              <span className="font-body text-[11px] text-on-surface-variant tabular-nums">
+                {usedGb.toFixed(0)} GB of {totalGb.toFixed(0)} GB used
+              </span>
+            </div>
+          )}
         </aside>
 
-        {/* Center File Grid / List */}
-        <section className="lg:col-span-7 flex flex-col gap-2.5 min-h-0">
+        {/* Center Full-Width File Grid / List + Subtle Bottom Drop Bar */}
+        <section className="lg:col-span-9 xl:col-span-10 flex flex-col gap-3 min-h-0">
           {category === 'storage' && (
             <div className="flex items-center gap-1.5 px-1 font-mono text-[12px] text-on-surface-variant flex-wrap">
               <button
@@ -524,7 +541,7 @@ export const FilesScreen: React.FC = () => {
                 Loading {category} from phone...
               </div>
             ) : viewMode === 'grid' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 content-start">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 content-start">
                 {items.map((item) => {
                   const selected = selectedIds.has(item.id);
                   return (
@@ -660,71 +677,58 @@ export const FilesScreen: React.FC = () => {
               </div>
             )}
           </div>
-        </section>
-
-        {/* Right Dual Drop Zones: Phone -> PC Default Folder AND PC -> Phone */}
-        <aside className="lg:col-span-3 flex flex-col gap-3 min-h-0">
-          {/* Drop Phone File here to save straight into default download folder */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setSaveDragOver(true);
-            }}
-            onDragLeave={() => setSaveDragOver(false)}
-            onDrop={handleSaveDrop}
-            className={`flex-1 border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center gap-2.5 transition-all ${
-              saveDragOver
-                ? 'bg-secondary-container/40 border-secondary scale-[1.01]'
-                : 'bg-surface-container/90 border-secondary/45 hover:border-secondary'
-            }`}
-          >
-            <div className="w-12 h-12 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
-              <Download className="w-6 h-6" />
-            </div>
-            <h3 className="font-headline text-title-md text-on-surface">
-              {savingName ? `Saving ${savingName}...` : 'Drop Mobile File to PC'}
-            </h3>
-            <p className="font-body text-[12px] text-on-surface-variant">
-              Drag any phone file here (or double-click it) to save directly into your default download folder:
-            </p>
-            <code className="font-mono text-[11px] text-on-surface bg-surface-container-low px-2.5 py-1 rounded-md max-w-full truncate">
-              {settings.downloadFolder}
-            </code>
-            <button
-              type="button"
-              onClick={openDownloadFolder}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant hover:border-secondary font-label text-[11.5px] text-on-surface"
+          {/* Subtle Stitch Bottom Dual Drop-Zone Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setSaveDragOver(true);
+              }}
+              onDragLeave={() => setSaveDragOver(false)}
+              onDrop={handleSaveDrop}
+              className={`border border-dashed rounded-DEFAULT px-4 py-2.5 flex items-center justify-between gap-3 transition-all ${
+                saveDragOver
+                  ? 'bg-secondary-container/40 border-secondary'
+                  : 'bg-surface-container/75 border-outline-variant/60 hover:border-secondary'
+              }`}
             >
-              <FolderOpen className="w-3.5 h-3.5 text-secondary" />
-              Open Folder
-            </button>
-          </div>
-
-          {/* Drop PC File here to send instantly to Phone */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setPcDragOver(true);
-            }}
-            onDragLeave={() => setPcDragOver(false)}
-            onDrop={handlePcDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`flex-1 border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer transition-all ${
-              pcDragOver
-                ? 'bg-primary/10 border-primary scale-[1.01]'
-                : 'bg-surface-container/90 border-primary/40 hover:border-primary'
-            }`}
-          >
-            <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/25 text-primary flex items-center justify-center">
-              <CloudUpload className="w-6 h-6" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Download className="w-4 h-4 text-secondary shrink-0" />
+                <span className="font-body text-[12.5px] text-on-surface-variant truncate">
+                  {savingName ? `Saving ${savingName}...` : 'Drop a phone file here to save to PC'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={openDownloadFolder}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 font-label text-[11px] text-on-surface shrink-0"
+              >
+                <FolderOpen className="w-3 h-3 text-secondary" />
+                Open
+              </button>
             </div>
-            <h3 className="font-headline text-title-md text-on-surface">Instant PC-to-Phone Drop</h3>
-            <p className="font-body text-[12px] text-on-surface-variant">
-              Drag files from Finder / Explorer (or click to browse) to send straight to your phone.
-            </p>
-            <span className="font-mono text-[11px] text-secondary">Direct Wi-Fi LAN</span>
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setPcDragOver(true);
+              }}
+              onDragLeave={() => setPcDragOver(false)}
+              onDrop={handlePcDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`border border-dashed rounded-DEFAULT px-4 py-2.5 flex items-center gap-2.5 cursor-pointer transition-all ${
+                pcDragOver
+                  ? 'bg-primary-container/15 border-primary'
+                  : 'bg-surface-container/75 border-outline-variant/60 hover:border-primary'
+              }`}
+            >
+              <CloudUpload className="w-4 h-4 text-primary shrink-0" />
+              <span className="font-body text-[12.5px] text-on-surface-variant truncate">
+                Drop files here to send to {activeDevice?.name || 'your phone'}
+              </span>
+            </div>
           </div>
-        </aside>
+        </section>
       </div>
 
       {/* Full-Screen Frosted Image & Video Preview Lightbox */}
