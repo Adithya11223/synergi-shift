@@ -26,10 +26,21 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.1',
+    date: 'Dec 28, 2026',
+    tag: 'v2.4.1',
+    latest: true,
+    highlights: [
+      'Android: Fixed edge-to-edge safe-area padding below Dynamic Island / camera cutout',
+      'Android: Added real Google Play Services QR Scanner & Wi-Fi/Hotspot Auto-Find Laptop',
+      'Android: Displays friendly device name (e.g. iQOO 13 instead of I2401) & proper red/mint status banners',
+      'macOS: Enabled ad-hoc signing (fixes Gatekeeper "damaged" warning on Apple Silicon)',
+    ],
+  },
+  {
     version: '2.4.0',
     date: 'Dec 28, 2026',
     tag: 'v2.4.0',
-    latest: true,
     highlights: [
       'Automatic Dynamic Island Live Transfer Pill fitted to exact camera-cutout dimensions (iQOO 13, Pixel 9 Pro, Galaxy S25 Ultra, OnePlus 13, Xiaomi 15, realme GT 7 Pro & more)',
       'Real two-way LAN file transfer (Phone → Laptop & Laptop → Phone) with live % and MB/s updates',

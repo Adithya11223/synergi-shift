@@ -186,7 +186,7 @@
   <main class="wrap" id="top">
     <!-- Hero -->
     <section class="hero">
-      <span class="pill"><span class="dot"></span>v2.4.0 Latest • Free &amp; Local Wi-Fi</span>
+      <span class="pill"><span class="dot"></span>v2.4.1 Latest • Free &amp; Local Wi-Fi</span>
       <h1>Connect Android &amp; Laptop.<br /><span>Instantly.</span></h1>
       <p>Fast two-way file transfers, live clipboard &amp; notes sync, phone webcam streaming, and auto-fit Dynamic Island progress — straight over your local Wi-Fi with zero cloud database.</p>
 
@@ -219,7 +219,7 @@
           </div>
           <div>
             <h3>Windows</h3>
-            <div class="mono">Windows 10 / 11 • 64-bit (x64) • v2.4.0</div>
+            <div class="mono">Windows 10 / 11 • 64-bit (x64) • v2.4.1</div>
           </div>
           <ul class="checklist">
             <li>Setup Wizard installer (.exe) with shortcuts</li>
@@ -227,8 +227,8 @@
             <li>System Tray background sync &amp; startup option</li>
           </ul>
           <div class="card-btns">
-            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-2.4.0-win-x64-nsis.exe">Download .exe Installer</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-2.4.0-win-x64-portable.exe">Portable .exe (No Install)</a>
+            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-2.4.1-win-x64-nsis.exe">Download .exe Installer</a>
+            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-2.4.1-win-x64-portable.exe">Portable .exe (No Install)</a>
           </div>
         </article>
 
@@ -240,16 +240,16 @@
           </div>
           <div>
             <h3>macOS</h3>
-            <div class="mono">macOS 12+ • Apple Silicon (M1–M4) • v2.4.0</div>
+            <div class="mono">macOS 12+ • Apple Silicon (M1–M4) • v2.4.1</div>
           </div>
           <ul class="checklist">
-            <li>Native Frosted Azure Liquid Glass desktop app</li>
-            <li>Menu bar tray icon &amp; native clipboard sync</li>
+            <li>Ad-hoc signed Apple Silicon desktop app</li>
+            <li>If macOS blocks first open: <code>xattr -cr "/Applications/SYNERGi Shift.app"</code></li>
             <li>Embedded LAN pairing server built in</li>
           </ul>
           <div class="card-btns">
-            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-2.4.0-mac-arm64.dmg">Download for Mac (.dmg)</a>
-            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/tag/v2.4.0">View SHA-256 Checksums</a>
+            <a class="btn btn-pri" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-2.4.1-mac-arm64.dmg">Download for Mac (.dmg)</a>
+            <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases/tag/v2.4.1">View SHA-256 Checksums</a>
           </div>
         </article>
 
@@ -261,15 +261,15 @@
           </div>
           <div>
             <h3>Android Companion</h3>
-            <div class="mono">Android 8.0+ • Auto-fit Dynamic Island • v2.4.0</div>
+            <div class="mono">Android 8.0+ • QR Scanner &amp; Auto-Find • v2.4.1</div>
           </div>
           <ul class="checklist">
-            <li>Exact camera-cutout Dynamic Island transfer pill</li>
-            <li>Auto-fallback notification bar on other phones</li>
-            <li>Background notification sync &amp; Quick Share</li>
+            <li>Built-in QR scanner &amp; Wi-Fi/Hotspot Auto-Find</li>
+            <li>Safe-area layout below Dynamic Island cutout</li>
+            <li>Auto-fit cutout transfer pill &amp; notification sync</li>
           </ul>
           <div class="card-btns">
-            <a class="btn btn-mint" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-android.apk">Download Android (.apk)</a>
+            <a class="btn btn-mint" href="https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-android.apk">Download Android (.apk)</a>
             <a class="btn btn-sec" href="https://github.com/Adithya11223/synergi-shift/releases">All Releases</a>
           </div>
         </article>
@@ -335,15 +335,15 @@
     <!-- Release Notes -->
     <section id="notes" class="card">
       <div class="card-top">
-        <h3 style="margin:0;">What’s New in v2.4.0</h3>
+        <h3 style="margin:0;">What’s New in v2.4.1</h3>
         <span class="mono">Released Dec 28, 2026</span>
       </div>
       <ul class="checklist">
-        <li>Automatic camera-cutout Dynamic Island overlay (only enabled on supported Android devices; zero extra settings clutter)</li>
-        <li>Real bidirectional binary file transfers (Phone ↔ Laptop) with live percentage &amp; throughput updates</li>
-        <li>Live phone camera &amp; screen streaming over local Wi-Fi</li>
-        <li>Windows NSIS Setup (.exe) &amp; Portable (.exe) with automatic TCP 47820 firewall rule</li>
-        <li>macOS Apple Silicon (.dmg) installer &amp; native Android Kotlin companion APK</li>
+        <li>Fixed Android layout overlapping the Dynamic Island / camera cutout with proper safe-area padding</li>
+        <li>Added built-in QR code scanner &amp; Auto-Find Laptop on Wi-Fi / Hotspot inside the Android app</li>
+        <li>Shows friendly phone names (e.g. iQOO 13 instead of I2401) and proper red error / mint success banners</li>
+        <li>Added macOS ad-hoc signing for smoother Apple Silicon opening</li>
+        <li>Automatic camera-cutout Dynamic Island overlay &amp; real two-way LAN transfers</li>
       </ul>
     </section>
   </main>
@@ -360,21 +360,21 @@
     if (ua.includes('android')) {
       document.getElementById('andCard').classList.add('rec');
       document.getElementById('andTag').style.display = 'inline-block';
-      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-android.apk';
+      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-android.apk';
       primary.textContent = 'Download for Android (.apk)';
-      hint.textContent = 'Detected Android • v2.4.0';
+      hint.textContent = 'Detected Android • v2.4.1';
     } else if (ua.includes('win')) {
       document.getElementById('winCard').classList.add('rec');
       document.getElementById('winTag').style.display = 'inline-block';
-      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-2.4.0-win-x64-nsis.exe';
+      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-2.4.1-win-x64-nsis.exe';
       primary.textContent = 'Download for Windows (.exe)';
-      hint.textContent = 'Detected Windows 64-bit • v2.4.0';
+      hint.textContent = 'Detected Windows 64-bit • v2.4.1';
     } else if (ua.includes('mac')) {
       document.getElementById('macCard').classList.add('rec');
       document.getElementById('macTag').style.display = 'inline-block';
-      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.0/SynergiShift-2.4.0-mac-arm64.dmg';
+      primary.href = 'https://github.com/Adithya11223/synergi-shift/releases/download/v2.4.1/SynergiShift-2.4.1-mac-arm64.dmg';
       primary.textContent = 'Download for macOS (.dmg)';
-      hint.textContent = 'Detected macOS Apple Silicon • v2.4.0';
+      hint.textContent = 'Detected macOS Apple Silicon • v2.4.1';
     }
   </script>
 </body>
