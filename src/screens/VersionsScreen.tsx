@@ -26,10 +26,20 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.4.10',
+    date: 'Dec 29, 2026',
+    tag: 'v2.4.10',
+    latest: true,
+    highlights: [
+      'Instant Mobile Screenshot & Image-Download Desktop Pop-up (original Frosted Azure & Mint Liquid Glass card) with 1-click Copy & Save actions!',
+      'Android MediaCaptureWatcher ContentObserver watches newly taken screenshots & downloaded images in real time',
+      'Full-resolution Copy writes straight into macOS/Windows clipboard; Save streams directly to your default download folder',
+    ],
+  },
+  {
     version: '2.4.9',
     date: 'Dec 29, 2026',
     tag: 'v2.4.9',
-    latest: true,
     highlights: [
       'FIXED Landscape Screen Mirror: automatic true landscape VirtualDisplay resize on phone rotation + proper swapped-axis manual rotation + non-overlapping dock layout!',
       'Added Quality selector (SD 480p / HD 720p / FHD 1080p) alongside Refresh Rate (30 / 60 / 90 / 120 FPS) with 2-frame ImageReader buffer for near-zero latency',

@@ -59,6 +59,7 @@ class SynergiForegroundService : Service() {
     private var sseJob: Job? = null
     private var batteryJob: Job? = null
     private var fileServer: PhoneFileServer? = null
+    private var mediaWatcher: MediaCaptureWatcher? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -99,6 +100,9 @@ class SynergiForegroundService : Service() {
 
         if (fileServer == null) {
             fileServer = PhoneFileServer(this, PhoneFileServer.DEFAULT_PORT).also { it.start() }
+        }
+        if (mediaWatcher == null) {
+            mediaWatcher = MediaCaptureWatcher(this, scope).also { it.start() }
         }
         startSseLoop()
         startBatteryHeartbeat()
@@ -337,6 +341,8 @@ class SynergiForegroundService : Service() {
     override fun onDestroy() {
         _isConnected.value = false
         batteryJob?.cancel()
+        mediaWatcher?.stop()
+        mediaWatcher = null
         fileServer?.stop()
         fileServer = null
         sseJob?.cancel()

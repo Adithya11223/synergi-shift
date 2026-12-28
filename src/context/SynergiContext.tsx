@@ -181,10 +181,25 @@ interface SynergiContextValue {
     screen: LiveStreamFrame | null;
   };
   liveTransfer: LiveTransferProgress | null;
+  mediaPopup: MediaPopupItem | null;
+  dismissMediaPopup: () => void;
   availableUpdate: AvailableUpdate | null;
   checkingUpdate: boolean;
   checkForUpdates: (manual?: boolean) => Promise<void>;
   dismissUpdateBanner: () => void;
+}
+
+export interface MediaPopupItem {
+  id: string;
+  uriId: number;
+  name: string;
+  kind: 'screenshot' | 'download' | 'photo';
+  sizeBytes: number;
+  mime: string;
+  path: string;
+  previewDataUrl: string;
+  deviceName: string;
+  receivedAt: number;
 }
 
 export interface LiveTransferProgress {
@@ -260,6 +275,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     screen: null,
   });
   const [liveTransfer, setLiveTransfer] = useState<LiveTransferProgress | null>(null);
+  const [mediaPopup, setMediaPopup] = useState<MediaPopupItem | null>(null);
+  const dismissMediaPopup = useCallback(() => setMediaPopup(null), []);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
@@ -271,7 +288,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.4.9',
+    version: '2.4.10',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -416,6 +433,19 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } else if (event.type === 'stream-stopped' && event.payload?.channel) {
         const ch = event.payload.channel === 'screen' ? 'screen' : 'webcam';
         setLiveStreams((prev) => ({ ...prev, [ch]: null }));
+      } else if (event.type === 'media-popup' && event.payload?.previewDataUrl) {
+        setMediaPopup({
+          id: String(event.payload.id || `mp-${Date.now()}`),
+          uriId: Number(event.payload.uriId || 0),
+          name: String(event.payload.name || 'image.jpg'),
+          kind: event.payload.kind === 'screenshot' || event.payload.kind === 'download' ? event.payload.kind : 'photo',
+          sizeBytes: Number(event.payload.sizeBytes || 0),
+          mime: String(event.payload.mime || 'image/jpeg'),
+          path: String(event.payload.path || ''),
+          previewDataUrl: String(event.payload.previewDataUrl),
+          deviceName: String(event.payload.deviceName || 'Android Phone'),
+          receivedAt: Number(event.payload.receivedAt || Date.now()),
+        });
       } else if (event.type === 'transfer-progress' && event.payload) {
         const p = event.payload;
         setLiveTransfer({
@@ -1569,6 +1599,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActiveCastApp,
     liveStreams,
     liveTransfer,
+    mediaPopup,
+    dismissMediaPopup,
     availableUpdate,
     checkingUpdate,
     checkForUpdates,

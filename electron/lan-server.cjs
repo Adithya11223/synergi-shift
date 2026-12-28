@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.4.9',
+      version: '2.4.10',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1546,6 +1546,35 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             app: body.app || 'Messages (SMS)',
             title: String(body.title || 'Android'),
             body: String(body.body || ''),
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/media-popup') {
+        const body = await readBodyJson(req, 6 * 1024 * 1024);
+        const dev = validTokens.get(token);
+        const previewDataUrl = String(body.previewDataUrl || '');
+        if (!/^data:image\/(jpeg|jpg|png|webp);base64,/.test(previewDataUrl)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid preview image' }));
+          return;
+        }
+        broadcastDesktop({
+          type: 'media-popup',
+          payload: {
+            id: `mp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            uriId: Number(body.uriId || 0),
+            name: String(body.name || 'image.jpg'),
+            kind: ['screenshot', 'download', 'photo'].includes(body.kind) ? body.kind : 'photo',
+            sizeBytes: Number(body.sizeBytes || 0),
+            mime: String(body.mime || 'image/jpeg'),
+            path: String(body.path || ''),
+            previewDataUrl,
+            deviceName: String(body.deviceName || dev?.deviceName || 'Android Phone'),
+            receivedAt: Date.now(),
           },
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });

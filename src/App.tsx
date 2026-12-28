@@ -3,6 +3,7 @@ import { SynergiProvider, useSynergi } from './context/SynergiContext';
 import { Sidebar } from './components/Sidebar';
 import { ToastHost } from './components/ToastHost';
 import { AppCastModal } from './components/AppCastModal';
+import { MediaCapturePopup } from './components/MediaCapturePopup';
 import { ConnectScreen } from './screens/ConnectScreen';
 import { FilesScreen } from './screens/FilesScreen';
 import { TransfersScreen } from './screens/TransfersScreen';
@@ -105,6 +106,7 @@ const WorkspaceShell: React.FC = () => {
         {renderScreen()}
       </main>
       <AppCastModal />
+      <MediaCapturePopup />
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
