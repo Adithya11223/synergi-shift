@@ -8,13 +8,15 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.telephony.CellSignalStrengthLte
+import android.telephony.CellSignalStrengthNr
 import android.telephony.TelephonyManager
 
 data class BatterySnapshot(
     val level: Int,
     val charging: Boolean,
-    val signalBars: Int = 0, // 0..4
-    val networkType: String = "Wi-Fi",
+    val signalBars: Int? = null, // 0..4, null when unavailable
+    val networkType: String = "",
 )
 
 object BatteryHelper {
@@ -47,37 +49,63 @@ object BatteryHelper {
         )
     }
 
-    private fun readSignal(ctx: Context): Pair<Int, String> {
-        // 1. Try real cellular signal strength (Android 9+ API 28+, no location permission required)
+    private fun readSignal(ctx: Context): Pair<Int?, String> {
+        var bestBars: Int? = null
+        var netLabel = ""
+
+        // 1. Real cellular signal (handles both 5G SA and 5G NSA + 4G LTE on Android 10–15!)
         try {
             val tm = ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
             if (tm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val ss = tm.signalStrength
                 if (ss != null) {
                     val lvl = ss.level.coerceIn(0, 4)
-                    val simLabel = if (tm.simState == TelephonyManager.SIM_STATE_READY) {
-                        when (tm.dataNetworkType) {
-                            TelephonyManager.NETWORK_TYPE_NR -> "5G"
-                            TelephonyManager.NETWORK_TYPE_LTE -> "4G"
-                            TelephonyManager.NETWORK_TYPE_HSPAP,
-                            TelephonyManager.NETWORK_TYPE_HSPA,
-                            TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
-                            TelephonyManager.NETWORK_TYPE_EDGE,
-                            TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
-                            else -> "Mobile"
+                    bestBars = lvl
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val nr = ss.getCellSignalStrengths(CellSignalStrengthNr::class.java).firstOrNull()
+                        val lte = ss.getCellSignalStrengths(CellSignalStrengthLte::class.java).firstOrNull()
+                        when {
+                            nr != null -> {
+                                netLabel = "5G"
+                                bestBars = nr.level.coerceIn(0, 4).let { if (it == 0 && lvl > 0) lvl else it }
+                            }
+                            lte != null && bestBars == 0 -> {
+                                bestBars = lte.level.coerceIn(0, 4)
+                            }
                         }
-                    } else {
-                        "Wi-Fi"
                     }
-                    if (lvl > 0) return lvl to simLabel
+                }
+
+                if (netLabel.isEmpty() && tm.simState == TelephonyManager.SIM_STATE_READY) {
+                    netLabel = when (tm.dataNetworkType) {
+                        TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                        TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+                        TelephonyManager.NETWORK_TYPE_HSPAP,
+                        TelephonyManager.NETWORK_TYPE_HSPA,
+                        TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+                        TelephonyManager.NETWORK_TYPE_EDGE,
+                        TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
+                        else -> ""
+                    }
+                }
+
+                // Fallback: if 5G NSA is active, many phones report NR in network voice/data type or display info
+                if (netLabel == "4G" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ss != null) {
+                    val hasNr = ss.cellSignalStrengths.any { it is CellSignalStrengthNr }
+                    if (hasNr) netLabel = "5G"
                 }
             }
         } catch (_: Exception) {
-            // Fall back to Wi-Fi bars below
+            // SecurityException on restricted carrier ROMs — fall back below
+        }
+
+        if (bestBars != null && bestBars > 0 && netLabel.isNotEmpty()) {
+            return bestBars to netLabel
         }
 
         // 2. Fallback: live Wi-Fi signal strength (0..4)
-        return try {
+        try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
             if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
@@ -85,12 +113,11 @@ object BatteryHelper {
                 @Suppress("DEPRECATION")
                 val rssi = wm?.connectionInfo?.rssi ?: -100
                 val wifiLevel = WifiManager.calculateSignalLevel(rssi, 5).coerceIn(1, 4)
-                wifiLevel to "Wi-Fi"
-            } else {
-                0 to "Offline"
+                return (bestBars?.takeIf { it > 0 } ?: wifiLevel) to (netLabel.ifEmpty { "Wi-Fi" })
             }
         } catch (_: Exception) {
-            3 to "Mobile"
         }
+
+        return bestBars to netLabel
     }
 }

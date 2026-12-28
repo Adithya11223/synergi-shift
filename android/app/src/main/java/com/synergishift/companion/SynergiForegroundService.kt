@@ -124,7 +124,10 @@ class SynergiForegroundService : Service() {
                         lastLevel = snap.level
                         lastCharging = snap.charging
                         lastBars = snap.signalBars
-                        SynergiApi.reportBattery(host, token, snap.level, snap.charging, snap.signalBars, snap.networkType)
+                        SynergiApi.reportBattery(
+                            host, token, snap.level, snap.charging,
+                            snap.signalBars ?: -1, snap.networkType
+                        )
                     }
                 }
                 delay(15000)
@@ -158,9 +161,16 @@ class SynergiForegroundService : Service() {
                     if (code == 200) {
                         _isConnected.value = true
                         _lastError.value = null
-                        // Advertise embedded phone file server port for live MediaStore/WhatsApp browsing
+                        // Advertise embedded phone file server port + immediate battery & 5G signal snapshot
                         scope.launch {
                             SynergiApi.registerFilePort(host, token, PhoneFileServer.DEFAULT_PORT)
+                            val snap = BatteryHelper.read(this@SynergiForegroundService)
+                            if (snap.level > 0) {
+                                SynergiApi.reportBattery(
+                                    host, token, snap.level, snap.charging,
+                                    snap.signalBars ?: -1, snap.networkType
+                                )
+                            }
                         }
                         BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
                             var line: String?

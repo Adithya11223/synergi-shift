@@ -902,7 +902,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.5.1',
+      version: '2.5.2',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1374,7 +1374,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             ip: clientIp,
             battery: typeof body.battery === 'number' ? body.battery : null,
             charging: Boolean(body.charging),
-            signalBars: typeof body.signalBars === 'number' ? body.signalBars : null,
+            signalBars: typeof body.signalBars === 'number' && body.signalBars >= 0 ? Math.min(4, Math.round(body.signalBars)) : null,
             networkType: String(body.networkType || ''),
             islandProfile: record.islandProfile,
             reconnected: true,
@@ -1417,7 +1417,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
             ip: clientIp,
             battery: typeof body.battery === 'number' ? body.battery : null,
             charging: Boolean(body.charging),
-            signalBars: typeof body.signalBars === 'number' ? body.signalBars : null,
+            signalBars: typeof body.signalBars === 'number' && body.signalBars >= 0 ? Math.min(4, Math.round(body.signalBars)) : null,
             networkType: String(body.networkType || ''),
             islandProfile: record.islandProfile,
           },
@@ -1478,7 +1478,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         if (dev && Number.isFinite(level) && level >= 0 && level <= 100) {
           dev.battery = Math.round(level);
           dev.charging = Boolean(body.charging);
-          dev.signalBars = typeof body.signalBars === 'number' ? Math.max(0, Math.min(4, Math.round(body.signalBars))) : null;
+          const rawBars = Number(body.signalBars);
+          dev.signalBars = Number.isFinite(rawBars) && rawBars >= 0 && rawBars <= 4 ? Math.round(rawBars) : null;
           dev.networkType = String(body.networkType || '');
           broadcastDesktop({
             type: 'device-battery',

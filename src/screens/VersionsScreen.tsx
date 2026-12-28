@@ -26,10 +26,19 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: '2.5.2',
+    date: 'Dec 29, 2026',
+    tag: 'v2.5.2',
+    latest: true,
+    highlights: [
+      'Real 5G / 4G / 3G / Wi-Fi signal label + exact signal strength bars (reads CellSignalStrengthNr on 5G SA/NSA and sends immediately on connect)',
+      'Sleek universal front-facing Android phone with vibrant aurora wallpaper & live status bar on Home (seamless transparent background in Light & Dark modes)',
+    ],
+  },
+  {
     version: '2.5.1',
     date: 'Dec 29, 2026',
     tag: 'v2.5.1',
-    latest: true,
     highlights: [
       'Shows your exact Android About Phone Device Name on desktop (reads Settings.Global.DEVICE_NAME live)',
       'Live Battery percentage + charging indicator and real Mobile Signal strength bars right on the Home page',
