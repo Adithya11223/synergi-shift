@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -59,7 +60,10 @@ fun OnboardingScreen(
         return flat.contains(ctx.packageName)
     }
 
-    fun checkOverlay(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx)
+    fun checkBatteryUnrestricted(): Boolean = runCatching {
+        val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    }.getOrDefault(false)
 
     fun checkCameraAndWifi(): Boolean =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
@@ -68,7 +72,7 @@ fun OnboardingScreen(
     val inputEnabled by com.synergishift.companion.SynergiInputService.enabled.collectAsState()
 
     var filesGranted by remember { mutableStateOf(checkMedia()) }
-    var overlayGranted by remember { mutableStateOf(checkOverlay()) }
+    var batteryGranted by remember { mutableStateOf(checkBatteryUnrestricted()) }
     var notifGranted by remember { mutableStateOf(checkNotifListener()) }
     var wifiGranted by remember { mutableStateOf(checkCameraAndWifi()) }
 
@@ -81,7 +85,7 @@ fun OnboardingScreen(
 
     LaunchedEffect(Unit) {
         filesGranted = checkMedia()
-        overlayGranted = checkOverlay()
+        batteryGranted = checkBatteryUnrestricted()
         notifGranted = checkNotifListener()
         wifiGranted = checkCameraAndWifi()
     }
@@ -203,20 +207,24 @@ fun OnboardingScreen(
                     },
                 )
                 PermissionRowCard(
-                    icon = Icons.Outlined.Cast,
-                    title = "Screen & Overlay",
-                    subtitle = "Show live transfer pill & stream screen",
-                    checked = overlayGranted,
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    title = "Stay Connected (Battery)",
+                    subtitle = "Keep sync alive when screen locks",
+                    checked = batteryGranted,
                     onToggle = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(ctx)) {
+                        try {
                             ctx.startActivity(
                                 Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                                     Uri.parse("package:${ctx.packageName}"),
                                 )
                             )
+                        } catch (_: Exception) {
+                            runCatching {
+                                ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            }
                         }
-                        overlayGranted = checkOverlay()
+                        batteryGranted = checkBatteryUnrestricted()
                     },
                 )
                 PermissionRowCard(
@@ -303,7 +311,7 @@ private fun PermissionRowCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(end = 10.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -315,8 +323,21 @@ private fun PermissionRowCard(
                     Icon(icon, contentDescription = null, tint = SynergiColors.Primary, modifier = Modifier.size(20.dp))
                 }
                 Column {
-                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SynergiColors.Ink)
-                    Text(subtitle, fontSize = 12.sp, color = SynergiColors.InkMuted)
+                    Text(
+                        title,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SynergiColors.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle,
+                        fontSize = 12.sp,
+                        color = SynergiColors.InkMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             StitchToggle(checked = checked, onCheckedChange = { onToggle() })
