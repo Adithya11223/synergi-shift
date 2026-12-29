@@ -672,8 +672,10 @@ class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
                 }
                 savedPath = f.absolutePath
             }
+            SynergiNotifier.showTransferComplete(ctx, "received", safeName, bytesWritten, SessionStore.getPairedComputer(ctx)?.name ?: "Computer")
             writeJson(out, 200, JSONObject().put("ok", true).put("name", safeName).put("sizeBytes", bytesWritten).put("path", savedPath))
         } catch (e: Exception) {
+            SynergiNotifier.showTransferStatus(ctx, "Transfer Failed", safeName, ongoing = false)
             writeJson(out, 500, JSONObject().put("error", e.message ?: "Upload failed"))
         }
     }
@@ -691,6 +693,10 @@ class PhoneFileServer(private val ctx: Context, val port: Int = DEFAULT_PORT) {
             val now = System.currentTimeMillis()
             if (total > 0 && now - lastEmit > 160) {
                 lastEmit = now
+                val pct = ((written * 100) / total).toInt().coerceIn(0, 99)
+                val sec = ((now - startMs).coerceAtLeast(120)) / 1000.0
+                val speed = ((written / (1024.0 * 1024.0)) / sec).toInt().coerceAtLeast(1)
+                SynergiNotifier.showTransferProgress(ctx, "receiving", name, written, total, pct, speed)
             }
         }
         os.flush()

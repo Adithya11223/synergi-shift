@@ -105,7 +105,9 @@ fun WebcamScreen(
     }
 
     DisposableEffect(Unit) {
+        com.synergishift.companion.SynergiNotifier.showWebcamActive(ctx, computerName, true)
         onDispose {
+            com.synergishift.companion.SynergiNotifier.showWebcamActive(ctx, computerName, false)
             CoroutineScope(Dispatchers.IO).launch {
                 SynergiApi.stopStream(hostUrl, token, "webcam")
             }

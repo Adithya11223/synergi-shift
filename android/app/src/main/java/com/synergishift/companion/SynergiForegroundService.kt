@@ -487,9 +487,10 @@ class SynergiForegroundService : Service() {
                                 if (backId != null) {
                                     torchOn = !torchOn
                                     cm.setTorchMode(backId, torchOn)
+                                    SynergiNotifier.showActivity(this@SynergiForegroundService, "Flashlight", if (torchOn) "Turned ON from laptop" else "Turned OFF from laptop")
                                 }
                             }.onFailure {
-                                notifyUser("Flashlight", "Could not toggle flashlight on this device.")
+                                SynergiNotifier.showActivity(this@SynergiForegroundService, "Flashlight", "Could not toggle flashlight on this device.")
                             }
                         }
                         "ringer" -> {
@@ -639,12 +640,14 @@ class SynergiForegroundService : Service() {
                     when (action) {
                         "pause" -> {
                             transferControlMap[fileName] = "paused"
+                            SynergiNotifier.showTransferStatus(this, "Paused: $fileName", "Tap Resume on your laptop to continue", ongoing = false)
                         }
                         "cancel" -> {
                             transferControlMap[fileName] = "cancelled"
                             pendingFileDownloads.remove(fileName)
                             val safeTmpName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                             runCatching { File(File(cacheDir, "synergi_incoming"), safeTmpName).delete() }
+                            SynergiNotifier.showTransferStatus(this, "Transfer Cancelled", fileName, ongoing = false)
                             TransferTracker.updateActive(null)
                         }
                         "resume" -> {
@@ -714,6 +717,7 @@ class SynergiForegroundService : Service() {
                     status = status,
                 )
             )
+            SynergiNotifier.showTransferProgress(this, "receiving", fileName, got, total, pct, speed)
             val now = System.currentTimeMillis()
             if (now - lastPcReport > 450 || pct >= 100) {
                 lastPcReport = now
@@ -745,7 +749,8 @@ class SynergiForegroundService : Service() {
                         mime = mime,
                     ),
                 )
-                notifyUser("Received file from PC", "$fileName saved to Downloads/SYNERGi Shift")
+                val peer = SessionStore.getPairedComputer(this)?.name ?: "Computer"
+                SynergiNotifier.showTransferComplete(this, "received", fileName, savedSize, peer)
                 delay(1800)
                 TransferTracker.updateActive(null)
             }
@@ -844,6 +849,7 @@ class SynergiForegroundService : Service() {
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(title)
                 .setContentText(text)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .build()
             nm.notify(inboxNotifCounter++, n)

@@ -374,6 +374,7 @@ private fun SynergiCompanionApp(
                         status = st,
                     )
                 )
+                SynergiNotifier.showTransferProgress(ctx, "sending", fileName, sent, total, pct, speed)
             }
             busy = false
 
@@ -392,7 +393,9 @@ private fun SynergiCompanionApp(
                         mime = mime,
                     ),
                 )
-                setMsg("Sent $fileName to ${pairedComputer?.name ?: "laptop"}!")
+                val peer = pairedComputer?.name ?: "laptop"
+                SynergiNotifier.showTransferComplete(ctx, "sent", fileName, fileSize, peer)
+                setMsg("Sent $fileName to $peer!")
                 delay(1500)
                 TransferTracker.updateActive(null)
             } else {
@@ -408,6 +411,7 @@ private fun SynergiCompanionApp(
                         status = "Failed",
                     ),
                 )
+                SynergiNotifier.showTransferStatus(ctx, "Transfer Failed", fileName, ongoing = false)
                 setMsg(res.error ?: "Failed to send $fileName", true)
             }
         }
