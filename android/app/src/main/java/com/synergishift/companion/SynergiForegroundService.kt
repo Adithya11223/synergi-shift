@@ -98,6 +98,7 @@ class SynergiForegroundService : Service() {
     private var callManager: SynergiCallManager? = null
     private val transferControlMap = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val pendingFileDownloads = java.util.concurrent.ConcurrentHashMap<String, Triple<String, String, Long>>()
+    @Volatile private var torchOn = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -375,10 +376,11 @@ class SynergiForegroundService : Service() {
                     }
                 }
 
-                // Vivo Office Kit-style automatic Hotspot / Wi-Fi IP discovery on disconnect!
+                // Strictly search ONLY for our exact paired laptop serverId (never connect to another user's laptop on shared Wi-Fi!)
                 if (consecutiveFailures >= 2 && SessionStore.getPairedComputer(this@SynergiForegroundService) != null) {
                     _lastError.value = "Searching Wi-Fi & Hotspot for laptop..."
-                    val discovered = NetworkDiscovery.findLaptop()
+                    val expectedPcId = SessionStore.getPairedComputerId(this@SynergiForegroundService)
+                    val discovered = NetworkDiscovery.findLaptop(expectedServerId = expectedPcId)
                     if (!discovered.isNullOrBlank()) {
                         val devId = SessionStore.getDeviceId(this@SynergiForegroundService)
                         val devName = SessionStore.getDeviceName(this@SynergiForegroundService)
@@ -387,7 +389,8 @@ class SynergiForegroundService : Service() {
                         val newTok = recon.body?.optString("token").orEmpty()
                         if (recon.ok && newTok.isNotBlank()) {
                             val pcName = recon.body?.optString("hostname") ?: SessionStore.getPairedComputer(this@SynergiForegroundService)?.name ?: "Desktop PC"
-                            SessionStore.saveSession(this@SynergiForegroundService, discovered, newTok, devName, pcName)
+                            val pcServerId = recon.body?.optString("serverId").orEmpty()
+                            SessionStore.saveSession(this@SynergiForegroundService, discovered, newTok, devName, pcName, serverId = pcServerId)
                             consecutiveFailures = 0
                             _lastError.value = null
                             continue
@@ -465,6 +468,98 @@ class SynergiForegroundService : Service() {
                             startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             })
+                        }
+                    }
+                }
+            }
+            "quick-control" -> {
+                val ctl = payload.optString("control").trim().lowercase()
+                withContext(Dispatchers.Main) {
+                    when (ctl) {
+                        "torch" -> {
+                            runCatching {
+                                val cm = getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+                                val backId = cm.cameraIdList.firstOrNull { id ->
+                                    cm.getCameraCharacteristics(id)
+                                        .get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) ==
+                                        android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
+                                } ?: cm.cameraIdList.firstOrNull()
+                                if (backId != null) {
+                                    torchOn = !torchOn
+                                    cm.setTorchMode(backId, torchOn)
+                                }
+                            }.onFailure {
+                                notifyUser("Flashlight", "Could not toggle flashlight on this device.")
+                            }
+                        }
+                        "ringer" -> {
+                            runCatching {
+                                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                                val next = when (am.ringerMode) {
+                                    AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
+                                    AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_SILENT
+                                    else -> AudioManager.RINGER_MODE_NORMAL
+                                }
+                                am.ringerMode = next
+                                val label = when (next) {
+                                    AudioManager.RINGER_MODE_NORMAL -> "Ring"
+                                    AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                                    else -> "Silent"
+                                }
+                                notifyUser("Sound Mode", "Switched to $label")
+                            }.onFailure {
+                                runCatching {
+                                    startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    })
+                                }
+                            }
+                        }
+                        "vol-up" -> runCatching {
+                            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                        }
+                        "vol-down" -> runCatching {
+                            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                        }
+                        "find-phone" -> {
+                            scope.launch {
+                                runCatching {
+                                    val tg = ToneGenerator(AudioManager.STREAM_ALARM, 95)
+                                    repeat(3) {
+                                        tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 420)
+                                        delay(620)
+                                    }
+                                    tg.release()
+                                }
+                            }
+                            notifyUser("Find My Phone", "Ringing from your laptop!")
+                        }
+                        "quick-settings" -> {
+                            val ok = SynergiInputService.performNav("quick-settings")
+                            if (!ok) notifyUser("Quick Settings", "Enable Laptop Touch Control in Accessibility to pull down the shade.")
+                        }
+                        "wifi" -> openPanelOrSetting(
+                            panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.provider.Settings.Panel.ACTION_WIFI else null,
+                            fallback = android.provider.Settings.ACTION_WIFI_SETTINGS,
+                        )
+                        "mobile-data" -> openPanelOrSetting(
+                            panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else null,
+                            fallback = android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS,
+                        )
+                        "bluetooth" -> openPanelOrSetting(null, android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+                        "location" -> openPanelOrSetting(null, android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                        "airplane" -> openPanelOrSetting(null, android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+                        "dnd" -> openPanelOrSetting(null, android.provider.Settings.ACTION_SOUND_SETTINGS)
+                        "hotspot" -> {
+                            val opened = runCatching {
+                                startActivity(Intent().apply {
+                                    component = android.content.ComponentName("com.android.settings", "com.android.settings.TetherSettings")
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                })
+                            }.isSuccess
+                            if (!opened) openPanelOrSetting(null, android.provider.Settings.ACTION_WIRELESS_SETTINGS)
                         }
                     }
                 }
@@ -633,7 +728,7 @@ class SynergiForegroundService : Service() {
                 pendingFileDownloads.remove(fileName)
                 transferControlMap.remove(fileName)
                 val savedSize = tmpFile.length()
-                saveStreamToDownloads(fileName, mime, tmpFile)
+                val savedUri = saveStreamToDownloads(fileName, mime, tmpFile)
                 try { tmpFile.delete() } catch (_: Exception) {}
                 playCue("success")
                 val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -646,6 +741,8 @@ class SynergiForegroundService : Service() {
                         direction = "received",
                         timeLabel = hhmm,
                         status = "Received",
+                        localUri = savedUri?.toString().orEmpty(),
+                        mime = mime,
                     ),
                 )
                 notifyUser("Received file from PC", "$fileName saved to Downloads/SYNERGi Shift")
@@ -673,8 +770,21 @@ class SynergiForegroundService : Service() {
         }
     }
 
-    private fun saveStreamToDownloads(fileName: String, mime: String, srcFile: File) {
-        try {
+    private fun openPanelOrSetting(panel: String?, fallback: String) {
+        val openedPanel = if (!panel.isNullOrBlank()) {
+            runCatching {
+                startActivity(Intent(panel).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            }.isSuccess
+        } else false
+        if (!openedPanel) {
+            runCatching {
+                startActivity(Intent(fallback).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            }
+        }
+    }
+
+    private fun saveStreamToDownloads(fileName: String, mime: String, srcFile: File): android.net.Uri? {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, fileName)
@@ -682,7 +792,7 @@ class SynergiForegroundService : Service() {
                     put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/SYNERGi Shift")
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
                 contentResolver.openOutputStream(uri)?.use { os ->
                     java.io.FileInputStream(srcFile).use { ins ->
                         ins.copyTo(os, bufferSize = 64 * 1024)
@@ -691,6 +801,7 @@ class SynergiForegroundService : Service() {
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
                 contentResolver.update(uri, values, null, null)
+                uri
             } else {
                 val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "SYNERGi Shift")
                 dir.mkdirs()
@@ -700,8 +811,10 @@ class SynergiForegroundService : Service() {
                         ins.copyTo(os, bufferSize = 64 * 1024)
                     }
                 }
+                android.net.Uri.fromFile(dest)
             }
         } catch (_: Exception) {
+            null
         }
     }
 

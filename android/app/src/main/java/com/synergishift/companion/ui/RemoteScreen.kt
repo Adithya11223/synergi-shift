@@ -35,8 +35,10 @@ import org.json.JSONObject
 @Composable
 fun RemoteScreen(
     computerName: String,
+    pcStatsLabel: String = "",
     onBack: () -> Unit,
     onSendCommand: (JSONObject) -> Unit,
+    onPcPower: (String) -> Unit = {},
 ) {
     var mode by remember { mutableStateOf("Trackpad") }
     var showKeyboardDialog by remember { mutableStateOf(false) }
@@ -344,6 +346,56 @@ fun RemoteScreen(
                 }
                 IconButton(onClick = { onSendCommand(JSONObject().put("action", "command").put("command", "vol_up")) }) {
                     Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Volume Up", tint = SynergiColors.Ink)
+                }
+            }
+        }
+
+        // Laptop System Stats & Power Strip
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = SynergiColors.SurfaceCard,
+            border = BorderStroke(1.dp, SynergiColors.OutlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = computerName,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SynergiColors.Ink,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = pcStatsLabel.ifBlank { "Live PC control" },
+                        fontSize = 11.sp,
+                        color = SynergiColors.InkMuted,
+                        maxLines = 1,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { onPcPower("lock") },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Text("Lock", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SynergiColors.Ink)
+                    }
+                    OutlinedButton(
+                        onClick = { onPcPower("sleep") },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Text("Sleep", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = SynergiColors.Error)
+                    }
                 }
             }
         }

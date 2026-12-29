@@ -186,6 +186,8 @@ interface SynergiContextValue {
   mediaPopup: MediaPopupItem | null;
   dismissMediaPopup: () => void;
   callState: CallHandoffState | null;
+  otpItem: OtpItem | null;
+  dismissOtp: () => void;
   sendCallAction: (action: 'answer' | 'hangup') => Promise<void>;
   syncWebcamConfig: (patch: {
     camera?: 'front' | 'back';
@@ -200,6 +202,14 @@ interface SynergiContextValue {
   checkingUpdate: boolean;
   checkForUpdates: (manual?: boolean) => Promise<void>;
   dismissUpdateBanner: () => void;
+}
+
+export interface OtpItem {
+  code: string;
+  app: string;
+  title: string;
+  deviceName: string;
+  ts: number;
 }
 
 export interface CallHandoffState {
@@ -310,6 +320,10 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [liveTransfer, setLiveTransfer] = useState<LiveTransferProgress | null>(null);
   const [mediaPopup, setMediaPopup] = useState<MediaPopupItem | null>(null);
   const [callState, setCallState] = useState<CallHandoffState | null>(null);
+  const [otpItem, setOtpItem] = useState<OtpItem | null>(null);
+  const lastBatteryAlertRef = useRef<'full' | 'low' | null>(null);
+  const settingsRef = useRef<AppSettings>(settings);
+  settingsRef.current = settings;
   const noteSyncTimerRef = useRef<number | null>(null);
   const dismissMediaPopup = useCallback(() => setMediaPopup(null), []);
   const [mirrorStatus, setMirrorStatus] = useState<MirrorStatusAck | null>(null);
@@ -324,7 +338,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '2.6.6',
+    version: '3.0.0',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',
@@ -423,19 +437,39 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         );
       } else if (event.type === 'device-battery' && event.payload?.deviceName) {
         const key = String(event.payload.deviceName).trim().toLowerCase().replace(/\s+/g, ' ');
+        const lvl = Number(event.payload.battery);
+        const isCharging = Boolean(event.payload.charging);
+        if (lvl >= 100 && isCharging && lastBatteryAlertRef.current !== 'full') {
+          lastBatteryAlertRef.current = 'full';
+          pushToast(`${event.payload.deviceName} is 100% charged — safe to unplug.`, 'success');
+        } else if (lvl > 0 && lvl <= 20 && !isCharging && lastBatteryAlertRef.current !== 'low') {
+          lastBatteryAlertRef.current = 'low';
+          pushToast(`${event.payload.deviceName} battery low (${lvl}%) — plug in soon.`, 'info');
+        } else if (lvl > 25 && lvl < 95) {
+          lastBatteryAlertRef.current = null;
+        }
         setDevices((prev) =>
           prev.map((d) =>
             d.name.trim().toLowerCase().replace(/\s+/g, ' ') === key
               ? {
                   ...d,
-                  battery: Number(event.payload.battery),
-                  charging: Boolean(event.payload.charging),
+                  battery: lvl,
+                  charging: isCharging,
                   signalBars: typeof event.payload.signalBars === 'number' ? event.payload.signalBars : d.signalBars,
                   networkType: event.payload.networkType || d.networkType,
                 }
               : d
           )
         );
+      } else if (event.type === 'otp' && event.payload?.code) {
+        setOtpItem({
+          code: String(event.payload.code),
+          app: String(event.payload.app || 'Messages'),
+          title: String(event.payload.title || ''),
+          deviceName: String(event.payload.deviceName || 'Phone'),
+          ts: Number(event.payload.ts || Date.now()),
+        });
+        playSound('success');
       } else if (event.type === 'device-forgotten' && event.payload) {
         const key = String(event.payload.deviceName || '').trim().toLowerCase().replace(/\s+/g, ' ');
         setDevices((prev) =>
@@ -611,6 +645,19 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
         pushToast('Copied from phone to laptop clipboard!', 'success');
       } else if (event.type === 'notification' && event.payload?.body) {
+        const s = settingsRef.current;
+        const isQuietNow = (() => {
+          if (!s.quietHoursEnabled) return false;
+          const now = new Date();
+          const curMin = now.getHours() * 60 + now.getMinutes();
+          const parseMin = (hhmm: string, def: number) => {
+            const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+            return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : def;
+          };
+          const start = parseMin(s.quietHoursStart || '22:00', 22 * 60);
+          const end = parseMin(s.quietHoursEnd || '07:00', 7 * 60);
+          return start <= end ? curMin >= start && curMin < end : curMin >= start || curMin < end;
+        })();
         setNotifications((prev) => [
           {
             id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -622,9 +669,11 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
             notifKey: event.payload.notifKey ? String(event.payload.notifKey) : undefined,
             accent: event.payload.app === 'WhatsApp' ? 'secondary' : 'primary',
           },
-          ...prev,
+          ...prev.slice(0, 49),
         ]);
-        pushToast(`New notification: ${event.payload.title || 'Phone'}`, 'info');
+        if (!isQuietNow && s.liveNotifications) {
+          pushToast(`New notification: ${event.payload.title || 'Phone'}`, 'info');
+        }
       } else if (event.type === 'file' && event.payload?.name) {
         const sizeBytes = Number(event.payload.sizeBytes || 0);
         const newFile: PhoneFileItem = {
@@ -1929,6 +1978,8 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     mediaPopup,
     dismissMediaPopup,
     callState,
+    otpItem,
+    dismissOtp: () => setOtpItem(null),
     sendCallAction,
     syncWebcamConfig,
     mirrorStatus,

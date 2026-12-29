@@ -259,6 +259,24 @@ object SynergiApi {
     suspend fun sendRemote(baseUrl: String, token: String, payload: JSONObject): ApiResult =
         postJson(baseUrl, "/api/remote", payload, token, readTimeoutMs = 4000)
 
+    suspend fun sendOtp(baseUrl: String, token: String, code: String, app: String, title: String): ApiResult =
+        postJson(
+            baseUrl,
+            "/api/otp",
+            JSONObject().put("code", code).put("app", app).put("title", title),
+            token,
+            readTimeoutMs = 4000,
+        )
+
+    suspend fun sendOpenUrl(baseUrl: String, token: String, url: String): ApiResult =
+        postJson(baseUrl, "/api/open-url", JSONObject().put("url", url), token, readTimeoutMs = 4000)
+
+    suspend fun getPcStats(baseUrl: String, token: String): ApiResult =
+        getJson(baseUrl, "/api/pc-stats", token = token, timeoutMs = 4000)
+
+    suspend fun sendPcPower(baseUrl: String, token: String, action: String): ApiResult =
+        postJson(baseUrl, "/api/pc-power", JSONObject().put("action", action), token, readTimeoutMs = 4000)
+
     suspend fun reportTransferProgress(
         baseUrl: String,
         token: String,

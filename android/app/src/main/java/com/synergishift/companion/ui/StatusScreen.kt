@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -149,17 +150,20 @@ fun StatusScreen(
                         )
                         Text(
                             text = "Connected to $computerName",
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = SynergiColors.Ink,
                             textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Text(
-                        text = "${computerIp.ifBlank { "Local LAN" }} • Wi-Fi",
+                        text = if (sseConnected) "Live sync active" else "Reconnecting...",
                         fontSize = 12.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = SynergiColors.InkMuted,
+                        fontWeight = FontWeight.Medium,
+                        color = if (sseConnected) SynergiColors.Secondary else SynergiColors.InkMuted,
+                        maxLines = 1,
                     )
                 }
             }
@@ -175,12 +179,19 @@ fun StatusScreen(
                     CapabilityRow(
                         title = "File & Photo Access",
                         status = when {
-                            !allFilesGranted -> "Allow All Files"
-                            fileServerRunning -> "Live • 47821"
+                            !allFilesGranted -> "Allow"
+                            fileServerRunning -> "Ready"
                             else -> "Share"
                         },
                         statusColor = if (!allFilesGranted) SynergiColors.Error else SynergiColors.Secondary,
                         onClick = { if (!allFilesGranted) onRequestAllFiles() else onOpenTransfer() },
+                    )
+                    HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
+                    CapabilityRow(
+                        title = "Transfer History",
+                        status = "View & Open",
+                        statusColor = SynergiColors.Primary,
+                        onClick = onOpenTransfer,
                     )
                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.7f))
                     CapabilityRow(
@@ -294,13 +305,14 @@ private fun CapabilityRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
         ) {
             Icon(
                 imageVector = Icons.Outlined.CheckCircle,
@@ -310,20 +322,24 @@ private fun CapabilityRow(
             )
             Text(
                 text = title,
-                fontSize = 15.sp,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = SynergiColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
                 text = status,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = statusColor,
+                maxLines = 1,
+                softWrap = false,
             )
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,

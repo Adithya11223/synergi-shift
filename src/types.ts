@@ -128,6 +128,9 @@ export interface AppSettings {
   launchOnStartup: boolean;
   minimizeToTray: boolean;
   soundEffects?: boolean;
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: string;
+  quietHoursEnd?: string;
   themeMode?: 'light' | 'dark' | 'system';
   downloadFolder: string;
   mirrorAudioOutput: 'laptop' | 'phone' | 'both';

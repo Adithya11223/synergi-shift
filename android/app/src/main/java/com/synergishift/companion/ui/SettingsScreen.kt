@@ -51,6 +51,7 @@ fun SettingsScreen(
     val ctx = LocalContext.current
     var autoConnect by remember { mutableStateOf(SessionStore.isAutoConnectEnabled(ctx)) }
     var keepAlive by remember { mutableStateOf(SessionStore.isBgKeepAliveEnabled(ctx)) }
+    var appLock by remember { mutableStateOf(SessionStore.isAppLockEnabled(ctx)) }
 
     val mediaGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
@@ -160,6 +161,26 @@ fun SettingsScreen(
                                 onCheckedChange = {
                                     autoConnect = it
                                     SessionStore.setAutoConnectEnabled(ctx, it)
+                                },
+                            )
+                        }
+                        HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.65f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text("App Lock (Biometric / PIN)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SynergiColors.Ink)
+                                Text("Ask for screen lock before opening app", fontSize = 12.sp, color = SynergiColors.InkMuted)
+                            }
+                            StitchToggle(
+                                checked = appLock,
+                                onCheckedChange = {
+                                    appLock = it
+                                    SessionStore.setAppLockEnabled(ctx, it)
                                 },
                             )
                         }
@@ -290,18 +311,75 @@ fun SettingsScreen(
                     }
                 }
             }
+            // Terms & Privacy Guarantee
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "TERMS & PRIVACY",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SynergiColors.InkMuted,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = SynergiColors.SurfaceCard,
+                    border = BorderStroke(1.dp, SynergiColors.OutlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "100% Local & Risk-Free",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SynergiColors.Ink,
+                        )
+                        Text(
+                            text = "No files, photos, clipboard items, notes, notifications, or calls are ever sent to developers, Synergi Group servers, or any third party. Everything stays strictly between your paired devices over local Wi-Fi or hotspot.",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = SynergiColors.InkMuted,
+                        )
+                        Text(
+                            text = "Keep your pairing PIN private and tap Forget anytime to revoke access.",
+                            fontSize = 11.5.sp,
+                            color = SynergiColors.InkMuted,
+                        )
+                    }
+                }
+            }
         }
 
-        Text(
-            text = "SYNERGi Shift Mobile v${UpdateChecker.CURRENT_VERSION}",
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
-            color = SynergiColors.InkMuted,
-            textAlign = TextAlign.Center,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
-        )
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "Designed and Built by Synergi Group",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = SynergiColors.Ink,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "Made by Synergi Group • All Copyrights Reserved @ SynergiShift",
+                fontSize = 11.sp,
+                color = SynergiColors.InkMuted,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "SYNERGi Shift Mobile v${UpdateChecker.CURRENT_VERSION}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = SynergiColors.InkMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -311,15 +389,23 @@ private fun PermissionSummaryRow(label: String, granted: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 14.5.sp, color = SynergiColors.Ink)
+        Text(
+            label,
+            fontSize = 14.5.sp,
+            color = SynergiColors.Ink,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Text(
             text = if (granted) "Granted" else "Needed",
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (granted) SynergiColors.Secondary else SynergiColors.Error,
+            maxLines = 1,
         )
     }
 }

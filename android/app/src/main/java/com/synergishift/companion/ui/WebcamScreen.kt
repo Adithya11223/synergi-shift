@@ -409,11 +409,13 @@ private fun SegmentedControlRow(
                     ) {
                         Text(
                             text = text,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (active) Color.White else SynergiColors.InkMuted,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 7.dp),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
                         )
                     }
                 }

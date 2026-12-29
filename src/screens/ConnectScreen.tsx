@@ -10,6 +10,16 @@ import {
   Copy,
   RefreshCw,
   Zap,
+  Wifi,
+  Signal,
+  Bluetooth,
+  MapPin,
+  Radio,
+  Flashlight,
+  Volume2,
+  Plane,
+  SlidersHorizontal,
+  BellRing,
 } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 import { QrCodeSvg } from '../components/QrCodeSvg';
@@ -96,7 +106,7 @@ const FrontAndroidPhone: React.FC<{
   const bars = typeof signalBars === 'number' && signalBars >= 0 ? Math.min(4, signalBars) : 0;
 
   if (compact) {
-    return (
+  return (
       <div className="w-[30px] h-[64px] rounded-[7px] bg-gradient-to-b from-[#33444D] via-[#121B20] to-[#1E2A31] p-[2px] shadow-[0_6px_14px_rgba(0,0,0,0.32)] ring-1 ring-white/15 shrink-0">
         <div
           className="w-full h-full rounded-[5px] relative overflow-hidden"
@@ -203,10 +213,37 @@ export const ConnectScreen: React.FC = () => {
     copyPin,
     navigate,
     activeTransfersCount,
+    pushToast,
     unreadNotificationsCount,
   } = useSynergi();
 
   const [showQrOverride, setShowQrOverride] = useState(false);
+
+  const sendQuickControl = async (control: string, label: string, direct = false) => {
+    if (!activeDevice) {
+      pushToast('Connect your phone first to use Phone Controls.', 'error');
+      return;
+    }
+    const port = systemInfo.serverPort || 47820;
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/push`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'quick-control', payload: { control } }),
+      });
+      const data = await res.json().catch(() => ({ ok: false, delivered: 0 }));
+      if (data.ok && data.delivered > 0) {
+        pushToast(
+          direct ? `Triggered ${label} on ${activeDevice.name}` : `Opened ${label} panel on ${activeDevice.name}`,
+          'success'
+        );
+      } else {
+        pushToast(`Could not reach ${activeDevice.name}.`, 'error');
+      }
+    } catch {
+      pushToast(`Failed to reach ${activeDevice.name}.`, 'error');
+    }
+  };
 
   return (
     <div className="flex flex-col gap-7 max-w-6xl w-full mx-auto">
@@ -400,7 +437,7 @@ export const ConnectScreen: React.FC = () => {
               ) : (
                 devices.map((device) => {
                   const isActive = device.status === 'active';
-                  return (
+  return (
                     <div
                       key={device.id}
                       className={`rounded-md p-3 flex items-center justify-between gap-3 border spring-card ${
@@ -460,6 +497,52 @@ export const ConnectScreen: React.FC = () => {
                 })
               )}
             </div>
+          </section>
+
+          {/* Phone Control Center (Notification Center style quick actions) */}
+          <section className="glass-panel border border-outline-variant/45 rounded-lg p-5 sm:p-6 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="font-headline text-title-lg text-on-surface">Phone Controls</h2>
+              <span className="font-body text-[11px] text-on-surface-variant">
+                {activeDevice ? activeDevice.name : 'Connect phone'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {[
+                { id: 'wifi', label: 'Wi-Fi', icon: Wifi, direct: false },
+                { id: 'mobile-data', label: 'Mobile Data', icon: Signal, direct: false },
+                { id: 'bluetooth', label: 'Bluetooth', icon: Bluetooth, direct: false },
+                { id: 'location', label: 'Location', icon: MapPin, direct: false },
+                { id: 'hotspot', label: 'Hotspot', icon: Radio, direct: false },
+                { id: 'airplane', label: 'Airplane', icon: Plane, direct: false },
+                { id: 'torch', label: 'Flashlight', icon: Flashlight, direct: true },
+                { id: 'ringer', label: 'Sound Mode', icon: Volume2, direct: true },
+                { id: 'find-phone', label: 'Find Phone', icon: BellRing, direct: true },
+                { id: 'quick-settings', label: 'Shade', icon: SlidersHorizontal, direct: true },
+              ].map(({ id, label, icon: Icon, direct }) => (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={!activeDevice}
+                  onClick={() => void sendQuickControl(id, label, direct)}
+                  className="p-3 rounded-md bg-surface-container-low/75 border border-outline-variant/40 hover:border-primary/45 hover:bg-surface-container disabled:opacity-45 flex items-center gap-2.5 text-left min-w-0 spring-card"
+                >
+                  <div
+                    className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 ${
+                      direct
+                        ? 'bg-secondary-container text-on-secondary-container'
+                        : 'bg-primary-container/12 text-primary'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <span className="font-label text-[12px] text-on-surface truncate">{label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="font-body text-[11px] text-on-surface-variant leading-snug">
+              Flashlight, Sound Mode, Find Phone &amp; Shade act directly; radios open the phone&apos;s quick panel.
+            </p>
           </section>
 
           <section className="glass-panel border border-outline-variant/45 rounded-lg p-6 flex flex-col gap-3.5">

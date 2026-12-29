@@ -21,6 +21,8 @@ data class TransferRecord(
     val direction: String, // "sent" | "received"
     val timeLabel: String,
     val status: String, // "Sent" | "Received" | "Failed"
+    val localUri: String = "",
+    val mime: String = "",
 )
 
 data class ActiveTransferState(
@@ -55,9 +57,15 @@ object TransferTracker {
 
     fun record(ctx: Context, item: TransferRecord) {
         ensureLoaded(ctx)
-        val updated = (listOf(item) + _history.value).take(30)
+        val updated = (listOf(item) + _history.value).take(100)
         _history.value = updated
         SessionStore.saveTransferHistory(ctx, updated)
+    }
+
+    fun clearHistory(ctx: Context) {
+        loaded = true
+        _history.value = emptyList()
+        SessionStore.saveTransferHistory(ctx, emptyList())
     }
 }
 
@@ -68,12 +76,14 @@ object SessionStore {
     private const val KEY_TOKEN = "token"
     private const val KEY_DEVICE = "device_name"
     private const val KEY_PC_NAME = "pc_name"
+    private const val KEY_PC_ID = "pc_server_id"
     private const val KEY_PC_IP = "pc_ip"
     private const val KEY_PC_TIME = "pc_time"
     private const val KEY_NOTIF_SYNC = "notif_sync"
     private const val KEY_ALLOWED_APPS = "allowed_apps"
     private const val KEY_AUTO_CONNECT = "auto_connect"
     private const val KEY_BG_KEEP_ALIVE = "bg_keep_alive"
+    private const val KEY_APP_LOCK = "app_lock"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
     private const val KEY_HISTORY = "transfer_history_v1"
 
@@ -151,6 +161,9 @@ object SessionStore {
         return PairedComputer(hostUrl = host, name = name, ip = ip, lastConnectedMs = ts)
     }
 
+    fun getPairedComputerId(ctx: Context): String? =
+        prefs(ctx).getString(KEY_PC_ID, null)?.takeIf { it.isNotBlank() }
+
     fun saveSession(
         ctx: Context,
         hostUrl: String,
@@ -158,6 +171,7 @@ object SessionStore {
         deviceName: String,
         computerName: String = "Desktop PC",
         computerIp: String = "",
+        serverId: String = "",
     ) {
         val cleanHost = hostUrl.trimEnd('/')
         val extractedIp = computerIp.ifBlank {
@@ -174,6 +188,9 @@ object SessionStore {
             .putString(KEY_PC_NAME, computerName.ifBlank { "Desktop PC" })
             .putString(KEY_PC_IP, extractedIp)
             .putLong(KEY_PC_TIME, System.currentTimeMillis())
+            .apply {
+                if (serverId.isNotBlank()) putString(KEY_PC_ID, serverId.trim())
+            }
             .apply()
     }
 
@@ -190,6 +207,7 @@ object SessionStore {
             .remove(KEY_TOKEN)
             .remove(KEY_HOST)
             .remove(KEY_PC_NAME)
+            .remove(KEY_PC_ID)
             .remove(KEY_PC_IP)
             .remove(KEY_PC_TIME)
             .apply()
@@ -221,6 +239,11 @@ object SessionStore {
         prefs(ctx).edit().putBoolean(KEY_BG_KEEP_ALIVE, enabled).apply()
     }
 
+    fun isAppLockEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_APP_LOCK, false)
+    fun setAppLockEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_APP_LOCK, enabled).apply()
+    }
+
     fun isOnboardingDone(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ONBOARDING_DONE, false)
     fun setOnboardingDone(ctx: Context, done: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
@@ -241,6 +264,8 @@ object SessionStore {
                             direction = o.optString("direction", "sent"),
                             timeLabel = o.optString("timeLabel"),
                             status = o.optString("status", "Sent"),
+                            localUri = o.optString("localUri", ""),
+                            mime = o.optString("mime", ""),
                         )
                     )
                 }
@@ -261,6 +286,8 @@ object SessionStore {
                     .put("direction", item.direction)
                     .put("timeLabel", item.timeLabel)
                     .put("status", item.status)
+                    .put("localUri", item.localUri)
+                    .put("mime", item.mime)
             )
         }
         prefs(ctx).edit().putString(KEY_HISTORY, arr.toString()).apply()

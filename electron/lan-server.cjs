@@ -1,11 +1,13 @@
 'use strict';
 
 const http = require('node:http');
+const crypto = require('node:crypto');
 const dgram = require('node:dgram');
 const net = require('node:net');
 const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 
 function escapeHtml(str) {
   return String(str)
@@ -50,7 +52,7 @@ function getLocalIp() {
 }
 
 function generatePin() {
-  const n = Math.floor(100000 + Math.random() * 900000);
+  const n = crypto.randomInt(100000, 1000000);
   const s = String(n);
   return `${s.slice(0, 3)}-${s.slice(3)}`;
 }
@@ -631,16 +633,32 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
 
   const normalizeKey = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
+  const serverIdPath = path.join(path.dirname(knownDevicesPath), 'server-id.txt');
+  let serverId = '';
+  try {
+    if (fs.existsSync(serverIdPath)) {
+      serverId = fs.readFileSync(serverIdPath, 'utf8').trim();
+    }
+    if (!serverId) {
+      serverId = `pc-${crypto.randomBytes(12).toString('hex')}`;
+      fs.writeFileSync(serverIdPath, serverId, 'utf8');
+    }
+  } catch {
+    serverId = `pc-${crypto.randomBytes(12).toString('hex')}`;
+  }
+
+  const pairFailTracker = new Map(); // ip -> { count, resetAt }
+
   const upsertTokenForDevice = ({ deviceId, deviceName, ip, filePort }) => {
     const cleanName = String(deviceName || 'Android Phone').slice(0, 60);
-    const stableId = String(deviceId || `name-${normalizeKey(cleanName)}`).slice(0, 80);
-    const nameKey = normalizeKey(cleanName);
+    // Strict unique deviceId ONLY — never merge two different users who share the same phone model name (e.g. "I2401")!
+    const stableId = String(deviceId || `dev-${crypto.randomBytes(12).toString('hex')}`).slice(0, 80);
     const islandProfile = resolveIslandProfile(cleanName);
     const now = Date.now();
 
-    // Remove stale duplicate tokens for the exact same known deviceId OR deviceName!
+    // Remove stale duplicate tokens ONLY for the exact same deviceId
     for (const [oldTok, oldDev] of Array.from(validTokens.entries())) {
-      if (oldDev.deviceId === stableId || normalizeKey(oldDev.deviceName) === nameKey) {
+      if (oldDev.deviceId === stableId) {
         validTokens.delete(oldTok);
         for (const [res, tok] of Array.from(phoneClients.entries())) {
           if (tok === oldTok) {
@@ -650,14 +668,8 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         }
       }
     }
-    // Remove stale knownDevices sharing the same display name with a different temp id
-    for (const [oldId, oldKnown] of Array.from(knownDevices.entries())) {
-      if (oldId !== stableId && normalizeKey(oldKnown.deviceName) === nameKey) {
-        knownDevices.delete(oldId);
-      }
-    }
 
-    const token = `${stableId}-${now}-${Math.random().toString(36).slice(2, 8)}`;
+    const token = `tok-${crypto.randomBytes(24).toString('hex')}`;
     const record = {
       deviceId: stableId,
       deviceName: cleanName,
@@ -831,6 +843,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           const reply = Buffer.from(
             JSON.stringify({
               app: 'SYNERGiShift',
+              serverId,
               hostname,
               ip: getLocalIp(),
               port: activePort,
@@ -845,6 +858,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           const payload = Buffer.from(
             JSON.stringify({
               app: 'SYNERGiShift',
+              serverId,
               hostname,
               ip: getLocalIp(),
               port: activePort,
@@ -1028,7 +1042,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '2.6.6',
+      version: '3.0.0',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1076,21 +1090,18 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
 
     if (req.method === 'GET' && url.pathname === '/api/ping') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, ts: Date.now(), pairedCount: validTokens.size, connectedCount: new Set(phoneClients.values()).size }));
+      res.end(JSON.stringify({ ok: true, serverId, ts: Date.now(), pairedCount: validTokens.size, connectedCount: new Set(phoneClients.values()).size }));
       return;
     }
 
     if (req.method === 'GET' && url.pathname === '/api/info') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(getInfo()));
-      return;
-    }
-
-    if (req.method === 'GET' && url.pathname === '/api/island-profile') {
-      const device = url.searchParams.get('device') || '';
-      const profile = resolveIslandProfile(device);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, supported: Boolean(profile), profile }));
+      if (isLoopback(req)) {
+        res.end(JSON.stringify(getInfo()));
+      } else {
+        // Never leak the 6-digit pairing PIN or paired devices list to other users on shared Wi-Fi!
+        res.end(JSON.stringify({ ok: true, serverId, hostname, version: '3.0.0' }));
+      }
       return;
     }
 
@@ -1400,6 +1411,12 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
 
     // Zero-copy streaming endpoint for multi-GB PC -> Phone transfers (supports HTTP Range resume!)
     if (req.method === 'GET' && url.pathname.startsWith('/api/shared-stream/')) {
+      const reqTok = String(url.searchParams.get('token') || req.headers['x-synergi-token'] || '');
+      if (!isLoopback(req) && !validTokens.has(reqTok)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized — paired session token required' }));
+        return;
+      }
       const shareId = decodeURIComponent(url.pathname.slice('/api/shared-stream/'.length));
       const entry = sharedFileMap.get(shareId);
       if (!entry || !fs.existsSync(entry.fullPath)) {
@@ -1507,8 +1524,14 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       return;
     }
 
-    // Download shared/uploaded file (allowed for loopback or paired token)
+    // Download shared/uploaded file (strictly allowed ONLY for loopback or paired token)
     if (req.method === 'GET' && url.pathname.startsWith('/api/files/')) {
+      const reqTok = String(url.searchParams.get('token') || req.headers['x-synergi-token'] || '');
+      if (!isLoopback(req) && !validTokens.has(reqTok)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized — paired session token required' }));
+        return;
+      }
       const requested = sanitizeFileName(decodeURIComponent(url.pathname.slice('/api/files/'.length)));
       const fullPath = path.join(resolvedDownloads, requested);
       if (!fullPath.startsWith(path.resolve(resolvedDownloads)) || !fs.existsSync(fullPath)) {
@@ -1669,13 +1692,11 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
     if (req.method === 'POST' && url.pathname === '/api/reconnect') {
       try {
         const body = await readBodyJson(req);
-        const deviceId = String(body.deviceId || '');
+        const deviceId = String(body.deviceId || '').trim();
         const deviceName = String(body.deviceName || 'Android Phone').slice(0, 60);
         const clientIp = (req.socket.remoteAddress || '').replace('::ffff:', '') || localIp;
-        const nameKey = normalizeKey(deviceName);
-        const known =
-          (deviceId && knownDevices.get(deviceId)) ||
-          Array.from(knownDevices.values()).find((k) => normalizeKey(k.deviceName) === nameKey);
+        // STRICT deviceId-only reconnect — never allow another user with the same phone model name (e.g. "I2401") to hijack a session!
+        const known = deviceId ? knownDevices.get(deviceId) : null;
         if (!known) {
           res.writeHead(401, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Device not paired yet — scan QR code or enter PIN.' }));
@@ -1704,7 +1725,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           },
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, token, hostname, islandSupported: Boolean(record.islandProfile), islandProfile: record.islandProfile }));
+        res.end(JSON.stringify({ ok: true, token, serverId, hostname, islandSupported: false, islandProfile: null }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
@@ -1714,16 +1735,26 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
 
     if (req.method === 'POST' && url.pathname === '/api/pair') {
       try {
+        const clientIp = (req.socket.remoteAddress || '').replace('::ffff:', '') || localIp;
+        const nowTs = Date.now();
+        const tracker = pairFailTracker.get(clientIp);
+        if (tracker && nowTs < tracker.resetAt && tracker.count >= 6) {
+          res.writeHead(429, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Too many wrong PIN attempts. Wait 60 seconds and try again.' }));
+          return;
+        }
         const body = await readBodyJson(req);
         const submitted = String(body.pin || '').replace(/[^0-9]/g, '');
         const expected = pin.replace(/[^0-9]/g, '');
         if (submitted !== expected) {
+          const nextCount = tracker && nowTs < tracker.resetAt ? tracker.count + 1 : 1;
+          pairFailTracker.set(clientIp, { count: nextCount, resetAt: nowTs + 60000 });
           res.writeHead(401, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Invalid pairing PIN. Check the laptop screen.' }));
           return;
         }
+        pairFailTracker.delete(clientIp);
         const deviceName = String(body.deviceName || 'Android Phone').slice(0, 60);
-        const clientIp = (req.socket.remoteAddress || '').replace('::ffff:', '') || localIp;
         const { token, record } = upsertTokenForDevice({
           deviceId: body.deviceId,
           deviceName,
@@ -1746,7 +1777,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
           },
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, token, hostname, islandSupported: Boolean(record.islandProfile), islandProfile: record.islandProfile }));
+        res.end(JSON.stringify({ ok: true, token, serverId, hostname, islandSupported: false, islandProfile: null }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
@@ -2157,6 +2188,97 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/otp') {
+        const body = await readBodyJson(req, 16 * 1024);
+        const code = String(body.code || '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 12);
+        if (!code) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'OTP code missing' }));
+          return;
+        }
+        const dev = validTokens.get(token);
+        broadcastDesktop({
+          type: 'otp',
+          payload: {
+            code,
+            app: String(body.app || 'Messages').slice(0, 40),
+            title: String(body.title || '').slice(0, 80),
+            deviceName: dev?.deviceName || 'Android Phone',
+            ts: Date.now(),
+          },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/open-url') {
+        const body = await readBodyJson(req, 16 * 1024);
+        const target = String(body.url || '').trim();
+        if (!/^https?:\/\/\S+$/i.test(target)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Only http/https links are allowed' }));
+          return;
+        }
+        const dev = validTokens.get(token);
+        broadcastDesktop({
+          type: 'open-url',
+          payload: { url: target, deviceName: dev?.deviceName || 'Android Phone' },
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/pc-stats') {
+        const totalMem = os.totalmem();
+        const freeMem = os.freemem();
+        const usedMem = Math.max(0, totalMem - freeMem);
+        const memPct = totalMem > 0 ? Math.round((usedMem * 100) / totalMem) : 0;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            hostname,
+            platform: process.platform,
+            cpuCount: os.cpus().length,
+            memUsedGb: Number((usedMem / (1024 ** 3)).toFixed(1)),
+            memTotalGb: Number((totalMem / (1024 ** 3)).toFixed(1)),
+            memPct,
+            uptimeMin: Math.round(os.uptime() / 60),
+          })
+        );
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/pc-power') {
+        const body = await readBodyJson(req, 8 * 1024);
+        const action = String(body.action || '').toLowerCase();
+        if (action === 'lock') {
+          if (process.platform === 'darwin') {
+            execFile('pmset', ['displaysleepnow'], () => {});
+          } else if (process.platform === 'win32') {
+            execFile('rundll32.exe', ['user32.dll,LockWorkStation'], () => {});
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, action }));
+          return;
+        }
+        if (action === 'sleep') {
+          if (process.platform === 'darwin') {
+            execFile('pmset', ['sleepnow'], () => {});
+          } else if (process.platform === 'win32') {
+            execFile('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'], () => {});
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, action }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unsupported power action' }));
         return;
       }
 

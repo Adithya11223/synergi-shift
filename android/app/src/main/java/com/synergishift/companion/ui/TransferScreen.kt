@@ -2,6 +2,7 @@ package com.synergishift.companion.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +39,8 @@ fun TransferScreen(
     onBack: () -> Unit,
     onPickPhotos: () -> Unit,
     onPickFiles: () -> Unit,
+    onOpenRecord: (TransferRecord) -> Unit = {},
+    onClearHistory: () -> Unit = {},
     statusBanner: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -48,7 +51,7 @@ fun TransferScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        BackHeaderBar(title = "Quick Share to PC", onBack = onBack)
+        BackHeaderBar(title = "Transfers & History", onBack = onBack)
 
         Column(
             modifier = Modifier
@@ -237,15 +240,31 @@ fun TransferScreen(
                 }
             }
 
-            // Recent Sent / Received Items (empty state when none)
+            // Recent Sent / Received Items (tap any item to open file/video/photo or folder!)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "RECENT TRANSFERS",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SynergiColors.InkMuted,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "TRANSFER HISTORY (${history.size})",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SynergiColors.InkMuted,
+                    )
+                    if (history.isNotEmpty()) {
+                        Text(
+                            text = "Clear",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SynergiColors.Primary,
+                            modifier = Modifier.clickable { onClearHistory() },
+                        )
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = SynergiColors.SurfaceCard,
@@ -279,9 +298,18 @@ fun TransferScreen(
                                 if (idx > 0) {
                                     HorizontalDivider(color = SynergiColors.OutlineVariant.copy(alpha = 0.65f))
                                 }
+                                val lowerName = rec.fileName.lowercase()
+                                val itemIcon = when {
+                                    rec.status == "Failed" -> Icons.Outlined.ErrorOutline
+                                    rec.mime.startsWith("video/") || lowerName.endsWith(".mp4") || lowerName.endsWith(".mkv") || lowerName.endsWith(".mov") -> Icons.Outlined.Videocam
+                                    rec.mime.startsWith("image/") || lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png") || lowerName.endsWith(".webp") -> Icons.Outlined.Image
+                                    rec.mime.startsWith("audio/") || lowerName.endsWith(".mp3") || lowerName.endsWith(".m4a") || lowerName.endsWith(".wav") -> Icons.Outlined.Audiotrack
+                                    else -> Icons.Outlined.Description
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable(enabled = rec.status != "Failed") { onOpenRecord(rec) }
                                         .padding(horizontal = 16.dp, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -292,10 +320,10 @@ fun TransferScreen(
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Icon(
-                                            imageVector = if (rec.status == "Failed") Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
+                                            imageVector = itemIcon,
                                             contentDescription = null,
                                             tint = if (rec.status == "Failed") SynergiColors.Error else SynergiColors.Secondary,
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(21.dp),
                                         )
                                         Column {
                                             Text(
@@ -307,19 +335,32 @@ fun TransferScreen(
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                text = "${formatFileSize(rec.sizeBytes)} • ${rec.status}",
+                                                text = "${formatFileSize(rec.sizeBytes)} • ${rec.status}${if (rec.status != "Failed") " • Tap to open" else ""}",
                                                 fontFamily = FontFamily.Monospace,
-                                                fontSize = 11.5.sp,
+                                                fontSize = 11.sp,
                                                 color = SynergiColors.InkMuted,
                                             )
                                         }
                                     }
-                                    Text(
-                                        text = rec.timeLabel,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.5.sp,
-                                        color = SynergiColors.InkMuted,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = rec.timeLabel,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            color = SynergiColors.InkMuted,
+                                        )
+                                        if (rec.status != "Failed") {
+                                            Icon(
+                                                imageVector = Icons.Outlined.ChevronRight,
+                                                contentDescription = null,
+                                                tint = SynergiColors.InkMuted,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

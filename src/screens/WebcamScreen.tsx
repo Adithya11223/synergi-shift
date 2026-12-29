@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Video, FlipHorizontal, Camera, Info, RotateCw } from 'lucide-react';
+import { ArrowLeft, Video, FlipHorizontal, Camera, Info } from 'lucide-react';
 import { useSynergi } from '../context/SynergiContext';
 import { Toggle } from '../components/Toggle';
 
@@ -246,7 +246,6 @@ export const WebcamScreen: React.FC = () => {
               Portrait
             </SegButton>
             <SegButton active={orientation === 'landscape'} onClick={() => void syncWebcamConfig({ orientation: 'landscape' })}>
-              <RotateCw className="w-3.5 h-3.5 mr-1 inline" />
               Landscape
             </SegButton>
           </ControlGroup>
@@ -326,7 +325,7 @@ const SegButton: React.FC<{ active: boolean; onClick: () => void; children: Reac
   <button
     type="button"
     onClick={onClick}
-    className={`py-1.5 px-2 rounded-full font-label text-[12px] transition-colors whitespace-nowrap ${
+    className={`py-1.5 px-2 rounded-full font-label text-[12px] transition-colors truncate min-w-0 ${
       active
         ? 'bg-primary-container text-on-primary-container shadow-sm'
         : 'text-on-surface-variant hover:text-on-surface'

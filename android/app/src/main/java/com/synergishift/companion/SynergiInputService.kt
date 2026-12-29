@@ -63,6 +63,8 @@ class SynergiInputService : AccessibilityService() {
                 "back" -> GLOBAL_ACTION_BACK
                 "home" -> GLOBAL_ACTION_HOME
                 "recents" -> GLOBAL_ACTION_RECENTS
+                "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+                "quick-settings" -> GLOBAL_ACTION_QUICK_SETTINGS
                 else -> return false
             }
             return svc.performGlobalAction(action)

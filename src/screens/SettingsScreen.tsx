@@ -166,6 +166,12 @@ export const SettingsScreen: React.FC = () => {
               set: (v: boolean) => updateSettings({ soundEffects: v }),
             },
             {
+              title: 'Quiet Hours',
+              desc: `Mute non-urgent notification alerts (${settings.quietHoursStart || '22:00'} – ${settings.quietHoursEnd || '07:00'}). Calls, OTPs & transfers still come through.`,
+              value: Boolean(settings.quietHoursEnabled),
+              set: (v: boolean) => updateSettings({ quietHoursEnabled: v }),
+            },
+            {
               title: 'Keep running in menu bar',
               desc: 'Stay connected in the background when the window closes',
               value: settings.minimizeToTray,
@@ -181,6 +187,28 @@ export const SettingsScreen: React.FC = () => {
             </div>
           ))}
         </div>
+        {settings.quietHoursEnabled && (
+          <div className="glass-panel border border-outline-variant/45 rounded-lg px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+            <span className="font-body text-body-sm text-on-surface-variant">Quiet Hours Schedule</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                aria-label="Quiet Hours start"
+                value={settings.quietHoursStart || '22:00'}
+                onChange={(e) => updateSettings({ quietHoursStart: e.target.value })}
+                className="px-2.5 py-1 rounded-DEFAULT bg-surface-container border border-outline-variant/60 font-mono text-[12px] text-on-surface"
+              />
+              <span className="text-on-surface-variant text-xs">to</span>
+              <input
+                type="time"
+                aria-label="Quiet Hours end"
+                value={settings.quietHoursEnd || '07:00'}
+                onChange={(e) => updateSettings({ quietHoursEnd: e.target.value })}
+                className="px-2.5 py-1 rounded-DEFAULT bg-surface-container border border-outline-variant/60 font-mono text-[12px] text-on-surface"
+              />
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Downloads Folder */}
@@ -256,6 +284,15 @@ export const SettingsScreen: React.FC = () => {
           )}
         </div>
       </section>
+
+      <footer className="text-center pt-2 pb-4 flex flex-col items-center gap-0.5">
+        <span className="font-label text-[12px] text-on-surface-variant">
+          Designed and Built by Synergi Group
+        </span>
+        <span className="font-body text-[11px] text-on-surface-variant/80">
+          All Copyrights Reserved @ SynergiShift • Made by Synergi Group
+        </span>
+      </footer>
 
       {showFolderModal && (
         <div

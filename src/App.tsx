@@ -7,6 +7,7 @@ import { AppCastModal } from './components/AppCastModal';
 import { MediaCapturePopup } from './components/MediaCapturePopup';
 import { CallHandoffPopup } from './components/CallHandoffPopup';
 import { TransferFloatingPill } from './components/TransferFloatingPill';
+import { OtpPopup } from './components/OtpPopup';
 import { ConnectScreen } from './screens/ConnectScreen';
 import { FilesScreen } from './screens/FilesScreen';
 import { TransfersScreen } from './screens/TransfersScreen';
@@ -113,6 +114,7 @@ const WorkspaceShell: React.FC = () => {
       <AppCastModal />
       <TransferFloatingPill />
       <CallHandoffPopup />
+      <OtpPopup />
       <MediaCapturePopup />
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </div>

@@ -292,7 +292,8 @@ private fun SynergiCompanionApp(
             if (res.ok && tok.isNotEmpty()) {
                 hostUrl = resolvedUrl
                 token = tok
-                SessionStore.saveSession(ctx, resolvedUrl, tok, deviceName, pcHostname)
+                val pcServerId = res.body?.optString("serverId").orEmpty()
+                SessionStore.saveSession(ctx, resolvedUrl, tok, deviceName, pcHostname, serverId = pcServerId)
                 pairedComputer = SessionStore.getPairedComputer(ctx)
                 startSyncService()
                 clearMsg()
@@ -378,6 +379,8 @@ private fun SynergiCompanionApp(
                         direction = "sent",
                         timeLabel = hhmm,
                         status = "Sent",
+                        localUri = uri.toString(),
+                        mime = mime,
                     ),
                 )
                 setMsg("Sent $fileName to ${pairedComputer?.name ?: "laptop"}!")
@@ -417,9 +420,17 @@ private fun SynergiCompanionApp(
             return@LaunchedEffect
         }
         sharedTextFlow.value = null
-        val res = SynergiApi.sendClipboard(hostUrl, tok, text)
-        if (res.ok) setMsg("Shared text copied to ${pairedComputer?.name ?: "laptop"}!")
-        else setMsg(res.error ?: "Failed to share text.", true)
+        val trimmed = text.trim()
+        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            val openRes = SynergiApi.sendOpenUrl(hostUrl, tok, trimmed)
+            SynergiApi.sendClipboard(hostUrl, tok, trimmed)
+            if (openRes.ok) setMsg("Opened link on ${pairedComputer?.name ?: "laptop"}!")
+            else setMsg("Copied link to ${pairedComputer?.name ?: "laptop"}!")
+        } else {
+            val res = SynergiApi.sendClipboard(hostUrl, tok, text)
+            if (res.ok) setMsg("Shared text copied to ${pairedComputer?.name ?: "laptop"}!")
+            else setMsg(res.error ?: "Failed to share text.", true)
+        }
     }
     LaunchedEffect(incomingSharedUri, token) {
         val uri = incomingSharedUri ?: return@LaunchedEffect
@@ -481,6 +492,64 @@ private fun SynergiCompanionApp(
     val pcName = pairedComputer?.name ?: "Desktop PC"
     val pcIp = pairedComputer?.ip.orEmpty()
 
+    var appUnlocked by remember { mutableStateOf(!SessionStore.isAppLockEnabled(ctx)) }
+    val lockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            appUnlocked = true
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (SessionStore.isAppLockEnabled(ctx) && !appUnlocked) {
+            val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            if (km?.isDeviceSecure == true) {
+                @Suppress("DEPRECATION")
+                val intent = km.createConfirmDeviceCredentialIntent("Unlock SYNERGi Shift", "Confirm your screen lock to continue")
+                if (intent != null) lockLauncher.launch(intent) else appUnlocked = true
+            } else {
+                appUnlocked = true
+            }
+        }
+    }
+
+    if (!appUnlocked) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("SYNERGi Shift Locked", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+                        @Suppress("DEPRECATION")
+                        val intent = km?.createConfirmDeviceCredentialIntent("Unlock SYNERGi Shift", "Confirm your screen lock to continue")
+                        if (intent != null) lockLauncher.launch(intent) else appUnlocked = true
+                    },
+                    shape = CircleShape,
+                ) {
+                    Text("Unlock")
+                }
+            }
+        }
+        return
+    }
+
+    var pcStatsLabel by remember { mutableStateOf("") }
+    LaunchedEffect(route, token) {
+        while (route == MobileRoute.Remote && !token.isNullOrBlank() && hostUrl.isNotBlank()) {
+            val res = SynergiApi.getPcStats(hostUrl, token!!)
+            if (res.ok && res.body != null) {
+                val memUsed = res.body.optDouble("memUsedGb", 0.0)
+                val memTot = res.body.optDouble("memTotalGb", 0.0)
+                val memPct = res.body.optInt("memPct", 0)
+                pcStatsLabel = String.format("RAM %.1f / %.1f GB (%d%%)", memUsed, memTot, memPct)
+            }
+            delay(5000)
+        }
+    }
+
     BackHandler(enabled = route != MobileRoute.Connect && route != MobileRoute.Status && route != MobileRoute.Onboarding) {
         route = when (route) {
             MobileRoute.PairingCode -> MobileRoute.QrScanner
@@ -527,7 +596,8 @@ private fun SynergiCompanionApp(
                         hostUrl = pc.hostUrl
                         token = reconTok
                         val pcHostname = recon.body?.optString("hostname").orEmpty().ifBlank { pc.name }
-                        SessionStore.saveSession(ctx, pc.hostUrl, reconTok, deviceName, pcHostname)
+                        val pcServerId = recon.body?.optString("serverId").orEmpty()
+                        SessionStore.saveSession(ctx, pc.hostUrl, reconTok, deviceName, pcHostname, serverId = pcServerId)
                         pairedComputer = SessionStore.getPairedComputer(ctx)
                         startSyncService()
                         clearMsg()
@@ -712,6 +782,61 @@ private fun SynergiCompanionApp(
             onBack = { route = MobileRoute.Status },
             onPickPhotos = { photoPicker.launch("image/*") },
             onPickFiles = { filePicker.launch("*/*") },
+            onOpenRecord = { rec ->
+                val resolvedMime = rec.mime.ifBlank {
+                    val lower = rec.fileName.lowercase()
+                    when {
+                        lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".mov") || lower.endsWith(".webm") -> "video/*"
+                        lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif") -> "image/*"
+                        lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".wav") || lower.endsWith(".flac") -> "audio/*"
+                        lower.endsWith(".pdf") -> "application/pdf"
+                        else -> "*/*"
+                    }
+                }
+                fun tryOpen(u: Uri): Boolean = runCatching {
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(u, resolvedMime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    ctx.startActivity(view)
+                }.isSuccess
+
+                var opened = false
+                if (rec.localUri.isNotBlank()) {
+                    opened = tryOpen(Uri.parse(rec.localUri))
+                }
+                if (!opened && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    runCatching {
+                        ctx.contentResolver.query(
+                            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            arrayOf(android.provider.MediaStore.MediaColumns._ID),
+                            "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} = ?",
+                            arrayOf(rec.fileName),
+                            "${android.provider.MediaStore.MediaColumns.DATE_ADDED} DESC",
+                        )?.use { c ->
+                            if (c.moveToFirst()) {
+                                val id = c.getLong(0)
+                                val foundUri = android.content.ContentUris.withAppendedId(
+                                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, id
+                                )
+                                opened = tryOpen(foundUri)
+                            }
+                        }
+                    }
+                }
+                if (!opened) {
+                    runCatching {
+                        ctx.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                    }
+                    setMsg("Opened Downloads folder — look for ${rec.fileName}")
+                }
+            },
+            onClearHistory = {
+                TransferTracker.clearHistory(ctx)
+                setMsg("Transfer history cleared.")
+            },
             statusBanner = bannerContent,
         )
 
@@ -732,11 +857,20 @@ private fun SynergiCompanionApp(
 
         MobileRoute.Remote -> RemoteScreen(
             computerName = pcName,
+            pcStatsLabel = pcStatsLabel,
             onBack = { route = MobileRoute.Status },
             onSendCommand = { payload ->
                 val tok = token ?: return@RemoteScreen
                 scope.launch {
                     SynergiApi.sendRemote(hostUrl, tok, payload)
+                }
+            },
+            onPcPower = { action ->
+                val tok = token ?: return@RemoteScreen
+                scope.launch {
+                    val res = SynergiApi.sendPcPower(hostUrl, tok, action)
+                    if (res.ok) setMsg("Sent ${action.replaceFirstChar { it.uppercase() }} command to $pcName")
+                    else setMsg(res.error ?: "Could not control $pcName", true)
                 }
             },
         )

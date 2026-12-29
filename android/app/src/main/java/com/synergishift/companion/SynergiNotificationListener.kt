@@ -147,6 +147,16 @@ class SynergiNotificationListener : NotificationListenerService() {
         }
 
         scope.launch {
+            // Auto-detect OTP / verification codes strictly when keyword-matched
+            val combined = "$title $text"
+            val otpKeyword = Regex("\\b(otp|one[- ]time|verification|verify|passcode|security code|login code|auth code|cvv)\\b", RegexOption.IGNORE_CASE)
+            if (otpKeyword.containsMatchIn(combined)) {
+                val codeMatch = Regex("(?<!\\d)(\\d{4,8})(?!\\d)").find(text)
+                    ?: Regex("(?<!\\d)(\\d{4,8})(?!\\d)").find(title)
+                if (codeMatch != null) {
+                    SynergiApi.sendOtp(host, token, codeMatch.groupValues[1], appLabel, title.ifEmpty { appLabel })
+                }
+            }
             SynergiApi.sendNotification(
                 baseUrl = host,
                 token = token,

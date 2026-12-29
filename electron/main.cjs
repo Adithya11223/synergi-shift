@@ -436,6 +436,8 @@ app.whenReady().then(() => {
     onEvent: (event) => {
       if (event && event.type === 'remote') {
         remoteCtrl?.handle(event.payload);
+      } else if (event && event.type === 'open-url' && event.payload?.url && /^https?:\/\//i.test(event.payload.url)) {
+        void shell.openExternal(event.payload.url);
       }
       mainWindow?.webContents.send('synergi:phone-event', event);
       if (floatingMirrorWindow && !floatingMirrorWindow.isDestroyed()) {

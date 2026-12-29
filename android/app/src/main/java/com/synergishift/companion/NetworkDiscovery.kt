@@ -75,14 +75,23 @@ object NetworkDiscovery {
         return prefixes.toList()
     }
 
-    private fun pingHost(ip: String, port: Int = 47820): Boolean {
+    private fun pingHost(ip: String, port: Int = 47820, expectedServerId: String? = null): Boolean {
         return try {
             val conn = (URL("http://$ip:$port/api/ping").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 320
                 readTimeout = 320
                 requestMethod = "GET"
             }
-            val ok = conn.responseCode == 200
+            val code = conn.responseCode
+            val ok = if (code == 200) {
+                if (expectedServerId.isNullOrBlank()) {
+                    true
+                } else {
+                    val text = conn.inputStream.bufferedReader().readText()
+                    val json = if (text.startsWith("{")) JSONObject(text) else null
+                    json?.optString("serverId") == expectedServerId
+                }
+            } else false
             conn.disconnect()
             ok
         } catch (_: Exception) {
@@ -96,7 +105,7 @@ object NetworkDiscovery {
      *    active interfaces (Home Wi-Fi, Phone Mobile Hotspot ap0/wlan1, USB tether).
      * 2. Falls back to parallel HTTP subnet scan on port 47820 if UDP broadcast is blocked.
      */
-    private suspend fun discoverViaUdp(port: Int, waitMs: Int = 1800): String? = withContext(Dispatchers.IO) {
+    private suspend fun discoverViaUdp(port: Int, waitMs: Int = 1800, expectedServerId: String? = null): String? = withContext(Dispatchers.IO) {
         var sock: DatagramSocket? = null
         try {
             sock = DatagramSocket(null).apply {
@@ -136,12 +145,14 @@ object NetworkDiscovery {
                     if (txt.startsWith("{")) {
                         val json = JSONObject(txt)
                         if (json.optString("app") == "SYNERGiShift") {
+                            val advServerId = json.optString("serverId")
+                            if (!expectedServerId.isNullOrBlank() && advServerId != expectedServerId) continue
                             val replyPort = json.optInt("port", port).takeIf { it in 1024..65535 } ?: port
                             val senderIp = pkt.address?.hostAddress?.takeIf { isPrivateLan(it) }
                             val advIp = json.optString("ip").takeIf { isPrivateLan(it) }
                             val chosen = when {
-                                senderIp != null && pingHost(senderIp, replyPort) -> senderIp
-                                advIp != null && pingHost(advIp, replyPort) -> advIp
+                                senderIp != null && pingHost(senderIp, replyPort, expectedServerId) -> senderIp
+                                advIp != null && pingHost(advIp, replyPort, expectedServerId) -> advIp
                                 else -> null
                             }
                             if (chosen != null) return@withContext "http://$chosen:$replyPort"
@@ -159,9 +170,9 @@ object NetworkDiscovery {
         null
     }
 
-    suspend fun findLaptop(port: Int = 47820): String? = withContext(Dispatchers.IO) {
+    suspend fun findLaptop(port: Int = 47820, expectedServerId: String? = null): String? = withContext(Dispatchers.IO) {
         // Fast path: UDP beacon works instantly on BOTH Home Wi-Fi and Mobile Hotspot!
-        discoverViaUdp(port)?.let { return@withContext it }
+        discoverViaUdp(port, expectedServerId = expectedServerId)?.let { return@withContext it }
 
         // Fallback path: parallel HTTP scan across all active Wi-Fi / Hotspot subnets
         val subnets = localSubnets()
@@ -174,7 +185,7 @@ object NetworkDiscovery {
                     async {
                         semaphore.withPermit {
                             val candidate = "$prefix.$host"
-                            if (pingHost(candidate, port)) "http://$candidate:$port" else null
+                            if (pingHost(candidate, port, expectedServerId)) "http://$candidate:$port" else null
                         }
                     }
                 }.awaitAll().firstOrNull { it != null }
