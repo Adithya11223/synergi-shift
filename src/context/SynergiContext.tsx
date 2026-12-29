@@ -338,7 +338,7 @@ export const SynergiProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localIp: '127.0.0.1',
     serverPort: 47820,
     downloadDir: settings.downloadFolder,
-    version: '3.0.0',
+    version: '3.0.3',
     pin: defaultPin,
     companionUrl: `http://127.0.0.1:47820/?pin=${defaultPin.replace('-', '')}`,
     wifiName: 'Local LAN',

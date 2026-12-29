@@ -505,6 +505,12 @@ private fun SynergiCompanionApp(
     val pcName = pairedComputer?.name ?: "Desktop PC"
     val pcIp = pairedComputer?.ip.orEmpty()
 
+    var showSplash by remember { mutableStateOf(true) }
+    if (showSplash) {
+        SplashIntro(onFinished = { showSplash = false })
+        return
+    }
+
     var appUnlocked by remember { mutableStateOf(!SessionStore.isAppLockEnabled(ctx)) }
     val lockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -576,6 +582,7 @@ private fun SynergiCompanionApp(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     when (route) {
         MobileRoute.Onboarding -> OnboardingScreen(
             onDone = {
@@ -931,5 +938,15 @@ private fun SynergiCompanionApp(
             },
             updateBanner = updateBannerContent,
         )
+    }
+    if ((busy || discovering) && route != MobileRoute.Transfer) {
+        LoadingOverlay(
+            message = when {
+                discovering -> "Scanning Wi-Fi & Hotspot for your laptop..."
+                statusMsg.isNotBlank() -> statusMsg
+                else -> "Connecting..."
+            }
+        )
+    }
     }
 }

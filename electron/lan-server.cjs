@@ -1042,7 +1042,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
       localIp,
       serverPort: activePort,
       downloadDir: resolvedDownloads,
-      version: '3.0.0',
+      version: '3.0.3',
       pin,
       companionUrl: `http://${localIp}:${activePort}/?pin=${pin.replace('-', '')}`,
       wifiName: localIp === '127.0.0.1' ? 'Loopback' : 'Local LAN',
@@ -1100,7 +1100,7 @@ function startLanServer({ port = 47820, downloadDir, onEvent = () => {} } = {}) 
         res.end(JSON.stringify(getInfo()));
       } else {
         // Never leak the 6-digit pairing PIN or paired devices list to other users on shared Wi-Fi!
-        res.end(JSON.stringify({ ok: true, serverId, hostname, version: '3.0.0' }));
+        res.end(JSON.stringify({ ok: true, serverId, hostname, version: '3.0.3' }));
       }
       return;
     }

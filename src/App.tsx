@@ -8,6 +8,7 @@ import { MediaCapturePopup } from './components/MediaCapturePopup';
 import { CallHandoffPopup } from './components/CallHandoffPopup';
 import { TransferFloatingPill } from './components/TransferFloatingPill';
 import { OtpPopup } from './components/OtpPopup';
+import { SplashIntro } from './components/SplashIntro';
 import { ConnectScreen } from './screens/ConnectScreen';
 import { FilesScreen } from './screens/FilesScreen';
 import { TransfersScreen } from './screens/TransfersScreen';
@@ -24,7 +25,7 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { VersionsScreen } from './screens/VersionsScreen';
 
 const WorkspaceShell: React.FC = () => {
-  const { route, toasts, dismissToast, availableUpdate, dismissUpdateBanner, navigate } = useSynergi();
+  const { route, toasts, dismissToast, availableUpdate, dismissUpdateBanner, navigate, systemInfo, checkingUpdate } = useSynergi();
 
   const renderScreen = () => {
     switch (route) {
@@ -116,7 +117,14 @@ const WorkspaceShell: React.FC = () => {
       <CallHandoffPopup />
       <OtpPopup />
       <MediaCapturePopup />
+      {checkingUpdate && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] glass-panel border border-outline-variant/60 rounded-full px-4 py-2 flex items-center gap-2.5 shadow-lg text-[12.5px] font-label text-on-surface screen-enter">
+          <span className="w-3.5 h-3.5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <span>Checking for updates...</span>
+        </div>
+      )}
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
+      <SplashIntro version={systemInfo.version} />
     </div>
   );
 };
